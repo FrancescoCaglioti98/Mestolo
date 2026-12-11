@@ -57,6 +57,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | 1 | `81f6529` | `5a20ea1` | superata, nessun FIX | `make lint test` verde (pytest 13, Vitest 37); CA di T01 tutti con prova; proxy `/api` riverificato dal verificatore. Da coprire con T03: E2E della pagina iniziale contro il backend vero |
 | 2 | `5c8c221` | `22f07e0` | 1 problema → FIX-1 | `make lint test` (pytest 210→211, Vitest 46), `make e2e` 16, `flow-check` contro `make dev` 1 ok / 13 saltati; CA di T03, T05, T06 con prova; test del verificatore `02e886d` mergiato (reparti catalogo = reparti DB)
 | 3 | `4546eec` | `3816a75` | 3 problemi → FIX-2, FIX-3, FIX-4 | `make ci` verde (pytest 618, Vitest 128, E2E 24, flow_check contro il container 1 ok / 13 saltati); `docker compose up` con deep link e riavvio provato; CA di T02, T04, T07, T08, T30 con prova; FIX-1 risolto; test del verificatore `2962e21` mergiati (2 xfail strict = FIX-2, FIX-3)
+| 4 | `b75f270` | `c63ab4d` | in corso | |
 
 ## Da fare scoperti
 
