@@ -27,7 +27,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T11 | UI ricettario | 5 | T10, T04 | mergiato | `task/T11-ui-ricettario` | merge `096b122`: `make lint test e2e` verdi sul branch e su `main` (pytest 865, Vitest 165, E2E 26); E2E passi 1–2 (UI). Vedi `docs/pr/T11.md` |
 | T20 | API del piano e avanzi | 5 | T10, T05 | mergiato | `task/T20-api-piano` | merge `2a2b784`: `make lint test e2e` verdi sul branch e su `main` (pytest 961, Vitest 165, E2E 26); flow_check: parte API dei passi 4, 8, 9. Vedi `docs/pr/T20.md` |
 | T12 | Import da link | 6 | T10, T11 | in corso | `task/T12-import-link` | |
-| T21 | UI del piano | 6 | T20, T11, T04 | consegnato | `task/T21-ui-piano` | `make lint test e2e` verdi (pytest 978, Vitest 179, E2E 30 + 1 saltato: il trascinamento gira solo su desktop); E2E passo 4 (UI senza Proponimi) ed eliminazione con pasti futuri; nessun contratto API cambiato. Vedi `docs/pr/T21.md` |
+| T21 | UI del piano | 6 | T20, T11, T04 | mergiato | `task/T21-ui-piano` | merge `8d33462`: `make lint test e2e` verdi sul branch e su `main` (pytest 978, Vitest 179, E2E 30 + 1 saltato motivato: trascinamento solo desktop); E2E passo 4 (UI, senza Proponimi). Vedi `docs/pr/T21.md` |
 | T31 | Dispensa: API e pagina | 6 | T30, T20, T05, T04 | in corso | `task/T31-dispensa` | |
 | T23 | Voglie | 7 | T20, T21, T10, T31 | da fare | | |
 | T41 | Lista della spesa: API e UI | 7 | T40, T31, T21 | da fare | | |
