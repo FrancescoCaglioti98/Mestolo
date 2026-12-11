@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.config import bring_configured
 from app.db import SessionDep
+from app.services.plan import follow_household
 from app.services.settings import AppSettings, read_settings, update_settings
 
 router = APIRouter(tags=["settings"])
@@ -54,6 +55,7 @@ def patch_settings(body: SettingsPatch, session: SessionDep) -> SettingsOut:
     if "bring_list" in changes:
         name = (changes["bring_list"] or "").strip()
         changes["bring_list"] = name or None
+    before = read_settings(session).household_size
     try:
         updated = update_settings(session, **changes)
     except ValidationError as error:
@@ -61,4 +63,6 @@ def patch_settings(body: SettingsPatch, session: SessionDep) -> SettingsOut:
         raise HTTPException(
             status_code=400, detail={"code": "invalid_setting", "params": {"key": key}}
         ) from error
+    # The empty plan slots that still have the old default of people follow (T20).
+    follow_household(session, before, updated.household_size)
     return SettingsOut.of(updated)

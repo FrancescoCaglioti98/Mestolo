@@ -111,7 +111,7 @@ Le tre impostazioni di `PIANO.md` §3 ("Impostazioni"), lette e cambiate dal **m
 { "household_size": 2, "language": "it", "bring_list": null, "bring_available": false }
 ```
 
-- `household_size`: persone di casa, intero da 1 a `MAX_SERVINGS` (99, `app/domain/limits.py`; lo stesso massimo dello stepper delle porzioni nel frontend, `src/lib/limits.ts`). Default 1. È il default di `meal_slot.people` (T20).
+- `household_size`: persone di casa, intero da 1 a `MAX_SERVINGS` (99, `app/domain/limits.py`; lo stesso massimo dello stepper delle porzioni nel frontend, `src/lib/limits.ts`). Default 1. È il default di `meal_slot.people` (T20): cambiandolo, gli slot vuoti che avevano ancora il vecchio default lo seguono (sezione "Piano").
 - `language`: `it|en`, lingua della UI. Default `it`. Il client la applica all'avvio (la copia in `localStorage` serve solo a disegnare la prima schermata già nella lingua giusta).
 - `bring_list`: nome della lista di Bring! a cui inviare la spesa (T43), oppure `null` (non scelta).
 - `bring_available`: **sola lettura**, vero se sul server sono impostate entrambe le variabili d'ambiente `BRING_EMAIL` e `BRING_PASSWORD` (non vuote). Senza credenziali la riga della lista nel menu e il pulsante "Invia a Bring!" (T43) non si vedono. Le credenziali non compaiono mai nella risposta.
@@ -347,6 +347,165 @@ Correzione del riconoscimento di una riga (`PIANO.md` §4.3): l'utente sceglie u
 - `line`: il testo della riga (`raw_text`, 1–500 caratteri); `ingredient_id`: id del catalogo, oppure `null` = "nessuno" (la riga resta non riconosciuta, in lista con il testo originale).
 - Risposta `200`: `{ "name": "zucchine tonde", "ingredient_id": "zucchini", "lines_updated": 3 }` (`lines_updated` = righe salvate cambiate dalla rianalisi).
 - Id sconosciuto → `400` `{"code": "ingredient_not_found", "params": {"id": "unicorn"}}`; riga senza nome (es. solo "q.b.") → `400` `{"code": "line_without_name", "params": {}}`; corpo non valido → `422`.
+
+## Piano (T20)
+
+Piano settimanale (`PIANO.md` §3 "Piano", §4.5): slot sempre presenti, tipi, persone e nomi degli ospiti, porzioni, "saltato", pasto "fatto" derivato, avanzi, "Aggiungi al piano", "Ripeti una settimana passata". Router `app/api/plan.py`, servizio `app/services/plan.py`, logica pura in `app/domain/plan.py` (settimane, "saltato", copia di una settimana, nomi degli ospiti) e `app/domain/leftovers.py` (avanzi). Lo usano la UI del piano (T21), Proponimi (T25), la dispensa (T31), la lista (T41), le card (T50).
+
+**`today` obbligatorio** su ogni rotta (`?today=YYYY-MM-DD`, data locale del client; senza o non valida → `422` standard): decide il pasto "fatto", dove si può segnare "saltato", i prossimi 14 pasti, le settimane passate e gli slot che si possono riempire. Il server non usa mai la sua data. Settimana = lunedì–domenica; pasti = `lunch` (pranzo) e `dinner` (cena), in quest'ordine.
+
+**Slot sempre presenti.** Ogni lettura (settimana, prossimi pasti) crea le righe `meal_slot` mancanti, vuote, con `people` = `servings` = `household_size` delle impostazioni: ogni pasto ha sempre un `id`. Quando cambia `household_size` (`PATCH /api/settings`), gli slot **vuoti** che avevano ancora il default precedente (`people` = `servings` = vecchio valore, nessun nome di ospite) passano al nuovo.
+
+**Pasto "fatto"** (derivato, mai salvato; regola `is_done` di `app/domain/recipes.py`): slot `recipe`, non `skipped`, con `date < today` **oppure** con `cooked_at`. Un pasto saltato, di avanzi, libero, fuori o vuoto non è mai fatto. Il server non salva nessuno stato "cucinato" tranne `cooked_at`, che scrive solo la modalità cottura (T52).
+
+### Oggetto `Slot`
+
+```json
+{
+  "id": 31,
+  "date": "2026-12-15",
+  "meal": "dinner",
+  "kind": "recipe",
+  "recipe": {
+    "id": 12,
+    "title": "Pasta e zucchine",
+    "category": "first_course",
+    "photo_url": null,
+    "total_min": 25,
+    "deleted": false
+  },
+  "people": 4,
+  "guest_names": ["Anna", "Marco"],
+  "servings": 6,
+  "skipped": false,
+  "cooked_at": null,
+  "done": false,
+  "can_skip": false,
+  "leftovers": {
+    "spare_servings": 2,
+    "until": "2026-12-17",
+    "target": { "date": "2026-12-16", "meal": "lunch" },
+    "slot_ids": []
+  },
+  "leftover_of": null,
+  "leftover_issue": null,
+  "draft_recipe_id": null,
+  "draft_reasons": []
+}
+```
+
+- `kind`: `empty` (vuoto: Proponimi può riempirlo) · `recipe` · `leftover` (avanzi di un altro pasto) · `free` (libero: nessun pasto da pianificare, Proponimi non lo tocca) · `out` (fuori casa).
+- `recipe`: la ricetta del pasto (`recipe`) o del pasto d'origine (`leftover`, la ricetta al momento di "Metti negli avanzi"); `null` per gli altri tipi. `deleted: true` = ricetta eliminata dal ricettario (FIX-8): il pasto passato la mostra ancora (titolo), ma senza link alla scheda (che risponde `404`) e non si può assegnare di nuovo; `photo_url` allora è `null`.
+- `people`: persone a tavola, 1…`MAX_SERVINGS` (99). `guest_names`: nomi facoltativi di chi c'era (solo un promemoria: nessuna regola li lega a `people`). `servings`: porzioni da cucinare, 1…99 (default = `people`).
+- `skipped`: il pasto è saltato (escluso da statistiche, dispensa, card). `cooked_at`: datetime con fuso se cucinato con la modalità cottura (T52), altrimenti `null`.
+- `done`: il pasto conta come **fatto** secondo `today` (regola sopra).
+- `can_skip`: vero se ora si può segnare "saltato": slot `recipe` con data tra `today − 7` e `today` compresi (`SKIP_WINDOW_DAYS` = 7, `app/domain/plan.py`). Togliere "saltato" (annulla) è sempre possibile: la UI mostra "annulla" quando `skipped` è vero.
+- `leftovers` (solo slot `recipe` non saltati, altrimenti `null`) — per la card "Avanzano N porzioni → Metti negli avanzi":
+  - `spare_servings`: porzioni avanzate = `servings − people −` le persone degli slot di avanzi già collegati (mai sotto 0);
+  - `until`: ultimo giorno in cui si possono mangiare gli avanzi (`date + leftover_days` della ricetta; la cena dello stesso giorno è a 0 giorni);
+  - `target`: dove andrebbero con un tocco su "Metti negli avanzi" — il primo slot **vuoto** dopo questo pasto, non prima di `today`, entro `until`, con `people` ≤ `spare_servings`; `null` se non ce n'è (la UI non mostra il tocco). Può stare nella settimana dopo;
+  - `slot_ids`: gli slot di avanzi già collegati a questo pasto.
+- `leftover_of` (solo slot `leftover`): `{ "slot_id": 30, "date": "2026-12-14", "meal": "dinner" }`, il pasto d'origine; `null` se lo slot d'origine non esiste più.
+- `leftover_issue` (solo slot `leftover`, altrimenti `null`): gli avanzi **non vengono mai svuotati in silenzio**; se il pasto d'origine cambia, lo slot resta di avanzi e porta un codice da mostrare (la UI lo traduce, namespace `plan`):
+  - `origin_changed`: il pasto d'origine non c'è più, è tornato vuoto, è diventato libero/fuori o ha un'altra ricetta (anche quando la ricetta è stata eliminata e il pasto futuro è tornato vuoto, FIX-8);
+  - `origin_skipped`: il pasto d'origine è segnato "saltato";
+  - `not_enough_servings`: le porzioni avanzate del pasto d'origine non bastano più per questo slot (contati in ordine di data e pasto).
+  Per risolvere l'utente cambia lo slot (es. `kind: empty` o un'altra ricetta) o il pasto d'origine.
+- `draft_recipe_id`, `draft_reasons`: la bozza di Proponimi così com'è nel DB (`null` / `[]` senza bozza). Le scrive T25 (forma dei motivi in "Proponimi: dominio"); T20 le espone soltanto e le cancella quando lo slot viene riempito (`kind` diverso da `empty`).
+
+### `GET /api/plan?today=…&week=…`
+
+La settimana mostrata. `week` = lunedì `YYYY-MM-DD` (facoltativo: default la settimana di `today`). Risposta `200`:
+
+```json
+{ "week_start": "2026-12-14", "slots": [ "Slot × 14: lunedì pranzo, lunedì cena, …, domenica cena" ] }
+```
+
+`week` che non è un lunedì → `400` `{"code": "week_not_monday", "params": {"week": "2026-12-15"}}`.
+
+### `GET /api/plan/upcoming?today=…`
+
+"Aggiungi al piano" (foglio dalla scheda ricetta): i **prossimi 14 pasti** da `today` compreso (pranzo e cena di `today` e dei 6 giorni dopo), in ordine, ciascuno con il suo stato. Risposta `200`: `{ "items": [Slot × 14] }`. Un tocco sceglie lo slot: `PATCH /api/plan/slots/{id}` con `{ "recipe_id": … }`.
+
+### `PATCH /api/plan/slots/{id}?today=…`
+
+La scheda dello slot (`PIANO.md` §4.5): ricetta, persone, nomi degli ospiti, porzioni, "libero", "fuori", "saltato". Corpo con una o più chiavi (le altre non cambiano):
+
+```json
+{ "recipe_id": 12 }
+{ "kind": "out" }
+{ "people": 4, "guest_names": ["Anna", "Marco"] }
+{ "skipped": true }
+```
+
+- `recipe_id` (intero): assegna la ricetta, lo slot diventa `recipe` (in un tocco, anche da `empty`, `free`, `out`, `leftover` o da un'altra ricetta). `kind` si può omettere o deve essere `recipe`. Ricetta inesistente o eliminata → `404` `recipe_not_found` `{"id": …}`.
+- `kind`: `empty|free|out` (anche `recipe` insieme a `recipe_id`, o su uno slot che ha già la sua ricetta). Con `empty`, `free`, `out` lo slot perde ricetta e collegamento agli avanzi, e `skipped` torna falso. `leftover` qui non è ammesso (`422`): gli avanzi si mettono con la rotta dedicata.
+- Cambiando ricetta (o tipo) `skipped` torna falso e `cooked_at` si azzera, salvo `skipped` nello stesso corpo. Riempiendo uno slot (`kind` ≠ `empty`) la bozza di Proponimi sparisce (`draft_recipe_id`, `draft_reasons`, `draft_rejected`).
+- `people` (1…99): se `servings` non è nel corpo e le porzioni erano uguali alle persone, le porzioni seguono le persone (default = persone).
+- `servings` (1…99). `guest_names`: lista che **sostituisce** quella salvata; ogni nome ripulito (spazi ai lati e doppi tolti), vuoti e doppioni (maiuscole e accenti non contano) tolti mantenendo l'ordine; al massimo 20 nomi da 40 caratteri (oltre → `422`).
+- `skipped: true`: solo su uno slot `recipe` (dopo le altre modifiche del corpo), altrimenti `400` `{"code": "slot_not_skippable", "params": {"kind": "free"}}`; solo per i pasti di `today` e dei 7 giorni prima, altrimenti `400` `{"code": "skip_out_of_range", "params": {"date": "2026-12-20", "from": "2026-12-07", "to": "2026-12-14"}}`. `skipped: false` (annulla) è sempre ammesso.
+- Corpo vuoto, chiave sconosciuta, tipo o limite sbagliato → `422`. `kind` diverso da `recipe` insieme a un `recipe_id` → `400` `{"code": "recipe_needs_recipe_kind", "params": {}}`; `kind: recipe` senza `recipe_id` su uno slot senza ricetta → `400` `{"code": "recipe_required", "params": {}}`. Slot inesistente → `404` `{"code": "slot_not_found", "params": {"id": 31}}`.
+- Risposta `200`:
+
+  ```json
+  { "slot": { "…": "Slot aggiornato" }, "flagged_leftovers": [ { "…": "Slot di avanzi" } ] }
+  ```
+
+  `flagged_leftovers`: gli slot di avanzi collegati a questo pasto che dopo la modifica hanno un `leftover_issue` (es. il pasto d'origine ha cambiato ricetta o è tornato vuoto): la UI li segnala (toast); **non vengono svuotati**.
+- Il client chiama `invalidateKitchen` dopo ogni modifica del piano.
+
+### `POST /api/plan/slots/{id}/leftovers?today=…`
+
+"Metti negli avanzi" sul pasto `{id}` (l'origine). Corpo facoltativo: `{}` (o nessun corpo) = il primo slot vuoto adatto (`leftovers.target` dello `Slot`); `{ "target_slot_id": 45 }` = uno scelto (tocco prolungato). Lo slot di destinazione diventa `leftover`, con la ricetta del pasto d'origine e `leftover_of` verso di lui; le sue persone non cambiano. Risposta `200`:
+
+```json
+{ "slot": { "…": "Slot di avanzi" }, "origin": { "…": "Slot d'origine, con leftovers aggiornato" } }
+```
+
+Regole (Lezioni §6.4, `app/domain/leftovers.py`); errori `400` con `{"code": …, "params": …}`:
+
+- l'origine dev'essere un pasto con ricetta: altrimenti `leftovers_need_recipe` `{"kind": "free"}`; **niente avanzi di avanzi**: origine `leftover` → `no_leftovers_of_leftovers`; origine saltata → `origin_skipped`;
+- la destinazione dev'essere **vuota** (`target_not_empty`), **dopo** l'origine ed entro `until` (`target_out_of_range` `{"until": "2026-12-17"}`);
+- le porzioni avanzate devono bastare per le persone della destinazione: `not_enough_servings` `{"spare": 1, "people": 2}`;
+- senza `target_slot_id` e nessuno slot adatto: `no_slot_for_leftovers` `{"until": "2026-12-17"}`.
+- Slot d'origine o di destinazione inesistente → `404` `slot_not_found`.
+
+Per togliere gli avanzi: `PATCH` dello slot di avanzi con `{ "kind": "empty" }` (o un'altra ricetta).
+
+### `GET /api/plan/guest-names`
+
+Suggerimenti per i nomi degli ospiti (chip della scheda dello slot): i nomi già usati in qualunque pasto, i più usati prima, a parità in ordine alfabetico (maiuscole e accenti non contano). Non dipende da `today`. Risposta `200`: `{ "items": ["Anna", "Marco"] }`.
+
+### `GET /api/plan/past-weeks?today=…`
+
+"Ripeti una settimana passata": le **ultime 8 settimane** prima di quella di `today` (`PAST_WEEKS` = 8), dalla più recente, **solo quelle con almeno un pasto da copiare** (slot `recipe` con una ricetta non eliminata). Risposta `200`:
+
+```json
+{ "items": [ { "week_start": "2026-12-07", "meals": 9, "titles": ["Pasta e zucchine", "Risotto"] } ] }
+```
+
+`meals` = pasti con ricetta copiabili; `titles` = i loro titoli senza doppioni, in ordine di giorno e pasto (l'anteprima).
+
+### `POST /api/plan/repeat?today=…`
+
+Copia una settimana passata nella settimana mostrata. Corpo:
+
+```json
+{ "source_week": "2026-12-07", "target_week": "2026-12-14" }
+```
+
+- Si copiano i **pasti con ricetta** della settimana d'origine (con `people` e `servings`; senza nomi degli ospiti, senza "saltato" né `cooked_at`) **negli slot vuoti** della settimana di destinazione, **stesso giorno e stesso pasto**. Gli slot non vuoti non si toccano; quelli prima di `today` neanche (copiarli li farebbe contare come fatti). Le ricette eliminate non si copiano.
+- Gli **avanzi** si copiano solo se si copia anche il loro pasto d'origine (nella stessa settimana) e lo slot di destinazione è vuoto: il nuovo slot di avanzi è collegato al pasto copiato.
+- Risposta `200`: `{ "copied": 5, "leftovers_copied": 1, "week": { "week_start": "…", "slots": [Slot × 14] } }` (`week` come `GET /api/plan`). `copied: 0` non è un errore.
+- `source_week` o `target_week` non lunedì → `400` `week_not_monday` `{"week": …}`; le due settimane uguali → `400` `{"code": "same_week", "params": {}}`.
+- Il client chiama `invalidateKitchen`.
+
+### Per chi legge il piano (T25, T31, T41, T50)
+
+- **Pasti fatti** (dispensa T31, card T50): slot `kind = recipe`, `skipped` falso, e `date < today` oppure `cooked_at` → `app.domain.recipes.is_done(MealRecord(...), today)`. Gli slot di avanzi non generano usi né card.
+- **Ricetta di un pasto passato**: `recipe_id` può puntare a una ricetta eliminata (FIX-8): leggerla con `session.get(Recipe, id)` (titolo e righe ci sono). Per assegnare o proporre usare solo `services.recipes.load_recipe`/`active_recipes`.
+- **Avanzi**: `kind = leftover`, `recipe_id` = ricetta del pasto d'origine al momento del collegamento, `leftover_of_slot_id` = slot d'origine. Proponimi (T25) li considera pieni (non `empty`).
+- Le righe di una settimana si creano con `services.plan.ensure_slots(session, start, end)` (idempotente, sicura con richieste concorrenti).
 
 ## Tipi di dominio condivisi (contratto interno, orchestratore, prima dell'ondata 3)
 
