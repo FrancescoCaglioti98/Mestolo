@@ -126,3 +126,19 @@ Funzioni pure di `app.domain.ingredient_parser` (ricevono il `Catalog` e gli ali
 - `PARSER_VERSION`: da cambiare quando una modifica può cambiare il risultato di una riga già salvata.
 
 Servizio `app.services.recipe_lines` (DB): `load_aliases(session)`, `reanalyze_lines(session, catalog, *, aliases=None)` (rianalizza le righe `parser`, aggiorna `catalog_terms` delle righe `user`; fa il commit), `reanalyze_if_needed(session, catalog)` (hook di avvio `recipes.reparse`, priorità 25, solo se catalogo o parser sono cambiati).
+
+## Quantità (forma JSON condivisa, T08)
+
+Non è una rotta: è la forma in cui le API che mostrano quantità (scheda ricetta con `?servings=N`, T10; lista della spesa, T41; modalità cottura, T52) serializzano i tipi di `app/domain/scaling.py` e `app/domain/shopping.py`. Il client li formatta con `src/lib/quantity.ts` (namespace di traduzione `quantity`); il server non manda mai frasi.
+
+- **`DisplayQuantity`** — quantità arrotondata, pronta da mostrare:
+  ```json
+  { "amount": 1.25, "unit": "kg", "whole": 1, "fraction": null, "exact": null }
+  ```
+  `unit`: un'unità di `catalog.UNITS` (`g`, `ml`, `piece`, `tbsp`, `tsp`, `pinch`, `clove`, `bunch`, `stalk`, `head`, `pack`) oppure `kg`/`l` da 1000 g/ml in su; `whole` + `fraction` (`"1/4"`, `"1/2"`, `"3/4"` o `null`) per cucchiai e unità contabili ("2½"); `exact`: il valore esatto quando un ingrediente a pezzi è stato arrotondato per eccesso ("2 (1,5)"), altrimenti `null`.
+- **`IndicativeQuantity`** — quantità indicativa della lista e quantità precompilata della spunta (`PIANO.md` §4.6):
+  ```json
+  { "kind": "packages", "display": { "amount": 1, "unit": "pack", "whole": 1, "fraction": null, "exact": null }, "package_size": 6 }
+  ```
+  `kind`: `about` ("circa 20 g", "circa 1,25 kg"), `amount` ("1 kg": quantità esatta, es. una confezione abituale precompilata), `count` (unità intere: "4" pezzi, "1 mazzetto", "2 teste"), `packages` ("1 confezione da 6": `display.amount` confezioni da `package_size`). `package_size` è `null` tranne che per `packages`.
+- **Quantità precompilata** (`Prefill`): `{ "shown": IndicativeQuantity, "amount": 600.0 | null, "unit": "g" }` — `amount` è la stessa quantità nell'unità del prodotto (`default_unit`: `g`, `ml`, `piece`), quella dell'evento `purchase` della dispensa; `null` se non si può sapere (una testa d'aglio): l'acquisto si registra senza quantità.
