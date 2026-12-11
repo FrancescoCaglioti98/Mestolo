@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 3: T02, T07, T08 mergiati; T04, T30 in corso
+Ultimo aggiornamento: 2026-12-11 · ondata 3 mergiata (T02, T04, T07, T08, T30); verifica dell'ondata 3 in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -20,7 +20,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T04 | Design system e shell | 3 | T01, T03 | mergiato | `task/T04-design-shell` | merge `981913d`: `make lint test e2e` verdi sul branch e su `main` (pytest 533, Vitest 128, E2E 24). API `/api/settings`. Vedi `docs/pr/T04.md` |
 | T07 | Parser tollerante e sezioni | 3 | T06 | mergiato | `task/T07-parser` | merge `700a0bd`: `make lint test` verdi sul branch e su `main` (fixture parser 340/352 = 96,6%). Vedi `docs/pr/T07.md` |
 | T08 | Porzioni e quantità | 3 | T06 | mergiato | `task/T08-porzioni` | merge `a1069f1`: `make lint test` verdi sul branch e su `main` (pytest 518, Vitest 54). `zucchini.piece_weight_g` 200 → 150 g (DECISIONI). Vedi `docs/pr/T08.md` |
-| T30 | Stima della dispensa: dominio | 3 | T06 | consegnato | `task/T30-dispensa-dominio` | `make lint test` verde sul branch; copertura di `pantry.py` 100% (righe e rami); D9 aggiunta a `PIANO.md` §0 (q.b. e fiducia, raccomandazione applicata). Vedi `docs/pr/T30.md` |
+| T30 | Stima della dispensa: dominio | 3 | T06 | mergiato | `task/T30-dispensa-dominio` | merge `2be0eeb`: `make lint test` verdi sul branch e su `main` (pytest 618, Vitest 128); copertura `pantry.py` 100%. Nuova decisione di prodotto **D9** (q.b. non abbassa la fiducia) in `PIANO.md` §0. Vedi `docs/pr/T30.md` |
 | T10 | API ricette | 4 | T05, T07, T08 | da fare | | |
 | T24 | Proponimi: dominio | 4 | T01 | da fare | | |
 | T40 | Lista della spesa: dominio | 4 | T30, T08, T07 | da fare | | |
@@ -52,6 +52,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 |---|---|---|---|---|
 | 1 | `81f6529` | `5a20ea1` | superata, nessun FIX | `make lint test` verde (pytest 13, Vitest 37); CA di T01 tutti con prova; proxy `/api` riverificato dal verificatore. Da coprire con T03: E2E della pagina iniziale contro il backend vero |
 | 2 | `5c8c221` | `22f07e0` | 1 problema → FIX-1 | `make lint test` (pytest 210→211, Vitest 46), `make e2e` 16, `flow-check` contro `make dev` 1 ok / 13 saltati; CA di T03, T05, T06 con prova; test del verificatore `02e886d` mergiato (reparti catalogo = reparti DB)
+| 3 | `4546eec` | (vedi sotto) | in corso | |
 
 ## Da fare scoperti
 
