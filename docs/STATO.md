@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 2: T03 mergiato; T05, T06 in corso
+Ultimo aggiornamento: 2026-12-11 · ondata 2: T03, T06 mergiati; T05 in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -15,7 +15,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T01 | Scaffold | 1 | — | mergiato | `task/T01-scaffold` | merge `07f6f75`: `make lint test` verde sul branch e su `main` (pytest 13, Vitest 37); `make lint test` verde; proxy `/api` di `make dev` verificato con una chiamata reale (porte 18100/18101). Vedi `docs/pr/T01.md` |
 | T03 | Harness E2E e flow_check | 2 | T01 | mergiato | `task/T03-e2e-harness` | merge `1ff53c2`: `make lint test e2e` verdi sul branch e su `main` (pytest 26, Vitest 46, E2E 16). Vedi `docs/pr/T03.md` |
 | T05 | Database e modello | 2 | T01 | in corso | `task/T05-database` | |
-| T06 | Catalogo ingredienti v3 | 2 | T01 | consegnato | `task/T06-catalogo` | 414 voci, `make lint test` verde sul branch (pytest 178, Vitest 46); API `GET /api/ingredients`, `GET /api/ingredients/{id}`. Vedi `docs/pr/T06.md` |
+| T06 | Catalogo ingredienti v3 | 2 | T01 | mergiato | `task/T06-catalogo` | merge `7aeb4a8`: `make lint test` verdi sul branch e su `main` (pytest 178, Vitest 46). Vedi `docs/pr/T06.md` |
 | T02 | Docker e CI locale | 3 | T01, T03 | da fare | | |
 | T04 | Design system e shell | 3 | T01, T03 | da fare | | |
 | T07 | Parser tollerante e sezioni | 3 | T06 | da fare | | |
