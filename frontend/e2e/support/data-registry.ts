@@ -32,6 +32,18 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
   'network-isolation.spec.ts': { weeks: [], names: [] },
   'harness.spec.ts': { weeks: ['2027-01-04'], names: [] },
   'shell.spec.ts': { weeks: [], names: [] },
+  // T11: recipe titles, the tags and the alias "zucchinette" (it applies to every recipe).
+  'recipes.spec.ts': {
+    weeks: [],
+    names: [
+      'E2E T11 Torta di zucchine a strati',
+      'E2E T11 Insalata lampo',
+      'E2E T11 Arrosto della domenica',
+      'e2e-t11',
+      'torte salate',
+      'zucchinette',
+    ],
+  },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;

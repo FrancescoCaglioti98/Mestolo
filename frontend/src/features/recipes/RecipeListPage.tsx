@@ -1,0 +1,227 @@
+import { BookOpen, Clock, Heart, ImageOff, PenLine, Plus, Search, SearchX } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useSearchParams } from 'react-router-dom';
+
+import { Button, Card, Chip, ChipButton, EmptyState, Input, PageHeader, Skeleton } from '../../components/ui';
+import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import {
+  EMPTY_FILTERS,
+  filtersFromParams,
+  filtersToParams,
+  hasNoFilters,
+  useCategories,
+  useRecipes,
+} from './api';
+import { formatMinutes } from './format';
+import { FLAG_FILTERS, type RecipeFilters, type RecipeSummary } from './types';
+
+const SEARCH_DEBOUNCE_MS = 250;
+
+function RecipeRow({ recipe }: { recipe: RecipeSummary }) {
+  const { t } = useTranslation('recipes');
+  const meta = [t(`categories.${recipe.category}`)];
+  if (recipe.total_min !== null) meta.push(formatMinutes(t, recipe.total_min));
+  return (
+    <li>
+      <Card asChild>
+        <Link to={`/recipes/${recipe.id}`} className="flex min-h-touch items-center gap-3 p-2 pr-3">
+          <div className="size-16 shrink-0 overflow-hidden rounded-xl bg-muted">
+            {recipe.photo_url ? (
+              <img src={recipe.photo_url} alt="" loading="lazy" className="size-full object-cover" />
+            ) : (
+              <div aria-hidden className="flex size-full items-center justify-center text-muted-foreground">
+                <ImageOff className="size-5 opacity-60" />
+              </div>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="truncate font-semibold">{recipe.title}</span>
+            <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+              {recipe.total_min !== null && <Clock aria-hidden className="size-4" />}
+              {meta.join(' · ')}
+            </span>
+          </div>
+          {recipe.to_try && <Chip tone="info">{t('badges.to_try')}</Chip>}
+          {recipe.is_favorite && (
+            <span className="text-primary">
+              <Heart aria-hidden className="size-5 fill-current" />
+              <span className="sr-only">{t('badges.favorite')}</span>
+            </span>
+          )}
+        </Link>
+      </Card>
+    </li>
+  );
+}
+
+function FilterChips({
+  filters,
+  onChange,
+}: {
+  filters: RecipeFilters;
+  onChange: (filters: RecipeFilters) => void;
+}) {
+  const { t } = useTranslation('recipes');
+  const categories = useCategories();
+  return (
+    // One scrolling row on the phone (the page itself never scrolls sideways), wrapped on desktop.
+    <div
+      role="group"
+      aria-label={t('filters.label')}
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
+    >
+      {FLAG_FILTERS.map((flag) => (
+        <ChipButton
+          key={flag}
+          className="shrink-0"
+          selected={filters[flag]}
+          onClick={() => onChange({ ...filters, [flag]: !filters[flag] })}
+        >
+          {t(`filters.${flag}`)}
+        </ChipButton>
+      ))}
+      {(categories.data ?? []).map((category) => (
+        <ChipButton
+          key={category}
+          className="shrink-0"
+          selected={filters.category === category}
+          onClick={() => onChange({ ...filters, category: filters.category === category ? null : category })}
+        >
+          {t(`categories.${category}`)}
+        </ChipButton>
+      ))}
+    </div>
+  );
+}
+
+function NewRecipeButton({ variant = 'primary' }: { variant?: 'primary' | 'secondary' }) {
+  const { t } = useTranslation('recipes');
+  return (
+    <Button asChild variant={variant}>
+      <Link to="/recipes/new">
+        <Plus aria-hidden />
+        {t('new')}
+      </Link>
+    </Button>
+  );
+}
+
+/**
+ * `/recipes`: the recipe book (PIANO.md §4.1). One search field for name and
+ * ingredient, quick filter chips; search and filters live in the URL, so going back
+ * from a recipe finds the same list.
+ */
+export function RecipeListPage() {
+  const { t } = useTranslation('recipes');
+  const [params, setParams] = useSearchParams();
+  const filters = filtersFromParams(params);
+  const [text, setText] = useState(filters.q);
+  const q = useDebouncedValue(text, SEARCH_DEBOUNCE_MS);
+
+  const setFilters = (next: RecipeFilters) => setParams(filtersToParams(next), { replace: true });
+
+  // The typed search goes to the URL once the user pauses (only when it changed:
+  // "Togli i filtri" and the back button must not be overwritten by an old value).
+  const pushedQ = useRef(q);
+  useEffect(() => {
+    if (q === pushedQ.current) return;
+    pushedQ.current = q;
+    setParams((current) => filtersToParams({ ...filtersFromParams(current), q }), { replace: true });
+  }, [q, setParams]);
+
+  const recipes = useRecipes(filters);
+  const items = recipes.data;
+  // Results of an older search or from before a change: say so (Lezioni §5).
+  const updating = recipes.isPlaceholderData || (recipes.isFetching && !recipes.isLoading);
+
+  let content;
+  if (recipes.isLoading || items === undefined) {
+    content = recipes.isError ? (
+      <div role="alert" className="flex flex-col items-start gap-3 rounded-2xl bg-danger-soft p-4 text-sm">
+        <p className="text-danger">{t('list.loadError')}</p>
+        <Button variant="secondary" onClick={() => void recipes.refetch()}>
+          {t('list.retry')}
+        </Button>
+      </div>
+    ) : (
+      <div aria-busy="true" className="flex flex-col gap-3">
+        <span className="sr-only">{t('common:loading')}</span>
+        {[0, 1, 2].map((key) => (
+          <Skeleton key={key} className="h-20 w-full rounded-2xl" />
+        ))}
+      </div>
+    );
+  } else if (items.length === 0 && hasNoFilters(filters) && !updating) {
+    // "Importa da link" (T12) and "Carica dati di esempio" (T53) join here when their flows exist.
+    content = (
+      <EmptyState
+        icon={<BookOpen aria-hidden />}
+        title={t('empty.title')}
+        description={t('empty.description')}
+        actions={
+          <Button asChild>
+            <Link to="/recipes/new">
+              <PenLine aria-hidden />
+              {t('empty.write')}
+            </Link>
+          </Button>
+        }
+      />
+    );
+  } else if (items.length === 0) {
+    content = (
+      <EmptyState
+        icon={<SearchX aria-hidden />}
+        title={t('noResults.title')}
+        description={t('noResults.description')}
+        actions={
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setText('');
+              setFilters(EMPTY_FILTERS);
+            }}
+          >
+            {t('filters.clear')}
+          </Button>
+        }
+      />
+    );
+  } else {
+    content = (
+      <ul aria-label={t('list.results')} className="grid gap-3 md:grid-cols-2">
+        {items.map((recipe) => (
+          <RecipeRow key={recipe.id} recipe={recipe} />
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <>
+      <PageHeader title={t('title')} actions={<NewRecipeButton />} />
+      <div className="mb-4 flex flex-col gap-3">
+        <div className="relative">
+          <Search aria-hidden className="pointer-events-none absolute left-3.5 top-3 size-5 text-muted-foreground" />
+          <Input
+            label={t('search.label')}
+            hideLabel
+            type="search"
+            enterKeyHint="search"
+            placeholder={t('search.placeholder')}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            className="[&_input]:pl-10"
+            maxLength={200}
+          />
+        </div>
+        <FilterChips filters={filters} onChange={setFilters} />
+      </div>
+      <p aria-live="polite" className="mb-2 min-h-5 text-sm text-muted-foreground">
+        {updating ? t('list.updating') : ''}
+      </p>
+      <div className={updating ? 'opacity-60 transition-opacity' : undefined}>{content}</div>
+    </>
+  );
+}

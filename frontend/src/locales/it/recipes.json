@@ -1,0 +1,158 @@
+{
+  "title": "Ricette",
+  "new": "Nuova ricetta",
+  "search": {
+    "label": "Cerca per nome o ingrediente",
+    "placeholder": "Cerca: lasagne, zucchine…"
+  },
+  "filters": {
+    "label": "Filtri rapidi",
+    "favorite": "Preferite",
+    "to_try": "Da provare",
+    "quick": "Veloci",
+    "never_cooked": "Mai cucinate",
+    "clear": "Togli i filtri"
+  },
+  "categories": {
+    "appetizer": "Antipasto",
+    "first_course": "Primo",
+    "main_course": "Secondo",
+    "single_course": "Piatto unico",
+    "side_dish": "Contorno",
+    "dessert": "Dolce",
+    "other": "Altro"
+  },
+  "difficulty": {
+    "easy": "Facile",
+    "medium": "Media",
+    "hard": "Difficile"
+  },
+  "time": {
+    "minutes": "{{minutes}} min",
+    "hours": "{{hours}} h",
+    "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "total": "Tempo totale",
+    "split": "Preparazione {{prep}} · cottura {{cook}}"
+  },
+  "list": {
+    "updating": "Aggiornamento…",
+    "loadError": "Non è stato possibile caricare le ricette.",
+    "retry": "Riprova",
+    "results": "Ricette trovate"
+  },
+  "empty": {
+    "title": "Il ricettario è vuoto",
+    "description": "Scrivi la prima ricetta: incolla ingredienti e passaggi, Mestolo riconosce il resto.",
+    "write": "Scrivi una ricetta"
+  },
+  "noResults": {
+    "title": "Nessuna ricetta trovata",
+    "description": "Prova con un'altra parola o togli qualche filtro."
+  },
+  "badges": {
+    "favorite": "Preferita",
+    "to_try": "Da provare"
+  },
+  "detail": {
+    "back": "Tutte le ricette",
+    "actions": "Azioni rapide",
+    "favorite": "Preferita",
+    "edit": "Modifica",
+    "more": "Altre azioni",
+    "markToTry": "Segna da provare",
+    "unmarkToTry": "Togli da provare",
+    "toTryHint": "Le ricette da provare hanno la precedenza nelle proposte finché non le cucini.",
+    "delete": "Elimina ricetta",
+    "photoAlt": "Foto di {{title}}",
+    "ingredients": "Ingredienti",
+    "steps": "Procedimento",
+    "stepsServingsNote_one": "Le quantità nei passaggi sono per {{count}} porzione.",
+    "stepsServingsNote_other": "Le quantità nei passaggi sono per {{count}} porzioni.",
+    "optional": "facoltativo",
+    "noIngredients": "Nessun ingrediente.",
+    "noSteps": "Nessun passaggio.",
+    "notes": "Note",
+    "history": "Storico",
+    "timesCooked_one": "Cucinata {{count}} volta",
+    "timesCooked_other": "Cucinata {{count}} volte",
+    "neverCooked": "Mai cucinata",
+    "lastCooked": "Ultima volta: {{date}}",
+    "liked": "Piaciuta: {{count}}",
+    "disliked": "Non piaciuta: {{count}}",
+    "stars_one": "{{avg}} stelle su 5 ({{count}} voto)",
+    "stars_other": "{{avg}} stelle su 5 ({{count}} voti)",
+    "updating": "Aggiornamento…",
+    "flagError": "Modifica non salvata. Riprova.",
+    "notFound": "Ricetta non trovata",
+    "notFoundDescription": "Forse è stata eliminata.",
+    "loadError": "Non è stato possibile caricare la ricetta."
+  },
+  "delete": {
+    "title": "Eliminare «{{title}}»?",
+    "futureMeals_one": "{{count}} pasto in programma tornerà vuoto.",
+    "futureMeals_other": "{{count}} pasti in programma torneranno vuoti.",
+    "noFutureMeals": "Non è in nessun pasto in programma.",
+    "confirm": "Elimina",
+    "done": "Ricetta eliminata",
+    "error": "Eliminazione non riuscita. Riprova."
+  },
+  "editor": {
+    "newTitle": "Nuova ricetta",
+    "editTitle": "Modifica ricetta",
+    "title": "Titolo",
+    "titleRequired": "Scrivi un titolo.",
+    "category": "Categoria",
+    "categoryRequired": "Scegli una categoria.",
+    "tags": "Tag",
+    "tagInput": "Nuovo tag",
+    "tagHint": "Scrivi e premi Invio. Tocca un tag per toglierlo.",
+    "addTag": "Aggiungi tag",
+    "removeTag": "Togli il tag {{tag}}",
+    "suggestedTags": "Tag già usati",
+    "servings": "Porzioni",
+    "prep": "Preparazione (minuti)",
+    "cook": "Cottura (minuti)",
+    "minutesInvalid": "Un numero di minuti da 0 a 1440.",
+    "difficulty": "Difficoltà",
+    "photo": "Foto",
+    "choosePhoto": "Scegli una foto",
+    "changePhoto": "Cambia foto",
+    "removePhoto": "Togli la foto",
+    "photoPreview": "Anteprima della foto",
+    "ingredients": "Ingredienti",
+    "ingredientsHint": "Un ingrediente per riga. Sezioni: «## Nome» oppure «Per il ripieno:».",
+    "steps": "Procedimento",
+    "stepsHint": "Un passaggio per riga. Sezioni: «## Nome» oppure una riga che finisce con «:».",
+    "notes": "Note",
+    "preview": "Cosa riconosce Mestolo",
+    "previewEmpty": "Incolla gli ingredienti: qui vedi riga per riga quantità e ingrediente riconosciuto.",
+    "previewHint": "Tocca l'ingrediente di una riga per correggerlo.",
+    "previewUpdating": "Aggiornamento…",
+    "previewError": "Anteprima non disponibile.",
+    "unrecognized": "non riconosciuto",
+    "correct": "Correggi l'ingrediente di «{{line}}»",
+    "save": "Salva",
+    "cancel": "Annulla",
+    "saved": "Ricetta salvata",
+    "saveError": "Salvataggio non riuscito: controlla i campi e riprova.",
+    "loadError": "Non è stato possibile caricare la ricetta."
+  },
+  "correct": {
+    "title": "Ingrediente di «{{line}}»",
+    "description": "La scelta vale per tutte le ricette che hanno questa riga.",
+    "search": "Cerca nel catalogo",
+    "none": "Nessuno (resta non riconosciuto)",
+    "current": "attuale",
+    "noResults": "Nessuna voce del catalogo con questo nome.",
+    "saved": "Correzione salvata per tutte le ricette",
+    "error": "Correzione non salvata. Riprova.",
+    "line_without_name": "Questa riga non ha un nome da correggere."
+  },
+  "photoErrors": {
+    "photo_too_large": "La foto è troppo grande (al massimo 10 MB).",
+    "unsupported_photo_type": "Formato non supportato: usa JPEG, PNG, WebP o GIF.",
+    "invalid_photo": "Il file della foto è rovinato.",
+    "photo_failed": "Caricamento della foto non riuscito.",
+    "savedWithout": "Ricetta salvata, ma senza la foto nuova."
+  }
+}

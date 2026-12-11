@@ -24,6 +24,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  Textarea,
   useToast,
   type ChipTone,
 } from '../../components/ui';
@@ -136,6 +137,7 @@ export function DesignPage() {
           <div className="grid max-w-md gap-4">
             <Input label={t('design:input.label')} hint={t('design:input.hint')} />
             <Input label={t('design:input.errorLabel')} error={t('design:input.error')} inputMode="numeric" />
+            <Textarea label={t('design:input.textareaLabel')} hint={t('design:input.textareaHint')} rows={3} />
           </div>
         </Section>
 
