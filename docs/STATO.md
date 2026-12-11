@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · FIX-6…FIX-9 mergiati (D10 aggiunta); ondata 5 in corso (T11, T20)
+Ultimo aggiornamento: 2026-12-11 · ondata 5: T11 mergiato; T20 in corso. Dopo l'ondata 5 (verifica inclusa) pausa su richiesta del proprietario
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -24,7 +24,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T10 | API ricette | 4 | T05, T07, T08 | mergiato | `task/T10-api-ricette` | merge `8e2130b`: `make lint test e2e` verdi sul branch e su `main` (pytest 778, Vitest 128, E2E 24); flow_check passi 1–2 (parte API). Vedi `docs/pr/T10.md` |
 | T24 | Proponimi: dominio | 4 | T01 | mergiato | `task/T24-proponimi-dominio` | merge `ed5b633`: `make lint test` verdi sul branch e su `main`; copertura `proposals.py` 100%. Vedi `docs/pr/T24.md` |
 | T40 | Lista della spesa: dominio | 4 | T30, T08, T07 | mergiato | `task/T40-spesa-dominio` | merge `98b318b`: `make lint test` verdi sul branch e su `main` (pytest 672, Vitest 128); copertura `shopping.py` 100%. Vedi `docs/pr/T40.md` |
-| T11 | UI ricettario | 5 | T10, T04 | consegnato | `task/T11-ui-ricettario` | `make lint test e2e` verdi sul branch (pytest 865, Vitest 165, E2E 26); E2E `e2e/recipes.spec.ts` (passi 1–2, parte UI). Nessuna modifica al backend. Vedi `docs/pr/T11.md` |
+| T11 | UI ricettario | 5 | T10, T04 | mergiato | `task/T11-ui-ricettario` | merge `096b122`: `make lint test e2e` verdi sul branch e su `main` (pytest 865, Vitest 165, E2E 26); E2E passi 1–2 (UI). Vedi `docs/pr/T11.md` |
 | T20 | API del piano e avanzi | 5 | T10, T05 | in corso | `task/T20-api-piano` | |
 | T12 | Import da link | 6 | T10, T11 | da fare | | |
 | T21 | UI del piano | 6 | T20, T11, T04 | da fare | | |
