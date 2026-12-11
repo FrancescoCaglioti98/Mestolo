@@ -1,0 +1,577 @@
+"""Quantities of the shopping list (T08, PIANO.md §4.6): how much is needed, and how to say it.
+
+Pure functions, no I/O. This module knows **how much** of each ingredient the planned
+meals need and how to express it; **what** enters the list (pantry states, D3
+``UNSEEN_RULE``, "Controlla prima di uscire", stock items, manual items, ``build_list``)
+is built on top of it by T40.
+
+1. ``shopping_lines``: each line of a planned recipe scaled to the meal's servings with
+   **the** scaling function of the project (``app.domain.scaling``), keeping the
+   **exact** quantity (never rounded per line, Lezioni §6.2). Optional lines are kept
+   here but never counted in the need (§4.6, "Fabbisogno").
+2. ``aggregate``: one ``NeedEntry`` per ingredient (or per unrecognized text) with the
+   **exact** totals, normalized towards the catalog's ``default_unit`` (the product
+   unit, also the unit of the pantry): g; ml and spoons through the density; pieces
+   (cloves, stalks) through ``piece_weight_g``; the purchase unit through
+   ``purchase_unit_g``. What cannot be converted stays a **separate amount** of the
+   same entry: nothing is guessed. "q.b." lines and pinches add no quantity
+   (``to_taste``). ``origins`` keeps every meal that uses the item and how much, for
+   "a cosa serve" (the union of the origins of every line of the entry). A line that is
+   not recognized (or points to an id no longer in the catalog) **never disappears**:
+   it becomes an entry with its own text, summed only with the same text and unit.
+3. ``indicative_quantity``: how the list shows a quantity, as structured data (codes
+   and numbers, never sentences): "circa 20 g", "4" (pieces), "1 mazzetto",
+   "1 confezione da 6". Totals are rounded **up** (Lezioni §6.2).
+4. ``prefill_quantity``: the quantity proposed when an item is checked off (§4.6,
+   "Spunta"): the need rounded up to whole pieces, purchase units or packages
+   ("4 zucchine", "1 kg"), with the same amount in the product unit for the pantry.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Protocol
+
+from app.domain.catalog import Ingredient, normalize
+from app.domain.scaling import (
+    EPSILON,
+    MASS_VOLUME_UNITS,
+    DisplayQuantity,
+    Rounding,
+    round_quantity,
+    scale_lines,
+    split_amount,
+)
+from app.domain.types import IngredientId, ParsedLine, SlotId
+
+# --- units ------------------------------------------------------------------------------
+
+#: Millilitres in a spoon (Lezioni §6.2).
+SPOON_ML: Mapping[str, float] = {"tbsp": 15.0, "tsp": 5.0}
+#: Volume units and their millilitres.
+VOLUME_ML: Mapping[str, float] = {"ml": 1.0, **SPOON_ML}
+#: Units that count one catalog piece: a clove of garlic and a stalk of celery are the
+#: ``piece`` of their entries (``piece_weight_g`` 5 and 40, decision T06).
+PIECE_UNITS: frozenset[str] = frozenset({"piece", "clove", "stalk"})
+#: A quantity in these units is not something one buys ("un pizzico di sale"): like a
+#: q.b. line it adds no quantity, the item depends only on the pantry (Lezioni §6.2).
+TO_TASTE_UNITS: frozenset[str] = frozenset({"pinch"})
+#: Unit of a line with a bare number and no unit ("2 limoni").
+BARE_NUMBER_UNIT = "piece"
+#: Aisle of an entry whose ingredient is unknown (not recognized, or not in the catalog).
+FALLBACK_AISLE = "other"
+
+
+class ShoppingCatalog(Protocol):
+    """The YAML catalog (``app.domain.catalog.Catalog``) or a fake one in the tests."""
+
+    def get(self, ingredient_id: IngredientId, /) -> Ingredient | None: ...
+
+
+def _unit(unit: str | None) -> str:
+    return BARE_NUMBER_UNIT if unit is None else unit
+
+
+def _same_unit(a: str, b: str) -> bool:
+    return a == b or (a in PIECE_UNITS and b in PIECE_UNITS)
+
+
+def to_grams(ingredient: Ingredient, quantity: float, unit: str | None) -> float | None:
+    """Grams of a quantity of ``ingredient``, or ``None`` when it cannot be converted."""
+    unit = _unit(unit)
+    if unit == "g":
+        return quantity
+    if unit in VOLUME_ML:
+        density = ingredient.density_g_per_ml
+        return quantity * VOLUME_ML[unit] * density if density else None
+    if unit == ingredient.purchase_unit and ingredient.purchase_unit_g:
+        return quantity * ingredient.purchase_unit_g
+    if unit in PIECE_UNITS and ingredient.piece_weight_g:
+        return quantity * ingredient.piece_weight_g
+    return None
+
+
+def convert(ingredient: Ingredient, quantity: float, unit: str | None, target: str) -> float | None:
+    """``quantity`` (in ``unit``) expressed in ``target``, or ``None`` if not convertible.
+
+    Same unit (a clove or a stalk is a ``piece``) → unchanged; volume ↔ volume through
+    the millilitres of a spoon; anything else through the grams (density, weight of a
+    piece, grams of a purchase unit), only with the data of the catalog.
+    """
+    unit = _unit(unit)
+    if _same_unit(unit, target):
+        return quantity
+    if unit in VOLUME_ML and target in VOLUME_ML:
+        return quantity * VOLUME_ML[unit] / VOLUME_ML[target]
+    grams = to_grams(ingredient, quantity, unit)
+    if grams is None:
+        return None
+    if target == "g":
+        return grams
+    per_unit = to_grams(ingredient, 1.0, target)
+    return grams / per_unit if per_unit else None
+
+
+def to_product_unit(ingredient: Ingredient, quantity: float, unit: str | None) -> float | None:
+    """A quantity in the product unit (``default_unit``: g, ml or piece), or ``None``.
+
+    The unit of the pantry (``pantry_product.unit``): the pantry uses of a meal (T30/T31)
+    and the need of the list (T40) are expressed in it. ``None`` means "cannot be
+    converted": the caller must not guess (PIANO.md §4.8, rule 2).
+    """
+    return convert(ingredient, quantity, unit, ingredient.default_unit)
+
+
+# --- 1. lines of the planned meals ------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class ShoppingLine:
+    """One line of a planned meal, scaled to the meal's servings (exact, not rounded).
+
+    ``label`` is the text of the line without its amount (``line_label``): the name of
+    an unrecognized line in the list.
+    """
+
+    slot_id: SlotId
+    raw_text: str
+    label: str
+    ingredient_id: IngredientId | None = None
+    quantity: float | None = None
+    unit: str | None = None
+    optional: bool = False
+
+
+#: Words that join an amount to the name ("400 g **di** pomodori"), dropped from the
+#: start of a label once the amount has been taken out.
+_LEADING_CONNECTORS: frozenset[str] = frozenset(
+    {"di", "d'", "del", "dello", "della", "dei", "degli", "delle", "of"}
+)
+
+
+def line_label(line: ParsedLine) -> str:
+    """Text of a line for the list: without its amount when it can be taken out safely.
+
+    "pomodori san marzano 400 g" and "400 g di pomodori san marzano" → "pomodori san
+    marzano" (PIANO.md §4.3: an unrecognized line goes to the list with its original
+    text, without the quantity and unit the parser read); anything ambiguous keeps the
+    whole original text. Only the amount and the joining word go: no word of the name.
+    """
+    whole = " ".join(line.raw_text.split())
+    split = split_amount(line.raw_text, line.quantity, line.unit)
+    if split is None:
+        return whole
+    label = " ".join(split.label.split())
+    if split.amount_first:
+        lowered = label.casefold()
+        for word in sorted(_LEADING_CONNECTORS, key=len, reverse=True):
+            joined = word if word.endswith("'") else f"{word} "
+            if lowered.startswith(joined) and len(label) > len(joined):
+                label = label[len(joined) :].strip()
+                break
+    if not label or label.casefold() in _LEADING_CONNECTORS:
+        return whole
+    return label
+
+
+def shopping_lines(
+    slot_id: SlotId,
+    lines: Iterable[ParsedLine],
+    catalog: ShoppingCatalog,
+    recipe_servings: int,
+    servings: int,
+) -> tuple[ShoppingLine, ...]:
+    """The lines of a planned recipe for the meal's ``servings``, exact (not rounded)."""
+    scaled = scale_lines(lines, catalog, recipe_servings, servings)
+    return tuple(
+        ShoppingLine(
+            slot_id=slot_id,
+            raw_text=s.line.raw_text,
+            label=line_label(s.line),
+            ingredient_id=s.line.ingredient_id,
+            quantity=s.quantity,
+            unit=s.unit,
+            optional=s.line.optional,
+        )
+        for s in scaled
+    )
+
+
+# --- rounding ---------------------------------------------------------------------------
+
+
+def round_up_total(value: float, unit: str | None) -> float:
+    """A total rounded **up** to a readable value, in the same unit (Lezioni §6.2).
+
+    g, ml and spoons use the readable steps of ``round_quantity`` upwards (337 g → 340 g,
+    1234 g → 1250 g); every other unit (pieces, bunches…) goes to the next whole
+    number, at least 1 for a positive value. A tolerance absorbs float noise.
+    """
+    if value <= EPSILON:
+        return 0.0
+    if unit is not None and (unit in MASS_VOLUME_UNITS or unit in SPOON_ML):
+        rounded = round_quantity(value, unit, Rounding.UP)
+        return rounded.amount * 1000 if rounded.unit in ("kg", "l") else rounded.amount
+    return float(max(1, math.ceil(value - EPSILON)))
+
+
+def display_total(quantity: float, unit: str | None) -> DisplayQuantity:
+    """An exact total as the client shows it, rounded **up**: "1,25 kg", "2½ cucchiai", "3"."""
+    unit = _unit(unit)
+    if quantity <= EPSILON:
+        return DisplayQuantity(0.0, unit, 0)
+    if unit in MASS_VOLUME_UNITS or unit in SPOON_ML:
+        return round_quantity(quantity, unit, Rounding.UP)
+    whole = max(1, math.ceil(quantity - EPSILON))
+    return DisplayQuantity(float(whole), unit, whole)
+
+
+# --- 2. aggregation ---------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Amount:
+    """An exact quantity (not rounded) in a unit of ``catalog.UNITS``."""
+
+    quantity: float
+    unit: str
+
+
+@dataclass(frozen=True, slots=True)
+class Origin:
+    """One meal that needs an item ("a cosa serve"): how much, and whether "q.b."."""
+
+    slot_id: SlotId
+    amounts: tuple[Amount, ...]
+    to_taste: bool
+
+
+@dataclass(frozen=True, slots=True)
+class NeedEntry:
+    """What the planned meals need of one ingredient (or of one unrecognized text).
+
+    - ``key``: ``item_key`` (ingredient id, or normalized text);
+    - ``label``: the Italian name of the ingredient, or the text of the line;
+    - ``amounts``: the **exact** totals; for an ingredient, the amount in the product
+      unit comes first and the others are quantities that could not be converted;
+      empty when every line is "q.b.";
+    - ``to_taste``: at least one line had no quantity (q.b., pinch);
+    - ``origins``: the meals that need the item, by slot id.
+    """
+
+    key: str
+    label: str
+    aisle: str
+    ingredient_id: IngredientId | None
+    amounts: tuple[Amount, ...]
+    to_taste: bool
+    origins: tuple[Origin, ...]
+
+    @property
+    def slot_ids(self) -> tuple[SlotId, ...]:
+        return tuple(origin.slot_id for origin in self.origins)
+
+
+def item_key(ingredient_id: IngredientId | None, label: str) -> str:
+    """Identity of an item in the list and in the pantry (``item_key`` of the models):
+    the ingredient id, or the normalized text of an unrecognized line."""
+    return ingredient_id if ingredient_id else normalize(label)
+
+
+def _has_quantity(line: ShoppingLine) -> bool:
+    return (
+        line.quantity is not None
+        and line.quantity > EPSILON
+        and _unit(line.unit) not in TO_TASTE_UNITS
+    )
+
+
+def _sum_by_unit(lines: Iterable[ShoppingLine]) -> dict[str, float]:
+    totals: dict[str, float] = {}
+    for line in lines:
+        assert line.quantity is not None
+        unit = _unit(line.unit)
+        totals[unit] = totals.get(unit, 0.0) + line.quantity
+    return totals
+
+
+def _normalized(ingredient: Ingredient, lines: Sequence[ShoppingLine]) -> tuple[Amount, ...]:
+    """Exact totals of one ingredient: the product unit first, then what cannot be
+    converted (weights, volumes, then other units), never guessed."""
+    product_unit = ingredient.default_unit
+    product = 0.0
+    has_product = False
+    rest: list[ShoppingLine] = []
+    for line in lines:
+        assert line.quantity is not None
+        converted = to_product_unit(ingredient, line.quantity, line.unit)
+        if converted is None:
+            rest.append(line)
+        else:
+            product += converted
+            has_product = True
+    out: list[Amount] = [Amount(product, product_unit)] if has_product else []
+    by_unit = _sum_by_unit(rest)
+    volumes = {unit: value for unit, value in by_unit.items() if unit in VOLUME_ML}
+    if volumes:
+        # Spoons stay spoons ("2 cucchiai", not "30 ml") unless millilitres are written.
+        if len(volumes) == 1:
+            ((unit, value),) = volumes.items()
+        else:
+            unit = "ml" if "ml" in volumes else "tbsp"
+            value = sum(v * VOLUME_ML[u] for u, v in volumes.items()) / VOLUME_ML[unit]
+        by_unit = {u: v for u, v in by_unit.items() if u not in VOLUME_ML}
+        by_unit[unit] = value
+    order = {"g": 0, "ml": 1, "tbsp": 1, "tsp": 1}
+    for unit in sorted(by_unit, key=lambda u: (order.get(u, 2), u)):
+        out.append(Amount(by_unit[unit], unit))
+    return tuple(out)
+
+
+def _same_text_amounts(lines: Sequence[ShoppingLine]) -> tuple[Amount, ...]:
+    """Exact totals of an unrecognized text: only the very same unit is summed."""
+    by_unit = _sum_by_unit(lines)
+    return tuple(Amount(by_unit[unit], unit) for unit in sorted(by_unit))
+
+
+def _entry(
+    key: str,
+    label: str,
+    aisle: str,
+    ingredient: Ingredient | None,
+    lines: Sequence[ShoppingLine],
+) -> NeedEntry:
+    def amounts(group: Sequence[ShoppingLine]) -> tuple[Amount, ...]:
+        quantified = [line for line in group if _has_quantity(line)]
+        if ingredient is None:
+            return _same_text_amounts(quantified)
+        return _normalized(ingredient, quantified)
+
+    by_slot: dict[SlotId, list[ShoppingLine]] = {}
+    for line in lines:
+        by_slot.setdefault(line.slot_id, []).append(line)
+    origins = tuple(
+        Origin(
+            slot_id=slot_id,
+            amounts=amounts(group),
+            to_taste=any(not _has_quantity(line) for line in group),
+        )
+        for slot_id, group in sorted(by_slot.items())
+    )
+    return NeedEntry(
+        key=key,
+        label=label,
+        aisle=aisle,
+        ingredient_id=None if ingredient is None else ingredient.id,
+        amounts=amounts(lines),
+        to_taste=any(origin.to_taste for origin in origins),
+        origins=origins,
+    )
+
+
+def aggregate(lines: Iterable[ShoppingLine], catalog: ShoppingCatalog) -> tuple[NeedEntry, ...]:
+    """The need of the planned meals, one entry per ingredient or text, by label.
+
+    Optional lines are left out (PIANO.md §4.6: "Le righe facoltative non entrano").
+    """
+    groups: dict[str, list[ShoppingLine]] = {}
+    ingredients: dict[str, Ingredient] = {}
+    for line in lines:
+        if line.optional:
+            continue
+        ingredient = catalog.get(line.ingredient_id) if line.ingredient_id else None
+        if ingredient is not None:
+            key = item_key(ingredient.id, ingredient.name_it)
+            ingredients[key] = ingredient
+        else:
+            key = item_key(None, line.label)
+        groups.setdefault(key, []).append(line)
+
+    entries: list[NeedEntry] = []
+    for key, group in groups.items():
+        ingredient = ingredients.get(key)
+        if ingredient is None:
+            entries.append(_entry(key, group[0].label, FALLBACK_AISLE, None, group))
+        else:
+            entries.append(_entry(key, ingredient.name_it, ingredient.aisle, ingredient, group))
+    return tuple(sorted(entries, key=lambda e: (e.label.casefold(), e.key)))
+
+
+# --- 3. indicative quantity -------------------------------------------------------------
+
+
+class QuantityKind(StrEnum):
+    """How the client words a quantity (namespace ``quantity`` of the translations)."""
+
+    ABOUT = "about"  # "circa 20 g", "circa 1,25 kg": a rounded weight or volume
+    AMOUNT = "amount"  # "1 kg": an exact amount (a whole usual package, a prefill)
+    COUNT = "count"  # "4" pieces, "1 mazzetto", "2 teste": whole units
+    PACKAGES = "packages"  # "1 confezione da 6": ``display.amount`` packs of ``package_size``
+
+
+@dataclass(frozen=True, slots=True)
+class IndicativeQuantity:
+    """A quantity for the list, as data: the client turns it into words.
+
+    ``display`` holds the number and the unit code (``piece``, ``bunch``, ``head``,
+    ``pack``, ``g``/``kg``, ``ml``/``l``, ``tbsp``, ``tsp``…); ``package_size`` is the
+    content of one pack (pieces, or the product unit), only for ``PACKAGES``.
+    """
+
+    kind: QuantityKind
+    display: DisplayQuantity
+    package_size: float | None = None
+
+
+def _whole(value: float) -> int:
+    return max(1, math.ceil(value - EPSILON))
+
+
+def purchase_units(ingredient: Ingredient, amounts: Sequence[Amount]) -> int:
+    """How many purchase units (bunches, heads, packs) the amounts need, at least 1.
+
+    Amounts already in the purchase unit count as they are; everything convertible is
+    summed in grams first and divided by ``purchase_unit_g`` (basil 15 g + 10 g → 1
+    bunch); without ``purchase_unit_g`` the grams count as 1 unit (garlic → 1 head);
+    every amount that cannot be converted adds 1 unit.
+    """
+    unit = ingredient.purchase_unit
+    units = 0.0
+    grams = 0.0
+    has_grams = False
+    for amount in amounts:
+        if amount.unit == unit:
+            units += amount.quantity
+            continue
+        converted = to_grams(ingredient, amount.quantity, amount.unit)
+        if converted is None:
+            units += 1
+        else:
+            grams += converted
+            has_grams = True
+    if has_grams:
+        per_unit = ingredient.purchase_unit_g
+        units += grams / per_unit if per_unit else 1
+    return _whole(units)
+
+
+def _plain(amount: Amount) -> IndicativeQuantity:
+    """A single amount: "circa" for weights, volumes and spoons, whole units otherwise."""
+    if amount.unit in MASS_VOLUME_UNITS or amount.unit in SPOON_ML:
+        return IndicativeQuantity(QuantityKind.ABOUT, display_total(amount.quantity, amount.unit))
+    return IndicativeQuantity(QuantityKind.COUNT, display_total(amount.quantity, amount.unit))
+
+
+def _packages(count: int, size: float) -> IndicativeQuantity:
+    return IndicativeQuantity(
+        QuantityKind.PACKAGES, DisplayQuantity(float(count), "pack", count), package_size=size
+    )
+
+
+def indicative_quantity(
+    ingredient: Ingredient | None, amounts: Sequence[Amount]
+) -> tuple[IndicativeQuantity, ...]:
+    """How the list shows these amounts (PIANO.md §4.6, "Quantità solo indicative").
+
+    - an ingredient with a ``purchase_unit``: whole purchase units ("1 mazzetto");
+    - an ingredient sold in packs of ``package_size`` pieces: whole packs
+      ("1 confezione da 6");
+    - otherwise one quantity per amount, rounded **up**: "circa 20 g" for weights,
+      volumes and spoons, whole numbers for pieces ("4").
+
+    ``amounts`` are exact (``NeedEntry.amounts``, or what is left after the pantry,
+    computed by T40). No amounts (q.b. only) → nothing to show.
+    """
+    positive = [a for a in amounts if a.quantity > EPSILON]
+    if not positive:
+        return ()
+    if ingredient is not None and ingredient.purchase_unit:
+        units = purchase_units(ingredient, positive)
+        display = DisplayQuantity(float(units), ingredient.purchase_unit, units)
+        return (IndicativeQuantity(QuantityKind.COUNT, display),)
+    if ingredient is not None and ingredient.package_size:
+        size = ingredient.package_size
+        pieces = [a for a in positive if a.unit in PIECE_UNITS]
+        others = [a for a in positive if a.unit not in PIECE_UNITS]
+        out: list[IndicativeQuantity] = []
+        if pieces:
+            total = _whole(sum(a.quantity for a in pieces))
+            out.append(_packages(_whole(total / size), size))
+        return (*out, *(_plain(a) for a in others))
+    return tuple(_plain(a) for a in positive)
+
+
+# --- 4. quantity proposed when checking an item off -------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Prefill:
+    """The quantity proposed when an item is checked off (PIANO.md §4.6, "Spunta").
+
+    ``shown`` is what the client shows ("4 zucchine", "1 kg", "1 confezione da 6");
+    ``amount`` is the same quantity in ``unit`` (the product unit), the amount of the
+    pantry ``purchase`` event, or ``None`` when it cannot be known (a head of garlic):
+    the purchase is then recorded without a quantity.
+    """
+
+    shown: IndicativeQuantity
+    amount: float | None
+    unit: str
+
+
+def prefill_quantity(ingredient: Ingredient, amounts: Sequence[Amount]) -> Prefill | None:
+    """The need rounded up to what one buys: packs, purchase units, usual packages,
+    whole pieces or a readable amount. ``None`` when there is no amount (q.b. only).
+
+    In order: packs of ``package_size`` (eggs: 6); purchase units (basil: 1 bunch =
+    30 g); multiples of ``usual_package`` (rice 340 g → 1 kg; stock cubes → 1 pack of
+    10); whole pieces through ``piece_weight_g`` (zucchini 600 g → 4); whole pieces
+    of a counted product; otherwise the total rounded up. Amounts that cannot be
+    converted to the product unit are left out of ``amount`` (the pantry then
+    estimates less, never more: PIANO.md §1); if nothing converts, ``amount`` is
+    ``None`` and ``shown`` is the indicative quantity.
+    """
+    unit = ingredient.default_unit
+    positive = [a for a in amounts if a.quantity > EPSILON]
+    if not positive:
+        return None
+    if ingredient.purchase_unit:
+        count = purchase_units(ingredient, positive)
+        shown = IndicativeQuantity(
+            QuantityKind.COUNT, DisplayQuantity(float(count), ingredient.purchase_unit, count)
+        )
+        return Prefill(shown, convert(ingredient, count, ingredient.purchase_unit, unit), unit)
+    need = sum(a.quantity for a in positive if _same_unit(a.unit, unit))
+    if need <= EPSILON:
+        return Prefill(indicative_quantity(ingredient, positive)[0], None, unit)
+    if ingredient.package_size and unit == "piece":
+        size = ingredient.package_size
+        packs = _whole(_whole(need) / size)
+        return Prefill(_packages(packs, size), float(packs * size), unit)
+    package = ingredient.usual_package
+    if package is not None and package.unit == unit:
+        packs = _whole(need / package.amount)
+        total = packs * package.amount
+        if unit == "piece":
+            return Prefill(_packages(packs, package.amount), total, unit)
+        shown = IndicativeQuantity(QuantityKind.AMOUNT, round_quantity(total, unit))
+        return Prefill(shown, total, unit)
+    if unit == "piece":
+        pieces = _whole(need)
+    elif ingredient.piece_weight_g:
+        in_pieces = convert(ingredient, need, unit, "piece")
+        pieces = _whole(in_pieces) if in_pieces is not None else 0
+    else:
+        pieces = 0
+    if pieces:
+        shown = IndicativeQuantity(
+            QuantityKind.COUNT, DisplayQuantity(float(pieces), "piece", pieces)
+        )
+        return Prefill(shown, convert(ingredient, pieces, "piece", unit), unit)
+    total = round_up_total(need, unit)
+    return Prefill(
+        IndicativeQuantity(QuantityKind.AMOUNT, round_quantity(total, unit)), total, unit
+    )

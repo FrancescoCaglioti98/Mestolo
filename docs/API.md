@@ -32,6 +32,16 @@ Risposta `200`:
 
 Nessun parametro; non tocca il database.
 
+### Servizio della SPA compilata (T02)
+
+FastAPI serve anche la SPA compilata (`frontend/dist`), dalla cartella `MESTOLO_STATIC_DIR` (`/app/static` nell'immagine, `frontend/dist` nel server E2E; default `static`, relativo a `backend/`). Regole (`backend/app/spa.py`, test in `backend/tests/test_spa.py`):
+
+- `GET`/`HEAD` di un file esistente nella cartella → il file, con il suo `Content-Type`;
+- `GET`/`HEAD` di qualunque altro percorso **fuori da `/api`** (deep link: `/recipes/1`, `/plan`) → `index.html` (`200`, `text/html`, `Cache-Control: no-cache`, così una nuova immagine si vede subito);
+- un percorso sconosciuto sotto `/api` (`/api`, `/api/`, `/api/xyz`) → `404` JSON standard (`{"detail": "Not Found"}`), **mai** `index.html`; un metodo sbagliato su una rotta API esistente resta `405`;
+- nessun file fuori dalla cartella (né con `..` né con link simbolici);
+- se la cartella non esiste o non contiene `index.html` si serve solo `/api` (in sviluppo la SPA la serve Vite).
+
 ## Catalogo ingredienti (T06)
 
 Sola lettura: il catalogo è `backend/app/seed/ingredients.yaml`, caricato e validato all'avvio (hook `catalog.load`, priorità 20). Non dipende da "oggi" e non tocca il database. Lo usano le caselle di ricerca: correzione del riconoscimento di una riga nell'editor (T11), "Aggiungi" della dispensa (T31), ingredienti da usare nelle voglie (T23).
@@ -101,6 +111,37 @@ Non è un'API HTTP: è il contratto tra i moduli puri di `backend/app/domain/` c
   - `ingredient_id`: `None` = riga non riconosciuta (in lista con il testo originale, non tracciata in dispensa, `PIANO.md` §4.3);
   - `group`: nome della sezione (`""` = nessuna).
 - Produttore: `app.domain.ingredient_parser` (T07). Consumatori: `app.domain.scaling` e la parte di aggregazione di `app.domain.shopping` (T08), che **non** importano il parser.
+
+### Parser delle righe (T07, contratto interno per T10, T11, T12, T40)
+
+Funzioni pure di `app.domain.ingredient_parser` (ricevono il `Catalog` e gli alias come argomenti, niente DB):
+
+- `parse_line(text, catalog, *, aliases=None, group="") -> LineParse`: `LineParse(line: ParsedLine, name: str, match)`. `name` è la chiave dell'alias (`ingredient_alias.text`); `match` è `"alias" | "name" | "line" | "fuzzy" | None` (come è stato riconosciuto; `None` = non riconosciuto). Unità del vocabolario `UNITS`; `clove`/`stalk` diventano `piece` se la voce riconosciuta è a pezzi (aglio, sedano).
+- `aliases`: `Mapping[str, IngredientId | None]`, testo normalizzato → id, `None` = "nessuno". Un alias verso un id assente dal catalogo è ignorato.
+- `parse_ingredients(text, catalog, *, aliases=None) -> tuple[LineParse, ...]`: testo incollato con sezioni (`## Nome` sempre; `…:` se inizia con `Per `/`For ` o è una parola di sezione nota).
+- `parse_steps(text) -> tuple[TextLine, ...]` (`TextLine(group, text)`): passaggi con sezioni (basta il `:` finale).
+- `split_sections(text, kind)` / `sections_to_text(lines, kind)` con `kind = "ingredients" | "steps"`: round-trip testo ↔ struttura senza perdite (una riga che sembrerebbe un'intestazione si scrive con `\` davanti).
+- `catalog_terms(catalog, ingredient_id) -> str`: valore di `recipe_ingredient.catalog_terms` (nomi e sinonimi it/en, separati da spazi, senza doppioni; `""` se `None` o sconosciuto).
+- `name_key(text)`: forma normalizzata di un nome (la stessa di `LineParse.name`).
+- `PARSER_VERSION`: da cambiare quando una modifica può cambiare il risultato di una riga già salvata.
+
+Servizio `app.services.recipe_lines` (DB): `load_aliases(session)`, `reanalyze_lines(session, catalog, *, aliases=None)` (rianalizza le righe `parser`, aggiorna `catalog_terms` delle righe `user`; fa il commit), `reanalyze_if_needed(session, catalog)` (hook di avvio `recipes.reparse`, priorità 25, solo se catalogo o parser sono cambiati).
+
+## Quantità (forma JSON condivisa, T08)
+
+Non è una rotta: è la forma in cui le API che mostrano quantità (scheda ricetta con `?servings=N`, T10; lista della spesa, T41; modalità cottura, T52) serializzano i tipi di `app/domain/scaling.py` e `app/domain/shopping.py`. Il client li formatta con `src/lib/quantity.ts` (namespace di traduzione `quantity`); il server non manda mai frasi.
+
+- **`DisplayQuantity`** — quantità arrotondata, pronta da mostrare:
+  ```json
+  { "amount": 1.25, "unit": "kg", "whole": 1, "fraction": null, "exact": null }
+  ```
+  `unit`: un'unità di `catalog.UNITS` (`g`, `ml`, `piece`, `tbsp`, `tsp`, `pinch`, `clove`, `bunch`, `stalk`, `head`, `pack`) oppure `kg`/`l` da 1000 g/ml in su; `whole` + `fraction` (`"1/4"`, `"1/2"`, `"3/4"` o `null`) per cucchiai e unità contabili ("2½"); `exact`: il valore esatto quando un ingrediente a pezzi è stato arrotondato per eccesso ("2 (1,5)"), altrimenti `null`.
+- **`IndicativeQuantity`** — quantità indicativa della lista e quantità precompilata della spunta (`PIANO.md` §4.6):
+  ```json
+  { "kind": "packages", "display": { "amount": 1, "unit": "pack", "whole": 1, "fraction": null, "exact": null }, "package_size": 6 }
+  ```
+  `kind`: `about` ("circa 20 g", "circa 1,25 kg"), `amount` ("1 kg": quantità esatta, es. una confezione abituale precompilata), `count` (unità intere: "4" pezzi, "1 mazzetto", "2 teste"), `packages` ("1 confezione da 6": `display.amount` confezioni da `package_size`). `package_size` è `null` tranne che per `packages`.
+- **Quantità precompilata** (`Prefill`): `{ "shown": IndicativeQuantity, "amount": 600.0 | null, "unit": "g" }` — `amount` è la stessa quantità nell'unità del prodotto (`default_unit`: `g`, `ml`, `piece`), quella dell'evento `purchase` della dispensa; `null` se non si può sapere (una testa d'aglio): l'acquisto si registra senza quantità.
 
 ## Stima della dispensa (contratto interno, T30)
 
