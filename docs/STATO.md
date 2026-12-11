@@ -25,7 +25,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T24 | Proponimi: dominio | 4 | T01 | mergiato | `task/T24-proponimi-dominio` | merge `ed5b633`: `make lint test` verdi sul branch e su `main`; copertura `proposals.py` 100%. Vedi `docs/pr/T24.md` |
 | T40 | Lista della spesa: dominio | 4 | T30, T08, T07 | mergiato | `task/T40-spesa-dominio` | merge `98b318b`: `make lint test` verdi sul branch e su `main` (pytest 672, Vitest 128); copertura `shopping.py` 100%. Vedi `docs/pr/T40.md` |
 | T11 | UI ricettario | 5 | T10, T04 | consegnato | `task/T11-ui-ricettario` | `make lint test e2e` verdi sul branch (pytest 865, Vitest 165, E2E 26); E2E `e2e/recipes.spec.ts` (passi 1–2, parte UI). Nessuna modifica al backend. Vedi `docs/pr/T11.md` |
-| T20 | API del piano e avanzi | 5 | T10, T05 | consegnato | `task/T20-api-piano` | `make lint test` verde (pytest 961, Vitest 128), `make e2e` 24; nessuna migrazione; flow_check passi 4, 8, 9 (API). Vedi `docs/pr/T20.md` |
+| T20 | API del piano e avanzi | 5 | T10, T05 | consegnato | `task/T20-api-piano` | dopo `git merge main` (con T11): `make lint test` verde (pytest 961, Vitest 165), `make e2e` 26; nessuna migrazione; flow_check passi 4, 8, 9 (API). Vedi `docs/pr/T20.md` |
 | T12 | Import da link | 6 | T10, T11 | da fare | | |
 | T21 | UI del piano | 6 | T20, T11, T04 | da fare | | |
 | T31 | Dispensa: API e pagina | 6 | T30, T20, T05, T04 | da fare | | |
