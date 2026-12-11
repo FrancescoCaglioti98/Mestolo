@@ -1,0 +1,87 @@
+{
+  "title": "Dispensa",
+  "add": "Aggiungi",
+  "updating": "Aggiornamento…",
+  "loadError": "Non riesco a caricare la dispensa.",
+  "retry": "Riprova",
+  "saveError": "Non è stato possibile salvare. Riprova.",
+  "tabs": {
+    "label": "Schede della dispensa",
+    "fresh": "Freschi",
+    "stock": "Scorte",
+    "long_life": "Altro a lunga conservazione"
+  },
+  "empty": {
+    "fresh": "Nessun fresco in dispensa. I prodotti spuntati nella spesa arrivano qui da soli.",
+    "stock": "Nessuna scorta. Sale, olio, pasta, caffè: le cose che tieni sempre in casa.",
+    "long_life": "Nessun altro prodotto a lunga conservazione."
+  },
+  "list": {
+    "label": "Prodotti: {{tab}}"
+  },
+  "state": {
+    "finished": "Finito",
+    "runningLow": "Sta finendo",
+    "low": "Quasi finito",
+    "uncertain": "Da controllare",
+    "unknown": "Non so",
+    "check": "Da controllare",
+    "atHome": "In casa",
+    "ok": "C'è"
+  },
+  "about": "circa {{quantity}}",
+  "expires": "Scade il {{day}}",
+  "expired": "Scaduto il {{day}}",
+  "sheet": {
+    "answers": "Risposte",
+    "finished": "Finito",
+    "have": "Ce l'ho",
+    "runningLow": "Sta finendo",
+    "details": "Dettagli",
+    "stock": "Scorta",
+    "fresh": "Fresco",
+    "longLife": "Lunga conservazione",
+    "expiry": "Scadenza (facoltativa)",
+    "removeExpiry": "Togli la scadenza",
+    "about": "Ne ho circa…",
+    "saveAmount": "Salva",
+    "hint": "Le quantità sono sempre indicazioni: la dispensa stima da sola quello che usano i pasti."
+  },
+  "done": {
+    "finished": "{{name}}: finito",
+    "have": "{{name}}: c'è",
+    "running_low": "{{name}}: sta finendo",
+    "manual_set": "{{name}}: quantità aggiornata",
+    "saved": "{{name}}: salvato",
+    "added": "Aggiunto: {{name}}",
+    "stock": "Tra le scorte: {{name}}"
+  },
+  "addSheet": {
+    "title": "Aggiungi alla dispensa",
+    "search": "Cosa vuoi aggiungere?",
+    "results": "Prodotti del catalogo",
+    "asText": "Aggiungi «{{text}}»",
+    "change": "Cambia",
+    "quantity": "Quantità (facoltativa)",
+    "amount": "Quanto",
+    "unit": "Unità",
+    "expiry": "Scadenza (facoltativa)",
+    "submit": "Aggiungi",
+    "noResults": "Nessun prodotto del catalogo: puoi aggiungerlo così come l'hai scritto."
+  },
+  "units": {
+    "g": "g",
+    "ml": "ml",
+    "piece": "pezzi",
+    "pack": "confezioni"
+  },
+  "proposal": {
+    "title": "Le scorte tipiche",
+    "description": "Tocca quelle che hai in casa: le terrò d'occhio io. Puoi anche ignorarle.",
+    "label": "Scorte tipiche da confermare",
+    "close": "Fatto"
+  },
+  "errors": {
+    "quantity_not_convertible": "Questa unità non va bene per questo prodotto."
+  }
+}
