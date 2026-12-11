@@ -1,0 +1,132 @@
+{
+  "meal": {
+    "lunch": "Lunch",
+    "dinner": "Dinner"
+  },
+  "mealRef": "{{day}} · {{meal}}",
+  "kind": {
+    "empty": "To decide",
+    "recipe": "Recipe",
+    "leftover": "Leftovers",
+    "free": "Free",
+    "out": "Eating out"
+  },
+  "week": {
+    "days": "Days of the week",
+    "previous": "Previous week",
+    "next": "Next week",
+    "current": "This week",
+    "today": "Today",
+    "updating": "Updating…",
+    "loadError": "The plan could not be loaded.",
+    "retry": "Try again"
+  },
+  "slot": {
+    "leftoverOf": "Leftovers: {{title}}",
+    "people_one": "{{count}} person",
+    "people_other": "{{count}} people"
+  },
+  "people": {
+    "label": "People at the table",
+    "decrease": "One person less",
+    "increase": "One person more"
+  },
+  "servings": {
+    "label": "Servings to cook"
+  },
+  "guests": {
+    "label": "Guests (optional)",
+    "list": "Guest names",
+    "add": "Name of a guest",
+    "placeholder": "Add a name",
+    "addButton": "Add the name",
+    "remove": "Remove {{name}}",
+    "suggestions": "Names already used",
+    "suggest": "Add {{name}}"
+  },
+  "picker": {
+    "search": "Search a recipe",
+    "results": "Recipes",
+    "noResults": "No recipe found.",
+    "empty": "The recipe book is empty.",
+    "error": "The recipes could not be loaded.",
+    "more": "Search to see the other recipes."
+  },
+  "sheet": {
+    "openRecipe": "Open",
+    "changeRecipe": "Change",
+    "leftoverFrom": "From the meal of {{meal}}",
+    "leftoversFrom": "Or eat the leftovers of",
+    "leftoverOption": "{{title}} ({{meal}})",
+    "kinds": "No meal to cook",
+    "kindsHint": "Free: nothing to cook. Eating out: you eat elsewhere.",
+    "clear": "Remove from the plan"
+  },
+  "leftovers": {
+    "spare_one": "{{count}} serving left over",
+    "spare_other": "{{count}} servings left over",
+    "put": "Plan the leftovers",
+    "putTo": "Plan the leftovers: {{meal}}",
+    "putHint": "One tap: {{meal}}. Press and hold to choose another meal.",
+    "done": "Leftovers planned for {{meal}}",
+    "chooseTitle": "Where do the leftovers go?",
+    "noTarget": "No empty meal to put them in before they go off."
+  },
+  "skip": {
+    "mark": "Skipped",
+    "markFor": "Skipped: {{meal}}",
+    "skipped": "Skipped",
+    "undo": "Undo",
+    "undoFor": "Undo skipped: {{meal}}",
+    "hint": "A skipped meal counts neither for the pantry nor for the statistics.",
+    "skippedHint": "Skipped: it counts neither for the pantry nor for the statistics. Tap again to undo."
+  },
+  "issue": {
+    "origin_changed": "Leftovers to fix: the original meal changed.",
+    "origin_skipped": "Leftovers to fix: the original meal was skipped.",
+    "not_enough_servings": "Leftovers to fix: the spare servings are no longer enough.",
+    "help": "Choose a recipe for this meal or remove the leftovers.",
+    "clear": "Remove the leftovers",
+    "flagged_one": "{{count}} leftover meal to fix",
+    "flagged_other": "{{count}} leftover meals to fix"
+  },
+  "repeat": {
+    "open": "Repeat a week",
+    "title": "Repeat a past week",
+    "description": "The meals go into the empty slots of the week {{week}}, same day and meal.",
+    "weeks": "Past weeks",
+    "empty": "No past week to repeat.",
+    "meals_one": "{{count}} meal",
+    "meals_other": "{{count}} meals",
+    "others_one": " and one more",
+    "others_other": " and {{count}} more",
+    "done_one": "{{count}} meal copied",
+    "done_other": "{{count}} meals copied",
+    "none": "No empty slot to fill"
+  },
+  "move": {
+    "done": "Meal moved to {{meal}}"
+  },
+  "add": {
+    "open": "Add to plan",
+    "title": "Add to plan",
+    "description": "Choose the meal: the next 14.",
+    "done": "Added to the plan: {{meal}}"
+  },
+  "errors": {
+    "generic": "Could not save. Try again.",
+    "recipe_not_found": "The recipe no longer exists.",
+    "slot_not_found": "The meal no longer exists: reload the plan.",
+    "slot_not_skippable": "Only a meal with a recipe can be skipped.",
+    "skip_out_of_range": "Only a meal of today or of the 7 days before can be skipped.",
+    "leftovers_need_recipe": "Leftovers only come from a meal with a recipe.",
+    "no_leftovers_of_leftovers": "No leftovers of leftovers.",
+    "origin_skipped": "The meal was skipped: there are no leftovers.",
+    "target_not_empty": "That meal is no longer empty.",
+    "target_out_of_range": "The leftovers can be eaten until {{until}}.",
+    "not_enough_servings": "{{spare}} servings left over, {{people}} needed.",
+    "no_slot_for_leftovers": "No empty meal before {{until}}.",
+    "same_week": "Choose another week.",
+    "week_not_monday": "Invalid week."
+  }
+}

@@ -32,6 +32,7 @@ import {
 import { ApiError } from '../../lib/api';
 import { cn } from '../../lib/cn';
 import { highlightSegments } from '../../lib/recipeText';
+import { AddToPlanSheet } from '../plan/AddToPlanSheet';
 import { useDeleteRecipe, usePatchRecipe, useRecipe } from './api';
 import { formatDay, formatMinutes, groupBySection, shownLine } from './format';
 import type { Recipe, RecipeLine, RecipeStep } from './types';
@@ -98,8 +99,8 @@ function DeleteRecipe({ recipe }: { recipe: Recipe }) {
  * The quick actions at the top of the recipe page, always in view at 390×844
  * (PIANO.md §4.1). Only the actions that have a flow today are shown.
  *
- * - T21 adds "Aggiungi al piano" here as the **first, primary** button (it opens the
- *   sheet with the next 14 meals); T52 adds "Cucina ora" right after it.
+ * - "Aggiungi al piano" (T21) is the **first, primary** button: it opens the sheet with
+ *   the next 14 meals; T52 adds "Cucina ora" right after it.
  * - The row wraps on narrow screens: keep at most two labelled buttons plus the icons.
  */
 function QuickActions({ recipe }: { recipe: Recipe }) {
@@ -112,7 +113,8 @@ function QuickActions({ recipe }: { recipe: Recipe }) {
 
   return (
     <div role="group" aria-label={t('detail.actions')} data-testid="recipe-actions" className="flex flex-wrap items-center gap-2">
-      {/* T21: "Aggiungi al piano" (primary) goes here; T52: "Cucina ora" after it. */}
+      <AddToPlanSheet recipeId={recipe.id} />
+      {/* T52: "Cucina ora" goes here, right after "Aggiungi al piano". */}
       <Button
         variant="secondary"
         aria-pressed={recipe.is_favorite}

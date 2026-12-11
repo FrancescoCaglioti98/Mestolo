@@ -46,6 +46,20 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
   },
   // T12: the recipe imported from the GialloZafferano fixture page and its tags.
   'recipe-import.spec.ts': { weeks: [], names: ['Lasagne alla bolognese', 'primi piatti', 'forno'] },
+  // T21: the plan weeks (past week to repeat, the shown week, the next one, "Aggiungi al
+  // piano", the computer drag), the recipe titles and the guest names (they become
+  // suggestions of every slot sheet).
+  'plan.spec.ts': {
+    weeks: ['2027-02-22', '2027-03-01', '2027-03-08', '2027-03-15', '2027-03-22'],
+    names: [
+      'E2E T21 Lasagne al forno',
+      'E2E T21 Minestrone',
+      'E2E T21 Polpette al sugo',
+      'E2E T21 Risotto alla zucca',
+      'Ospite Ada',
+      'Ospite Bruno',
+    ],
+  },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
