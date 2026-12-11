@@ -1,7 +1,7 @@
 import { BookOpen, Clock, Heart, ImageOff, PenLine, Plus, Search, SearchX } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 
 import { Button, Card, Chip, ChipButton, EmptyState, Input, PageHeader, Skeleton } from '../../components/ui';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
@@ -17,6 +17,13 @@ import { formatMinutes } from './format';
 import { FLAG_FILTERS, type RecipeFilters, type RecipeSummary } from './types';
 
 const SEARCH_DEBOUNCE_MS = 250;
+
+/** `state` of the navigations made by this page (search field, chips, "Togli i filtri"). */
+const OWN_NAVIGATION = { recipeList: true } as const;
+
+function isOwnNavigation(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && (state as Record<string, unknown>).recipeList === true;
+}
 
 function RecipeRow({ recipe }: { recipe: RecipeSummary }) {
   const { t } = useTranslation('recipes');
@@ -119,16 +126,30 @@ export function RecipeListPage() {
   const [text, setText] = useState(filters.q);
   const q = useDebouncedValue(text, SEARCH_DEBOUNCE_MS);
 
-  const setFilters = (next: RecipeFilters) => setParams(filtersToParams(next), { replace: true });
+  const setFilters = (next: RecipeFilters) =>
+    setParams(filtersToParams(next), { replace: true, state: OWN_NAVIGATION });
 
-  // The typed search goes to the URL once the user pauses (only when it changed:
-  // "Togli i filtri" and the back button must not be overwritten by an old value).
-  const pushedQ = useRef(q);
+  // A navigation from outside this page (the "Ricette" link, back/forward of the
+  // browser) brings its own search: the field shows it and drops what was being typed.
+  // Our own navigations keep the field, which may already be ahead of the URL.
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const [seenKey, setSeenKey] = useState(location.key);
+  if (location.key !== seenKey) {
+    setSeenKey(location.key);
+    if (navigationType === 'POP' || !isOwnNavigation(location.state)) setText(filters.q);
+  }
+
+  // The typed search goes to the URL once the user pauses: only when the debounced
+  // value has caught up with the field (an old value never overwrites a navigation)
+  // and differs from the URL.
   useEffect(() => {
-    if (q === pushedQ.current) return;
-    pushedQ.current = q;
-    setParams((current) => filtersToParams({ ...filtersFromParams(current), q }), { replace: true });
-  }, [q, setParams]);
+    if (q !== text || q.trim() === filters.q.trim()) return;
+    setParams((current) => filtersToParams({ ...filtersFromParams(current), q }), {
+      replace: true,
+      state: OWN_NAVIGATION,
+    });
+  }, [q, text, filters.q, setParams]);
 
   const recipes = useRecipes(filters);
   const items = recipes.data;
