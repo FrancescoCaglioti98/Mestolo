@@ -36,6 +36,7 @@ from app.domain.ingredient_parser import (
     parse_line,
     parse_steps,
 )
+from app.domain.recipe_import import normalize_source_url
 from app.domain.recipes import (
     MealRecord,
     RatingRecord,
@@ -263,6 +264,10 @@ def _apply(session: Session, recipe: Recipe, data: RecipeInput) -> None:
     recipe.difficulty = data.difficulty
     recipe.notes = data.notes
     recipe.source_url = data.source_url
+    # Duplicates of the import from a link (T12) are found on the normalized address.
+    recipe.source_url_normalized = (
+        None if data.source_url is None else normalize_source_url(data.source_url)
+    )
     recipe.language = data.language or read_settings(session).language
 
 

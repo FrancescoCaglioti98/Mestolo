@@ -1,0 +1,46 @@
+{
+  "entry": "Import from link",
+  "title": "Import from link",
+  "description": "Paste the link of a recipe: Mestolo reads the page and opens it in the editor, to check before saving.",
+  "url": {
+    "label": "Recipe link",
+    "placeholder": "https://…",
+    "submit": "Read the recipe",
+    "reading": "Reading the page…",
+    "write": "Write it by hand"
+  },
+  "invalidUrl": {
+    "empty": "Paste the link of the recipe.",
+    "too_long": "The link is too long.",
+    "scheme": "The link must start with http:// or https://.",
+    "no_host": "The link has no site name.",
+    "credentials": "The link cannot contain a user name and password.",
+    "malformed": "This link is not valid: check that you copied all of it.",
+    "unknown": "This link is not valid."
+  },
+  "failed": {
+    "title": "I could not read the recipe.",
+    "writeBelow": "You can write it below or try another link.",
+    "no_recipe": "The page has no recipe.",
+    "not_html": "The link does not lead to a web page.",
+    "blocked_address": "The link leads to an address of the home network: Mestolo does not open it.",
+    "dns": "The site does not exist or cannot be reached.",
+    "connection": "The site does not answer.",
+    "timeout": "The site took too long to answer.",
+    "too_large": "The page is too large.",
+    "too_many_redirects": "The site redirects to other pages too many times.",
+    "http_status": "The site answered with an error ({{status}}).",
+    "invalid_url": "The site redirects to an invalid address.",
+    "unknown": "Something went wrong."
+  },
+  "draft": {
+    "title": "Recipe read from {{host}}",
+    "description": "Check the fields, pick the category and save."
+  },
+  "duplicates": {
+    "title_one": "You already have a recipe from this link:",
+    "title_other": "You already have {{count}} recipes from this link:",
+    "saveAnyway": "You can save it anyway, if you want."
+  },
+  "restart": "Try another link"
+}

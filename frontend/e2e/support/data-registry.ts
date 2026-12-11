@@ -44,6 +44,8 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
       'zucchinette',
     ],
   },
+  // T12: the recipe imported from the GialloZafferano fixture page and its tags.
+  'recipe-import.spec.ts': { weeks: [], names: ['Lasagne alla bolognese', 'primi piatti', 'forno'] },
   // T21: the plan weeks (past week to repeat, the shown week, the next one, "Aggiungi al
   // piano", the computer drag), the recipe titles and the guest names (they become
   // suggestions of every slot sheet).

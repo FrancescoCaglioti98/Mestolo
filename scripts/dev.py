@@ -33,6 +33,9 @@ def main() -> int:
     api_port = _port("MESTOLO_DEV_API_PORT", DEFAULT_API_PORT)
     web_port = _port("MESTOLO_DEV_WEB_PORT", DEFAULT_WEB_PORT)
     env = {**os.environ, "MESTOLO_DEV_API_PORT": api_port, "MESTOLO_DEV_WEB_PORT": web_port}
+    # The import from a URL (T12) may read pages served on this machine (fixture pages,
+    # flow_check against ``make dev``); production keeps the variable empty.
+    env.setdefault("MESTOLO_IMPORT_ALLOWED_HOSTS", "127.0.0.1,localhost")
 
     commands = {
         "api": (

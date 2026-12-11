@@ -1,0 +1,46 @@
+{
+  "entry": "Importa da link",
+  "title": "Importa da link",
+  "description": "Incolla il link di una ricetta: Mestolo legge la pagina e la apre nell'editor, da controllare prima di salvare.",
+  "url": {
+    "label": "Link della ricetta",
+    "placeholder": "https://…",
+    "submit": "Leggi la ricetta",
+    "reading": "Sto leggendo la pagina…",
+    "write": "Scrivi a mano"
+  },
+  "invalidUrl": {
+    "empty": "Incolla il link della ricetta.",
+    "too_long": "Il link è troppo lungo.",
+    "scheme": "Serve un link che inizia con http:// o https://.",
+    "no_host": "Nel link manca il nome del sito.",
+    "credentials": "Il link non può contenere nome utente e password.",
+    "malformed": "Questo link non è valido: controlla di averlo copiato tutto.",
+    "unknown": "Questo link non è valido."
+  },
+  "failed": {
+    "title": "Non sono riuscito a leggere la ricetta.",
+    "writeBelow": "Puoi scriverla qui sotto oppure provare un altro link.",
+    "no_recipe": "La pagina non contiene una ricetta.",
+    "not_html": "Il link non porta a una pagina web.",
+    "blocked_address": "Il link porta a un indirizzo della rete di casa: Mestolo non lo apre.",
+    "dns": "Il sito non esiste o non è raggiungibile.",
+    "connection": "Il sito non risponde.",
+    "timeout": "Il sito ci ha messo troppo a rispondere.",
+    "too_large": "La pagina è troppo grande.",
+    "too_many_redirects": "Il sito rimanda ad altre pagine troppe volte.",
+    "http_status": "Il sito ha risposto con un errore ({{status}}).",
+    "invalid_url": "Il sito rimanda a un indirizzo non valido.",
+    "unknown": "Qualcosa non ha funzionato."
+  },
+  "draft": {
+    "title": "Ricetta letta da {{host}}",
+    "description": "Controlla i campi, scegli la categoria e salva."
+  },
+  "duplicates": {
+    "title_one": "Hai già una ricetta da questo link:",
+    "title_other": "Hai già {{count}} ricette da questo link:",
+    "saveAnyway": "Puoi salvarla lo stesso, se vuoi."
+  },
+  "restart": "Prova un altro link"
+}

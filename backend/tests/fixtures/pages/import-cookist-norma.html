@@ -1,0 +1,105 @@
+<!doctype html>
+<!--
+  Hand-written fixture page (never downloaded from a real site, see CLAUDE.md "Test").
+  It imitates the structure of a Cookist recipe page (D8): a site without a scraper of
+  its own in recipe-scrapers, read in "wild mode":
+  - JSON-LD in a Yoast-like "@graph" (WebPage, Article, Recipe), the Recipe with flat
+    ingredients, "recipeYield": "4 persone", only "totalTime", image as an ImageObject;
+  - steps as HowToStep with "name" and an HTML "text" (<p>, &nbsp;);
+  - ingredient sections only as HTML headings ("Per il sugo"…) before the lists, steps
+    under the headings "Il sugo", "Le melanzane", "Impiattamento";
+  - keywords as a list with the site name (og:site_name).
+  Used by backend/tests/test_recipe_import*.py (T12).
+-->
+<html lang="it-IT">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pasta alla Norma: la ricetta originale siciliana - Cookist</title>
+    <meta property="og:site_name" content="Cookist" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {"@type": "WebPage", "@id": "https://www.cookist.it/pasta-alla-norma/", "name": "Pasta alla Norma"},
+          {"@type": "Article", "headline": "Pasta alla Norma: la ricetta originale siciliana", "author": {"@type": "Person", "name": "Redazione Cookist"}},
+          {
+            "@type": "Recipe",
+            "name": "Pasta alla Norma",
+            "author": {"@type": "Person", "name": "Redazione Cookist"},
+            "description": "La pasta alla Norma è un primo piatto siciliano con melanzane fritte e ricotta salata.",
+            "image": {"@type": "ImageObject", "url": "https://static.cookist.it/wp-content/uploads/norma.jpg", "width": 1200, "height": 675},
+            "recipeYield": "4 persone",
+            "totalTime": "PT45M",
+            "recipeCategory": "Primi",
+            "recipeCuisine": "Siciliana",
+            "keywords": ["pasta alla norma", "melanzane", "Cookist", "ricette"],
+            "recipeIngredient": [
+              "400 g di pomodori pelati",
+              "1 spicchio di aglio",
+              "basilico q.b.",
+              "2 melanzane",
+              "olio di semi di arachide q.b.",
+              "sale q.b.",
+              "320 g di maccheroni",
+              "100 g di ricotta salata"
+            ],
+            "recipeInstructions": [
+              {"@type": "HowToStep", "name": "Il sugo", "text": "<p>Rosolate l'aglio nell'olio, unite i pelati e cuocete per 20 minuti con il basilico.</p>"},
+              {"@type": "HowToStep", "name": "Le melanzane", "text": "<p>Tagliate le melanzane a cubetti&nbsp;e friggetele in olio caldo.</p>"},
+              {"@type": "HowToStep", "name": "Le melanzane", "text": "<p>Scolatele su carta assorbente e salatele.</p>"},
+              {"@type": "HowToStep", "name": "Impiattamento", "text": "<p>Cuocete la pasta, conditela con il sugo e le melanzane e completate con la ricotta salata grattugiata.</p>"}
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header class="site-header"><a href="/">Cookist</a></header>
+    <main>
+      <article class="recipe">
+        <h1 class="recipe__title">Pasta alla Norma</h1>
+        <ul class="recipe__info">
+          <li>Tempo totale: 45 minuti</li>
+          <li>Porzioni: 4 persone</li>
+        </ul>
+        <section class="recipe-ingredients">
+          <h2>Ingredienti</h2>
+          <h3 class="recipe-ingredients__section">Per il sugo</h3>
+          <ul>
+            <li>400 g di pomodori pelati</li>
+            <li>1 spicchio di aglio</li>
+            <li>basilico q.b.</li>
+          </ul>
+          <h3 class="recipe-ingredients__section">Per le melanzane</h3>
+          <ul>
+            <li>2 melanzane</li>
+            <li>olio di semi di arachide q.b.</li>
+            <li>sale q.b.</li>
+          </ul>
+          <h3 class="recipe-ingredients__section">Per completare</h3>
+          <ul>
+            <li>320 g di maccheroni</li>
+            <li>100 g di ricotta salata</li>
+          </ul>
+        </section>
+        <section class="recipe-steps">
+          <h2>Come preparare la pasta alla Norma</h2>
+          <h3>Il sugo</h3>
+          <ol>
+            <li>Rosolate l'aglio nell'olio, unite i pelati e cuocete per 20 minuti con il basilico.</li>
+          </ol>
+          <h3>Le melanzane</h3>
+          <ol>
+            <li>Tagliate le melanzane a cubetti e friggetele in olio caldo.</li>
+            <li>Scolatele su carta assorbente e salatele.</li>
+          </ol>
+          <h3>Impiattamento</h3>
+          <ol>
+            <li>Cuocete la pasta, conditela con il sugo e le melanzane e completate con la ricotta salata grattugiata.</li>
+          </ol>
+        </section>
+      </article>
+    </main>
+  </body>
+</html>
