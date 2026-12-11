@@ -138,6 +138,216 @@ Cambia solo le chiavi presenti nel corpo (una o più tra `household_size`, `lang
 
 - Il client, dopo la risposta, chiama `invalidateKitchen` (le persone di casa sono il default dei pasti; piano, spesa e home dipendono dal piano).
 
+## Ricette (T10)
+
+Ricettario (`PIANO.md` §4.1, §4.3): CRUD con sezioni, categoria (D5) e tag, foto, preferita, da provare, porzioni, ricerca per nome e per ingrediente, filtri rapidi, statistiche, correzione del riconoscimento di una riga, anteprima del parser. Router `app/api/recipes.py` (e `app/api/ingredients.py` per anteprima e alias), servizio `app/services/recipes.py`, logica pura in `app/domain/recipes.py`. Lo usano la UI del ricettario (T11), l'import da link (T12), il piano (T20), le voglie (T23).
+
+**`today` obbligatorio.** Ogni rotta che restituisce una ricetta (`Recipe` o `RecipeSummary`) riceve `?today=YYYY-MM-DD` (data locale del client): servono le statistiche, il filtro "mai cucinate" e i pasti futuri. Senza `today` (o con una data non valida) → `422` standard di FastAPI. Il server non usa mai la sua data.
+
+**Pasto "fatto"** (`PIANO.md` §3, derivato, mai salvato): uno slot `kind = recipe`, non `skipped`, con `date < today` **oppure** con `cooked_at`. Gli slot di avanzi non contano. La regola è `is_done` di `app/domain/recipes.py` (la riusano T20, T31, T50).
+
+### Categorie e limiti
+
+- Categorie (D5, solo in `RECIPE_CATEGORIES` di `app/domain/recipes.py`; i nomi li traduce il client, namespace `recipes`): `appetizer` (antipasto), `first_course` (primo), `main_course` (secondo), `single_course` (piatto unico), `side_dish` (contorno), `dessert` (dolce), `other` (altro).
+- Veloce: tempo totale ≤ `QUICK_MINUTES` = 30 (`app/domain/recipes.py`). Tempo totale = `prep_min` + `cook_min` (un valore assente conta 0); `null` se mancano entrambi, e allora la ricetta **non** è veloce.
+- Porzioni: 1…`MAX_SERVINGS` (99, `app/domain/limits.py`), sia `servings` della ricetta sia `?servings=N`.
+- Tag: testo libero ripulito dal server (spazi ai lati e doppi tolti, minuscolo, doppioni tolti mantenendo l'ordine, vuoti scartati); al massimo 20 tag da 40 caratteri.
+
+### `GET /api/recipes/categories`
+
+Risposta `200`, nell'ordine di D5 (per la scelta nell'editor e i chip dei filtri):
+
+```json
+{ "items": ["appetizer", "first_course", "main_course", "single_course", "side_dish", "dessert", "other"] }
+```
+
+### `GET /api/recipes/tags`
+
+Tag già usati, per i suggerimenti dell'editor e i chip delle voglie (T23). Ordine: i più usati prima, a parità alfabetico. Risposta `200`:
+
+```json
+{ "items": ["pesce", "veloce", "forno"] }
+```
+
+### Oggetto `RecipeSummary` (elementi della lista)
+
+```json
+{
+  "id": 12,
+  "title": "Pasta e zucchine",
+  "category": "first_course",
+  "tags": ["veloce"],
+  "servings": 2,
+  "prep_min": 10,
+  "cook_min": 15,
+  "total_min": 25,
+  "difficulty": "easy",
+  "photo_url": "/api/recipes/12/photo?v=3f9a0c1d2e4b5a69",
+  "is_favorite": true,
+  "to_try": false,
+  "times_cooked": 3,
+  "last_cooked_on": "2026-12-09"
+}
+```
+
+- `difficulty`: `easy|medium|hard` o `null`. `photo_url`: `null` senza foto; l'URL cambia a ogni foto nuova (si può tenere in cache per sempre).
+- `times_cooked` / `last_cooked_on`: pasti fatti con questa ricetta secondo `today` (`0` / `null` se mai).
+
+### Oggetto `Recipe` (scheda ed editor)
+
+`RecipeSummary` più:
+
+```json
+{
+  "notes": "",
+  "source_url": null,
+  "to_try_since": null,
+  "language": "it",
+  "created_at": "2026-12-11T10:00:00Z",
+  "updated_at": "2026-12-11T10:00:00Z",
+  "shown_servings": 4,
+  "ingredients": [
+    {
+      "id": 101,
+      "position": 0,
+      "group": "Per il condimento",
+      "raw_text": "2 zucchine",
+      "quantity": 2.0,
+      "unit": "piece",
+      "ingredient_id": "zucchini",
+      "ingredient": { "id": "zucchini", "name_it": "zucchina", "name_en": "zucchini" },
+      "note": "",
+      "optional": false,
+      "display": { "amount": 4, "unit": "piece", "whole": 4, "fraction": null, "exact": null },
+      "scaled": true,
+      "split": { "label": "zucchine", "amount_first": true, "keeps_unit": true }
+    }
+  ],
+  "steps": [ { "id": 7, "position": 0, "group": "", "text": "Tagliate le zucchine." } ],
+  "ingredients_text": "## Per il condimento\n2 zucchine",
+  "steps_text": "Tagliate le zucchine.",
+  "stats": {
+    "times_cooked": 3,
+    "last_cooked_on": "2026-12-09",
+    "liked": 2,
+    "disliked": 0,
+    "stars_avg": 4.5,
+    "stars_count": 2
+  },
+  "future_meals": 1
+}
+```
+
+- `ingredients` e `steps` in ordine di `position`; `group` = nome della sezione (`""` = nessuna). `quantity`/`unit` sono quelli scritti nella ricetta (unità di `catalog.UNITS`; `null` per "q.b." o se assenti). `ingredient_id` `null` = **non riconosciuto** (`ingredient` allora è `null`); `ingredient` porta i nomi da mostrare (`name_it`/`name_en` secondo la lingua della UI).
+- **Porzioni** (`?servings=N`, default = `servings` della ricetta): `shown_servings` = N; per ogni riga `display` (`DisplayQuantity`, sezione "Quantità", `null` senza quantità), `scaled` (vero se la quantità mostrata è diversa da quella scritta: allora il client mostra `display` + `split.label`, altrimenti `raw_text` così com'è) e `split` (testo senza la quantità, `null` se non separabile; campi come `AmountSplit` di `app/domain/scaling.py`). Scalatura per tipo d'ingrediente (`app/domain/scaling.py`, `PIANO.md` §4.3). I passaggi non si scalano: con `shown_servings ≠ servings` il client mostra la nota "le quantità nei passaggi sono per `servings` porzioni".
+- `ingredients_text` / `steps_text`: il testo per l'editor, con le intestazioni `## Nome` (round-trip senza perdite, `sections_to_text`): rimandandolo con `PUT` la ricetta non cambia.
+- `stats` (`PIANO.md` §4.1, §4.9): `times_cooked` e `last_cooked_on` dai pasti fatti; `liked`/`disliked` = numero di 👍/👎 nelle valutazioni (`rating`), `stars_avg` = media delle stelle date (una cifra decimale, `null` se nessuna), `stars_count` = quante valutazioni hanno le stelle.
+- `future_meals`: pasti del piano con questa ricetta da `today` in avanti, non saltati e non ancora cucinati: sono quelli che **tornano vuoti** se la ricetta si elimina (la conferma di eliminazione li mostra, §4.1).
+- `to_try_since`: quando è stata segnata "da provare" (datetime con fuso), `null` se non lo è.
+
+### `GET /api/recipes?today=…&q=…&favorite=…&to_try=…&quick=…&never_cooked=…&category=…`
+
+Lista con ricerca e filtri rapidi (si combinano in **e**). Risposta `200`: `{ "items": [RecipeSummary, …] }` (lista vuota se nulla corrisponde; nessuna paginazione).
+
+- `q` (facoltativo, ≤ 200 caratteri): ricerca **per nome e per ingrediente** nell'indice FTS5 `recipe_fts` (titolo, tag, testo delle righe, nomi e sinonimi del catalogo delle righe riconosciute). Ogni parola di `q` (minuscole e accenti non contano) deve comparire come inizio di parola; le parole di almeno 4 lettere perdono la `s` e la vocale finali, così "zucchine" cerca `zucchin…` e trova sia una riga "2 zucchine" riconosciuta (`zucchini`, anche tramite i sinonimi del catalogo come "courgette") sia una riga **non riconosciuta** "200 g di zucchinette"; "eggs" trova "egg". Un `q` senza lettere né cifre = nessuna ricerca.
+- `favorite=true`: solo le preferite; `to_try=true`: solo le da provare; `quick=true`: solo le veloci (≤ `QUICK_MINUTES`); `never_cooked=true`: solo quelle mai fatte secondo `today`; `category=<codice>`: solo quella categoria (codice sconosciuto → `422`). Un filtro a `false` o assente non filtra.
+- Ordine: con `q`, prima le più pertinenti (titolo e tag pesano più delle righe); senza `q`, per titolo (minuscole e accenti non contano).
+
+### `GET /api/recipes/{id}?today=…&servings=N`
+
+Risposta `200`: un `Recipe`. `servings` fuori da 1…99 → `422`. Ricetta inesistente → `404`:
+
+```json
+{ "detail": { "code": "recipe_not_found", "params": { "id": 42 } } }
+```
+
+### `POST /api/recipes?today=…` e `PUT /api/recipes/{id}?today=…`
+
+Crea (`201`) o sostituisce (`200`) una ricetta; risposta: il `Recipe` salvato (porzioni della ricetta). Corpo `RecipeIn`:
+
+```json
+{
+  "title": "Pasta e zucchine",
+  "category": "first_course",
+  "tags": ["Veloce", "verdure"],
+  "servings": 2,
+  "prep_min": 10,
+  "cook_min": 15,
+  "difficulty": "easy",
+  "notes": "",
+  "source_url": null,
+  "language": "it",
+  "ingredients_text": "## Per il condimento\n2 zucchine\n200 g di pasta\nsale q.b.",
+  "steps_text": "Tagliate le zucchine.\nCuocete la pasta."
+}
+```
+
+- Obbligatori: `title` (1–200 caratteri dopo aver tolto gli spazi), `category`, `servings` (1–99). Facoltativi: `tags` (default `[]`), `prep_min`/`cook_min` (0–1440 o `null`), `difficulty` (`easy|medium|hard|null`), `notes` (≤ 10 000), `source_url` (≤ 2000, `null`; lo scrive l'import di T12, che calcola anche l'URL normalizzato per i duplicati), `language` (`it|en`, default = lingua delle impostazioni), `ingredients_text` (≤ 20 000) e `steps_text` (≤ 50 000), default `""`.
+- Gli ingredienti e i passaggi si mandano **come testo** (quello incollato nell'editor, con le sezioni di `PIANO.md` §4.1: `## Nome` sempre; negli ingredienti `…:` se inizia con `Per `/`For ` o è una parola di sezione nota; nei passaggi basta `:`). Il server li divide in righe e sezioni e riconosce ogni riga con il parser (alias dell'utente compresi): lo stesso risultato dell'anteprima `POST /api/ingredients/parse`. Righe vuote ignorate.
+- `PUT` sostituisce tutti i campi del corpo, righe e passaggi compresi (chi non manda `tags` li azzera). Non tocca foto, preferita e da provare.
+- Corpo non valido (campo mancante, tipo sbagliato, categoria sconosciuta, limiti, chiave sconosciuta) → `422` standard. `PUT` su una ricetta inesistente → `404` `recipe_not_found`.
+- Il client, dopo ogni modifica di una ricetta (anche foto, preferita, da provare, eliminazione, alias), chiama `invalidateKitchen`.
+
+### `PATCH /api/recipes/{id}?today=…`
+
+Preferita e da provare, le azioni rapide della scheda. Corpo con una o due chiavi (le altre non cambiano):
+
+```json
+{ "is_favorite": true }
+```
+
+- `to_try: true` su una ricetta che non lo era imposta `to_try_since` all'ora del server; `to_try: false` lo azzera.
+- Risposta `200`: il `Recipe` aggiornato. Chiave sconosciuta o valore non booleano → `422`; ricetta inesistente → `404`.
+
+### `DELETE /api/recipes/{id}`
+
+Elimina la ricetta con righe, passaggi, valutazioni e foto. **Ogni pasto del piano che la usava torna vuoto** (`kind = empty`, `recipe_id = null`, `cooked_at = null`, `skipped = false`; persone, porzioni e ospiti restano); le bozze di Proponimi che la proponevano spariscono (`draft_recipe_id = null`, `draft_reasons = []`) e il suo id esce da `draft_rejected`. Risposta `204`. Ricetta inesistente → `404`. Prima di chiedere conferma il client legge `future_meals` della ricetta.
+
+### Foto
+
+- `PUT /api/recipes/{id}/photo`: il corpo è **il file dell'immagine** (byte grezzi, non multipart; il `Content-Type` non conta: il tipo si legge dal contenuto). Accettati JPEG, PNG, WebP, GIF (primo fotogramma). Il server la ruota secondo l'EXIF, la riduce a 1600 px sul lato lungo (mai ingrandita), la salva in WebP **senza metadati** in `$MESTOLO_DATA_DIR/photos/` e sostituisce la foto precedente. Risposta `200`: `{ "photo_url": "/api/recipes/12/photo?v=3f9a0c1d2e4b5a69" }`.
+  - più di 10 MB o di 40 milioni di pixel → `413` `{"code": "photo_too_large", "params": {"max_bytes": 10485760, "max_pixels": 40000000}}`;
+  - non è un'immagine o formato non ammesso → `415` `{"code": "unsupported_photo_type", "params": {"allowed": "jpeg,png,webp,gif"}}`;
+  - immagine rovinata → `422` `{"code": "invalid_photo", "params": {}}`;
+  - ricetta inesistente → `404` `recipe_not_found`.
+- `GET /api/recipes/{id}/photo` (l'URL di `photo_url`): il file WebP (`image/webp`, `Cache-Control: public, max-age=31536000, immutable`). Senza foto → `404` `{"code": "photo_not_found", "params": {"id": 12}}`.
+- `DELETE /api/recipes/{id}/photo`: toglie la foto (anche il file). `204`, anche se non c'era.
+
+### `POST /api/ingredients/parse`
+
+Anteprima live del riconoscimento nell'editor (nulla viene salvato). Corpo: `{ "text": "<ingredienti incollati>" }` (≤ 20 000 caratteri). Risposta `200`, una voce per riga non vuota che non è un'intestazione, nell'ordine:
+
+```json
+{
+  "lines": [
+    {
+      "group": "Per il condimento",
+      "raw_text": "2 zucchine",
+      "quantity": 2.0,
+      "unit": "piece",
+      "ingredient_id": "zucchini",
+      "ingredient": { "id": "zucchini", "name_it": "zucchina", "name_en": "zucchini" },
+      "note": "",
+      "optional": false
+    }
+  ]
+}
+```
+
+Stessi campi e stesse regole delle righe salvate (alias dell'utente compresi; `ingredient_id: null` = "non riconosciuto"). `group` dà le sezioni.
+
+### `PUT /api/ingredients/aliases`
+
+Correzione del riconoscimento di una riga (`PIANO.md` §4.3): l'utente sceglie un'altra voce del catalogo o "nessuno". La scelta diventa un **alias** sul nome della riga (senza quantità, unità e note: "2 zucchine tonde" e "300 g di zucchine tonde" hanno lo stesso nome "zucchine tonde") e vale per **tutte** le ricette: il server rianalizza subito tutte le righe salvate (`reanalyze_lines`), e l'anteprima la applica dalla chiamata successiva. Serve sia nell'editor di una ricetta nuova sia in quello di una salvata.
+
+```json
+{ "line": "2 zucchine tonde", "ingredient_id": "zucchini" }
+```
+
+- `line`: il testo della riga (`raw_text`, 1–500 caratteri); `ingredient_id`: id del catalogo, oppure `null` = "nessuno" (la riga resta non riconosciuta, in lista con il testo originale).
+- Risposta `200`: `{ "name": "zucchine tonde", "ingredient_id": "zucchini", "lines_updated": 3 }` (`lines_updated` = righe salvate cambiate dalla rianalisi).
+- Id sconosciuto → `400` `{"code": "ingredient_not_found", "params": {"id": "unicorn"}}`; riga senza nome (es. solo "q.b.") → `400` `{"code": "line_without_name", "params": {}}`; corpo non valido → `422`.
+
 ## Tipi di dominio condivisi (contratto interno, orchestratore, prima dell'ondata 3)
 
 Non è un'API HTTP: è il contratto tra i moduli puri di `backend/app/domain/` che partono in parallelo (T07 parser, T08 porzioni e quantità, poi T10, T40). Definito in `backend/app/domain/types.py`; i campi si aggiungono **solo in modo additivo**, con un default.
