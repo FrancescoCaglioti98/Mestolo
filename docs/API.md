@@ -101,3 +101,18 @@ Non è un'API HTTP: è il contratto tra i moduli puri di `backend/app/domain/` c
   - `ingredient_id`: `None` = riga non riconosciuta (in lista con il testo originale, non tracciata in dispensa, `PIANO.md` §4.3);
   - `group`: nome della sezione (`""` = nessuna).
 - Produttore: `app.domain.ingredient_parser` (T07). Consumatori: `app.domain.scaling` e la parte di aggregazione di `app.domain.shopping` (T08), che **non** importano il parser.
+
+## Stima della dispensa (contratto interno, T30)
+
+Non è un'API HTTP: è il contratto di `backend/app/domain/pantry.py` per T31 (servizio e pagina), T40 (lista), T50 (card), T51 (home). Tutte funzioni pure; "oggi" è sempre un argomento.
+
+- Ingressi: `Product(item_key, kind, is_stock, unit, margin, shelf_life_days, usual_package=None, expires_on=None)`; `Event(type, on, amount=None, source="manual")` con `on` = giorno **locale**; `Use(on, amount, source="plan"|"cooking", to_taste=False)` con `amount` nell'unità del prodotto (`None` se non convertibile o "q.b."; per "q.b." `to_taste=True`).
+- `estimate(product, events, uses, today) -> PantryState(item_key, kind, is_stock, amount, confidence, status, reasons, stock_state, answer, rhythm_due, reference_amount, aligned_on, last_purchase_on, last_question_on)`.
+  - `confidence`: `high|medium|low`; `status`: `in_casa|incerto|finito|sconosciuto` (freschi), `ok|basso|finito|sconosciuto` (lunga conservazione); `stock_state`: `ok|running_low|finished`; `answer`: `to_buy|finished|None`.
+  - `reasons` (codici `Reason`, li traduce la UI): `never_seen`, `purchased`, `purchased_usual_package`, `purchased_unknown_amount`, `carried_over`, `answered_have`, `answered_enough`, `answered_to_buy`, `answered_finished`, `manual_set`, `running_low`, `card_ignored`, `unknown_use`, `estimate_zero`, `many_uses`, `not_recent`, `stale`, `rhythm_due`, `shelf_life_passed`, `expired` (+ `needed_soon` per le domande urgenti).
+- `needs_check(state, need) -> "none"|"check"|"buy"`: `need` = fabbisogno fino a domenica (`None` = senza quantità, `0` = nessun pasto lo usa). `counts_as_to_buy(decision)`: `check` senza risposta conta tra le voci da comprare.
+- `calibrate(margin, estimate_before, answer, need=None) -> float`: nuovo margine da salvare in `pantry_product.margin` quando arriva una risposta.
+- `purchase_rhythm(dates) -> float|None`, `is_rhythm_due(dates, today)`, `confidence(days, uses, unknown_uses, rhythm_due)`.
+- `shows_on_card(state) -> bool` (chip dei freschi nella card), `is_expiring_soon(product, today)` (D4, `EXPIRY_SOON_DAYS`).
+- `urgent_questions(states, needs_next_day, stock, today) -> tuple[UrgentQuestion(item_key, reason), ...]` (al massimo `MAX_URGENT`).
+- Costanti: `INITIAL_MARGIN` (margine di un prodotto nuovo), `EXPIRY_SOON_DAYS` e le altre di §4.8, solo in questo modulo.
