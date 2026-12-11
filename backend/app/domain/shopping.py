@@ -669,7 +669,10 @@ class ListItem:
     - ``prefill``: the quantity proposed when the item is ticked (``None``: no amount,
       the purchase is recorded without a quantity);
     - ``uses``: "a cosa serve", by date and meal;
-    - ``manual_ids``: the manual items behind this item (empty if none).
+    - ``manual_ids``: the manual items behind this item (empty if none);
+    - ``need_amount``: the exact need until Sunday in the product unit (``None``: not
+      quantified), the ``amount`` of a "ce l'ho" event and the ``need`` of
+      ``pantry.calibrate`` when "Controlla" is answered.
     """
 
     key: str
@@ -682,6 +685,7 @@ class ListItem:
     prefill: Prefill | None = None
     uses: tuple[ItemUse, ...] = ()
     manual_ids: tuple[int, ...] = ()
+    need_amount: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -873,6 +877,7 @@ class _Draft:
     prefill: Prefill | None = None
     uses: tuple[ItemUse, ...] = ()
     manual_ids: tuple[int, ...] = ()
+    need_amount: float | None = None
 
 
 def _need_draft(
@@ -893,6 +898,7 @@ def _need_draft(
         needed=indicative_quantity(ingredient, entry.amounts),
         prefill=prefill_quantity(ingredient, amounts) if ingredient is not None else None,
         uses=_uses(entry, meals),
+        need_amount=_product_need(entry, ingredient),
     )
 
 
@@ -991,6 +997,7 @@ def build_list(
                 prefill=draft.prefill,
                 uses=draft.uses,
                 manual_ids=tuple(sorted(draft.manual_ids)),
+                need_amount=draft.need_amount,
             )
         )
 

@@ -240,7 +240,7 @@ Poi: le **scorte** (`is_stock`) senza fabbisogno con `needs_check(stato, 0)` ≠
   - `cart: tuple[ListItem]` — "Nel carrello", per `label`;
   - `to_buy` (proprietà): le voci di `aisles` in fila;
   - **`items_to_buy`** (proprietà): `check + to_buy`, cioè le voci da comprare **più quelle di "Controlla" senza risposta** — è ciò che inviano "Invia a Bring!" (T43) e propone "Ho fatto la spesa" (D1).
-- `ListItem(key, label, ingredient_id, aisle, section, quantity, needed, prefill, uses, manual_ids)`:
+- `ListItem(key, label, ingredient_id, aisle, section, quantity, needed, prefill, uses, manual_ids, need_amount)`:
   - `key`: `item_key` stabile (id del catalogo o testo normalizzato) per spunta, carrello e reparto spostato;
   - `label`: `name_it` del catalogo (il client può usare `name_en` da `ingredient_id`), il testo della riga per le non riconosciute, il testo della voce a mano, la chiave per una scorta scritta a testo;
   - `aisle`: override, altrimenti reparto del catalogo / della voce a mano, altrimenti `other`;
@@ -250,4 +250,5 @@ Poi: le **scorte** (`is_stock`) senza fabbisogno con `needs_check(stato, 0)` ≠
   - `prefill: Prefill | None` — quantità precompilata della spunta (da `quantity`); `None` = acquisto senza quantità;
   - `uses: tuple[ItemUse(slot_id, on, meal, recipe_title, amounts, to_taste)]` — "a cosa serve", per data e pasto; `amounts` = `DisplayQuantity` del pasto arrotondate per eccesso (vuote se "q.b.");
   - `manual_ids`: id delle voci a mano dietro la voce (per toglierle).
+  - `need_amount: float | None` — fabbisogno esatto fino a domenica nell'unità del prodotto (`None` se non quantificato): è l'`amount` dell'evento `have` di "ce l'ho" e il `need` di `pantry.calibrate`.
 - Costanti: `UNSEEN_RULE` (D3) e `NEVER_SHOPPED` solo in `app/domain/shopping.py`.

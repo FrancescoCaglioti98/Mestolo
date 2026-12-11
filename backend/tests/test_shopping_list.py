@@ -399,6 +399,7 @@ def test_long_life_insufficient_goes_to_check_and_buys_the_difference() -> None:
     assert item.section == "check"
     assert shown(item.needed) == [("about", 300.0, "g")]
     assert shown(item.quantity) == [("about", 220.0, "g")]
+    assert item.need_amount == 300.0  # exact, for the "ce l'ho" event
     assert item.prefill is not None and item.prefill.amount == 1000.0  # one usual package
 
 
@@ -509,6 +510,7 @@ def test_to_taste_lines_add_no_quantity_and_follow_the_pantry() -> None:
     assert sections(result) == {"salt": "buy", "olive_oil": "check"}
     assert get(result, "salt").quantity == ()
     assert get(result, "salt").needed == ()
+    assert get(result, "salt").need_amount is None
 
 
 def test_to_taste_lines_never_seen_follow_d3() -> None:
