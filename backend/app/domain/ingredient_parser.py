@@ -201,6 +201,28 @@ def _strip_markers(text: str) -> tuple[str, bool, bool]:
     return _tidy(text), qb_count > 0, optional_count > 0
 
 
+def strip_to_taste(text: str) -> str:
+    """``text`` without its "q.b." markers (the ones ``parse_line`` reads: ``q.b.``,
+    ``qb``, ``quanto basta``, ``to taste``, ``a piacere``, ``as needed``).
+
+    For the shopping list (PIANO.md §4.3: an unrecognized line goes there without what
+    the parser read): "erbette di campo q.b." and "erbette di campo (q.b.)" →
+    "erbette di campo"; "erbette (fresche, q.b.)" → "erbette (fresche)". A text without
+    markers is returned unchanged; notes in parentheses or after a comma stay.
+    """
+    if not _QB_RE.search(text):
+        return text
+
+    def in_parentheses(match: re.Match[str]) -> str:
+        whole = match.group(0)
+        if not _QB_RE.search(whole):
+            return whole
+        content = _tidy(_QB_RE.sub(" ", whole[1:-1]))
+        return f"{whole[0]}{content}{whole[-1]}" if content else " "
+
+    return _tidy(_QB_RE.sub(" ", _PAREN_RE.sub(in_parentheses, text)))
+
+
 def _tidy(text: str) -> str:
     """Collapse spaces and leftover separators after removing pieces of text."""
     text = " ".join(text.split())

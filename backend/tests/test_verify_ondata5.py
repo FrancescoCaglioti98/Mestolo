@@ -21,7 +21,6 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -171,13 +170,6 @@ def test_d10_both_meals_of_the_purchase_day_count_and_a_meal_before_it_does_not(
     assert _item(_build([_meal(MON), _meal(FRI)], [bought]), HERBS_KEY) is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="wave-5 verdict: line_label keeps 'q.b.' in the text of an unrecognized line "
-    "('erbette di campo q.b.'), so its item_key differs from the same item written with a "
-    "quantity ('erbette di campo'): the done meal is not seen as a use (D10) and the list "
-    "shows two items for one product (PIANO.md §4.3: the list text drops what the parser read)",
-)
 def test_d10_a_used_unrecognized_q_b_line_also_counts_as_a_use() -> None:
     """The done meal wrote the item without a quantity ("erbette di campo q.b."), Friday's
     recipe with one ("200 g di erbette di campo"): it is the same product, bought Monday.

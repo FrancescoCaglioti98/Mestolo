@@ -44,6 +44,7 @@ from enum import StrEnum
 from typing import Literal, Protocol
 
 from app.domain.catalog import Ingredient, normalize
+from app.domain.ingredient_parser import strip_to_taste
 from app.domain.pantry import MEDIUM_DAYS, CheckDecision, Kind, PantryState, needs_check
 from app.domain.recipes import MealRecord, is_done
 from app.domain.scaling import (
@@ -163,15 +164,20 @@ _LEADING_CONNECTORS: frozenset[str] = frozenset(
 
 
 def line_label(line: ParsedLine) -> str:
-    """Text of a line for the list: without its amount when it can be taken out safely.
+    """Text of a line for the list: without its amount when it can be taken out safely,
+    and without its "q.b." markers.
 
     "pomodori san marzano 400 g" and "400 g di pomodori san marzano" → "pomodori san
     marzano" (PIANO.md §4.3: an unrecognized line goes to the list with its original
-    text, without the quantity and unit the parser read); anything ambiguous keeps the
-    whole original text. Only the amount and the joining word go: no word of the name.
+    text, without the quantity and unit the parser read); "erbette di campo q.b." →
+    "erbette di campo" (the parser's markers, ``strip_to_taste``), so a line with and
+    one without a quantity are the same item (same ``item_key``, D10). Anything
+    ambiguous keeps the whole original text (without the markers). Only the amount,
+    the joining word and the markers go: no word of the name, no note.
     """
-    whole = " ".join(line.raw_text.split())
-    split = split_amount(line.raw_text, line.quantity, line.unit)
+    text = strip_to_taste(line.raw_text) or line.raw_text
+    whole = " ".join(text.split())
+    split = split_amount(text, line.quantity, line.unit)
     if split is None:
         return whole
     label = " ".join(split.label.split())

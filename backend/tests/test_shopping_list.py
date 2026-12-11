@@ -475,8 +475,8 @@ def test_an_unrecognized_line_is_to_buy_with_its_original_text() -> None:
     )
     assert shown(item.quantity) == [("about", 400.0, "g")]
     assert item.prefill is None
-    herbs = get(result, item_key(None, "erbette di campo q.b."))
-    assert (herbs.section, herbs.quantity) == ("buy", ())
+    herbs = get(result, item_key(None, "erbette di campo"))  # FIX-11: without "q.b."
+    assert (herbs.label, herbs.section, herbs.quantity) == ("erbette di campo", "buy", ())
 
 
 def test_an_unrecognized_item_known_to_the_pantry_follows_its_state() -> None:
@@ -524,6 +524,29 @@ def test_d10_an_unrecognized_item_goes_back_to_check_once_a_done_meal_used_it() 
     have = build([meal(TUE, "orecchiette", GREENS), friday], [answered])
     for result in (before, skipped, not_yet, have):
         assert sections(result) == {}
+
+
+def test_d10_a_q_b_line_is_the_same_item_as_the_line_with_a_quantity() -> None:
+    """FIX-11: "cime di rapa (quanto basta)" is the item of "500 g di cime di rapa". One
+    item in the list with both meals in "a cosa serve"; bought Monday, a done meal that
+    wrote it without a quantity is a use (D10: back to "Controlla"), and a purchase
+    checked off from the q.b. line is the pantry state of the line with a quantity."""
+    to_taste: Row = ("cime di rapa (quanto basta)", None, None, None)
+    both = build([meal(THU, "contorno", to_taste), meal(FRI, "orecchiette", GREENS)])
+    item = get(both, GREENS_KEY)
+    assert sections(both) == {GREENS_KEY: "buy"}
+    assert (item.label, shown(item.quantity), [u.to_taste for u in item.uses]) == (
+        "cime di rapa",
+        [("about", 500.0, "g")],
+        [True, False],
+    )
+
+    friday = meal(FRI, "orecchiette", GREENS)
+    bought_mon = greens(ev("purchase", MON))
+    assert sections(build([meal(TUE, "contorno", to_taste), friday], [bought_mon])) == {
+        GREENS_KEY: "check"
+    }
+    assert sections(build([meal(FRI, "contorno", to_taste)], [bought_mon])) == {}
 
 
 def test_d10_an_unrecognized_item_aligned_before_the_plan_window_is_checked() -> None:
