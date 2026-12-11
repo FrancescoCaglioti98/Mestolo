@@ -1,14 +1,17 @@
 """Shared fixtures.
 
 Every test runs with its own data folder (``MESTOLO_DATA_DIR`` = ``tmp_path/data``)
-and with the settings cache cleared, so no test can touch ``backend/data`` or another
-test's files. ``client`` is a ``TestClient`` of the real application, started (so the
-startup hooks ran).
+and with the settings and engine caches cleared, so no test can touch ``backend/data``
+or another test's database. Database fixtures:
+
+- ``engine``: engine on the temporary database of the test, migrated to head with Alembic;
+- ``session``: a ``Session`` on that database;
+- ``client``: ``TestClient`` of the real application, started (so the startup hooks
+  ran, migrations included).
 
 No test may use the network (CLAUDE.md, "Regole tecniche"): the secrets of the
 developer's shell are removed and outgoing HTTP goes to a dead proxy (loopback
-excluded). The database fixtures arrive with T05; the DNS guard of the import from
-a URL with T12.
+excluded). The DNS guard of the import from a URL arrives with T12.
 """
 
 from collections.abc import Iterator
@@ -16,9 +19,13 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
+from sqlmodel import Session
 
 from app.config import get_settings
+from app.db import get_engine, reset_engine
 from app.main import create_app
+from app.migrations import upgrade_to_head
 
 
 @pytest.fixture(autouse=True)
@@ -27,7 +34,9 @@ def _isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Itera
     data_dir = tmp_path / "data"
     monkeypatch.setenv("MESTOLO_DATA_DIR", str(data_dir))
     get_settings.cache_clear()
+    reset_engine()
     yield data_dir
+    reset_engine()
     get_settings.cache_clear()
 
 
@@ -59,6 +68,20 @@ def _no_real_network(monkeypatch: pytest.MonkeyPatch) -> None:
 def data_dir(_isolated_data_dir: Path) -> Path:
     """The data folder of the test (not created until something writes in it)."""
     return _isolated_data_dir
+
+
+@pytest.fixture
+def engine() -> Engine:
+    """Engine on the test database, migrated to head."""
+    db_engine = get_engine()
+    upgrade_to_head(db_engine)
+    return db_engine
+
+
+@pytest.fixture
+def session(engine: Engine) -> Iterator[Session]:
+    with Session(engine) as db_session:
+        yield db_session
 
 
 @pytest.fixture
