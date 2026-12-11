@@ -17,6 +17,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import Session, col, select
 
+from app.domain.limits import MAX_SERVINGS
 from app.models.settings import Setting
 
 Language = Literal["it", "en"]
@@ -28,7 +29,7 @@ class AppSettings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     # People at the table by default (default of MealSlot.people, PIANO.md §4.5).
-    household_size: int = Field(default=1, ge=1)
+    household_size: int = Field(default=1, ge=1, le=MAX_SERVINGS)
     # Language of the UI.
     language: Language = "it"
     # Bring! list chosen in the settings (T43); None = not chosen yet.

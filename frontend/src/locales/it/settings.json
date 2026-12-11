@@ -1,0 +1,25 @@
+{
+  "menu": {
+    "open": "Impostazioni",
+    "title": "Impostazioni"
+  },
+  "household": {
+    "label": "Persone di casa",
+    "hint": "Quante persone mangiano di solito: è il numero proposto per ogni pasto.",
+    "decrease": "Una persona in meno",
+    "increase": "Una persona in più",
+    "count_one": "{{count}} persona",
+    "count_other": "{{count}} persone"
+  },
+  "language": {
+    "label": "Lingua",
+    "it": "Italiano",
+    "en": "English"
+  },
+  "bring": {
+    "label": "Lista di Bring!",
+    "hint": "Il nome della lista di Bring! in cui inviare la spesa."
+  },
+  "loadError": "Non riesco a leggere le impostazioni. Riprova tra poco.",
+  "saveError": "Impostazione non salvata. Riprova."
+}

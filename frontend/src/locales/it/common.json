@@ -1,15 +1,39 @@
 {
   "appName": "Mestolo",
-  "start": {
-    "tagline": "Ricette, piano della settimana, spesa e dispensa.",
-    "backend": {
-      "checking": "Controllo del server…",
-      "ok": "Server raggiungibile",
-      "down": "Server non raggiungibile"
-    }
-  },
   "notFound": {
     "title": "Pagina non trovata",
     "backHome": "Torna all'inizio"
-  }
+  },
+  "nav": {
+    "today": "Oggi",
+    "plan": "Piano",
+    "recipes": "Ricette",
+    "shopping": "Spesa",
+    "pantry": "Dispensa"
+  },
+  "shell": {
+    "skipToContent": "Vai al contenuto",
+    "mainNav": "Sezioni"
+  },
+  "placeholder": {
+    "title": "In arrivo",
+    "description": "Questa sezione è in costruzione e arriverà con i prossimi aggiornamenti."
+  },
+  "actions": {
+    "close": "Chiudi",
+    "cancel": "Annulla",
+    "undo": "Annulla"
+  },
+  "servings": {
+    "label": "Porzioni",
+    "decrease": "Una porzione in meno",
+    "increase": "Una porzione in più",
+    "count_one": "{{count}} porzione",
+    "count_other": "{{count}} porzioni"
+  },
+  "toast": {
+    "label": "Notifica",
+    "viewport": "Notifiche ({hotkey})"
+  },
+  "loading": "Caricamento…"
 }

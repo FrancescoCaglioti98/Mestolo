@@ -1,0 +1,25 @@
+{
+  "menu": {
+    "open": "Settings",
+    "title": "Settings"
+  },
+  "household": {
+    "label": "People at home",
+    "hint": "How many people usually eat: the number suggested for every meal.",
+    "decrease": "One person less",
+    "increase": "One person more",
+    "count_one": "{{count}} person",
+    "count_other": "{{count}} people"
+  },
+  "language": {
+    "label": "Language",
+    "it": "Italiano",
+    "en": "English"
+  },
+  "bring": {
+    "label": "Bring! list",
+    "hint": "The name of the Bring! list to send the shopping to."
+  },
+  "loadError": "Cannot read the settings. Try again in a moment.",
+  "saveError": "Setting not saved. Try again."
+}
