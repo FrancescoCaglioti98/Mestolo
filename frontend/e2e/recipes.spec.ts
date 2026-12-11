@@ -7,7 +7,8 @@
  *    searching an ingredient; the recipe page shows photo, times and the quick
  *    actions without scrolling at 390×844 (and 1440×900);
  * 2. the quick filters (favourites, to try, quick) and the deletion with its
- *    confirmation, all with client-side navigation (the cache must follow).
+ *    confirmation, all with client-side navigation (the cache must follow);
+ *    the search field follows the URL (the "Ricette" link, back/forward: FIX-10).
  *
  * Names, tags and the alias ("zucchinette") belong to this spec (data-registry.ts).
  */
@@ -15,7 +16,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { t } from './support/i18n';
 import { pngImage } from './support/image';
-import { navigateByLink, openApp } from './support/navigation';
+import { expectNoReload, navigateByLink, openApp } from './support/navigation';
 import { expect, test } from './support/test';
 import { toast } from './support/toast';
 
@@ -285,5 +286,45 @@ test.describe('ricettario', () => {
     await expect(toast(page, t('recipes:delete.done'))).toBeVisible();
     await expect(resultLink(page, ROAST)).toBeVisible();
     await expect(resultLink(page, SALAD)).toHaveCount(0);
+  });
+  test('@flow la casella di ricerca segue l\'URL: link "Ricette", indietro e avanti', async ({ page, request }) => {
+    await createRecipe(request, { title: TART, category: 'main_course', servings: 4, ingredients_text: '3 zucchine' });
+    await createRecipe(request, { title: SALAD, category: 'side_dish', servings: 2, ingredients_text: '1 lattuga' });
+    const recipesLink = page.getByRole('link', { name: t('common:nav.recipes'), exact: true });
+    const search = page.getByRole('searchbox', { name: t('recipes:search.label') });
+
+    await openApp(page, '/');
+    await navigateByLink(page, recipesLink, '/recipes');
+    await search.fill('zucchine');
+    await expect(page).toHaveURL(/\/recipes\?q=zucchine$/);
+    await expect(resultLink(page, TART)).toBeVisible();
+    await expect(resultLink(page, SALAD)).toHaveCount(0);
+
+    // "Ricette" in the bar: every recipe and an empty field.
+    await navigateByLink(page, recipesLink, /^\/recipes$/);
+    await expect(search).toHaveValue('');
+    await expect(resultLink(page, TART)).toBeVisible();
+    await expect(resultLink(page, SALAD)).toBeVisible();
+
+    // The same word again searches again.
+    await search.fill('zucchine');
+    await expect(page).toHaveURL(/\/recipes\?q=zucchine$/);
+    await expect(resultLink(page, TART)).toBeVisible();
+    await expect(resultLink(page, SALAD)).toHaveCount(0);
+
+    // Back and forward of the browser: the field follows the URL, the search is not written back.
+    await navigateByLink(page, recipesLink, /^\/recipes$/);
+    await expect(resultLink(page, SALAD)).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/recipes\?q=zucchine$/);
+    await expect(search).toHaveValue('zucchine');
+    await expect(resultLink(page, SALAD)).toHaveCount(0);
+    await expect(resultLink(page, TART)).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(/\/recipes$/);
+    await expect(search).toHaveValue('');
+    await expect(resultLink(page, SALAD)).toBeVisible();
+    await expect(resultLink(page, TART)).toBeVisible();
+    await expectNoReload(page);
   });
 });
