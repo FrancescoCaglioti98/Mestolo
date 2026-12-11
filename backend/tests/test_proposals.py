@@ -336,6 +336,9 @@ def test_to_try_bonus_until_cooked() -> None:
         (Wishes(words=("pesce",)), recipe(1, ingredient_texts=("pesce spada swordfish",))),
         (Wishes(words=("caffe",)), recipe(1, title="Tiramisù al caffè")),
         (Wishes(words=("al forno",)), recipe(1, title="Pasta al forno")),
+        # Same search as §4.1 (search_prefixes): "pesce" → "pesc*" also finds "pesche",
+        # exactly like the recipe book (docs/DECISIONI.md, T10 and FIX-9).
+        (Wishes(words=("pesce",)), recipe(1, ingredient_texts=("2 pesche",))),
     ],
 )
 def test_a_wish_found_in_title_tags_or_ingredients(wishes: Wishes, candidate: Candidate) -> None:
@@ -350,8 +353,6 @@ def test_a_wish_found_in_title_tags_or_ingredients(wishes: Wishes, candidate: Ca
     [
         # A tag wish needs the tag, not a word of the title.
         (Wishes(tags=("pesce",)), recipe(1, title="Zuppa di pesce")),
-        # "pesce" is not "pesca" (LEZIONI.md §6.1).
-        (Wishes(words=("pesce",)), recipe(1, ingredient_texts=("2 pesche",))),
         # A word is searched as the start of a word: "pollo" is not in "cipollotto".
         (Wishes(words=("pollo",)), recipe(1, ingredient_texts=("1 cipollotto",))),
         # Every word of the wish must be found.
