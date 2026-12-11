@@ -23,6 +23,7 @@ Riferimento per chi costruisce le schermate di Mestolo. Le regole di prodotto so
 | Shell (navigazione, layout) | `frontend/src/app/AppShell.tsx`, sezioni in `frontend/src/app/navigation.ts` |
 | Menu impostazioni | `frontend/src/features/settings/` (`SettingsMenu`, `SavedLanguage`, `api.ts`), namespace `settings` |
 | Limiti condivisi con l'API | `frontend/src/lib/limits.ts` (`MAX_SERVINGS`, uguale a `backend/app/domain/limits.py`) |
+| Ricettario (T11) | `frontend/src/features/recipes/` (lista, scheda, editor `RecipeForm`), namespace `recipes`; `src/lib/recipeText.ts` (durate e temperature nei passaggi), `src/lib/today.ts` (`localToday()` per `?today=`), `src/lib/useDebouncedValue.ts` |
 | Pagine segnaposto | `frontend/src/app/PlaceholderPage.tsx`, usata da `features/<sezione>/routes.tsx` |
 | Pagina di riferimento | `frontend/src/features/design/` → `/design` |
 | Helper di test | `frontend/src/test/render.tsx` (`renderUi`, `renderApp`); E2E: `e2e/support/toast.ts` |
@@ -63,6 +64,7 @@ Automatico, segue il sistema (`prefers-color-scheme`, `darkMode: 'media'`): non 
 | `Dialog` (+ `DialogClose`) | una decisione: conferme, errori con motivi | Centrato su desktop, ancorato in basso su telefono. Stesse props di `Sheet`. |
 | `Chip` | stato o etichetta in sola lettura | `tone`: `neutral`, `accent`, `success`, `warning`, `danger`, `info`; `icon` decorativa con `aria-hidden`. |
 | `ChipButton` | filtri e scelte rapide | `selected` → `aria-pressed`; 44 px di altezza. |
+| `Textarea` | testo su più righe (ingredienti e passaggi incollati, note) | Come `Input`: `label` obbligatoria, `hint`, `error`, `rows` (default 6). |
 | `Input` | campi di testo | `label` obbligatoria (il placeholder non è un'etichetta), `hint`, `error` (→ `aria-invalid` e descrizione letta dagli screen reader), `hideLabel` per una barra di ricerca. |
 | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | viste alternative della stessa cosa (Ingredienti / Procedimento) | Frecce della tastiera tra le schede. Su `TabsList` metti `aria-label` se non c'è un titolo vicino. |
 | `useToast()` → `toast({...})` | conferma di un'azione fatta, errore di un salvataggio | `title`, `description`, `tone` (`neutral`, `success`, `danger`), `action: { label, onClick }` per "Annulla" dopo un'eliminazione (resta 8 s invece di 5), `duration`. Il provider è montato in `App.tsx`; su telefono i toast compaiono sopra la barra in basso. Negli E2E cercali con `toast(page, testo)` di `e2e/support/toast.ts`, mai con `getByText` (Radix duplica il testo in una regione nascosta per circa 1 s). |
