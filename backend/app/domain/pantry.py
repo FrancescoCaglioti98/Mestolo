@@ -296,6 +296,7 @@ class _Fold:
         "amount",
         "answer",
         "base",
+        "bound_only",
         "present",
         "reasons",
         "reference",
@@ -315,6 +316,9 @@ class _Fold:
         self.unknown_uses = 0
         self.running_low = False
         self.uncertain = False
+        # The amount is only an upper bound (a "q.b." use of unknown size, or the cap of
+        # "sta finendo"): it is never carried into a purchase (rule 1, D9, FIX-2/3).
+        self.bound_only = False
         # "I have it" said on a zero estimate without a quantity: present until a use.
         self.present = False
         self.reasons: list[Reason] = []
@@ -336,6 +340,7 @@ class _Fold:
         self.unknown_uses = 0
         self.running_low = False
         self.uncertain = False
+        self.bound_only = False
         self.present = False
         self.reasons = [reason]
 
@@ -393,7 +398,9 @@ def _apply_event(product: Product, fold: _Fold, event: Event, purchases: list[da
     if kind == "purchase":
         before = _confidence_on(product, fold, purchases, event.on)
         if amount is not None:
-            carried = fold.amount if before == "high" and fold.amount is not None else 0.0
+            # Rule 1: carried only if trusted; an upper bound is never carried (FIX-2/3).
+            trusted = before == "high" and not fold.bound_only
+            carried = fold.amount if trusted and fold.amount is not None else 0.0
             fold.align(event.on, amount + carried, "high", Reason.PURCHASED)
             if carried > 0:
                 fold.reasons.append(Reason.CARRIED_OVER)
@@ -428,6 +435,7 @@ def _apply_event(product: Product, fold: _Fold, event: Event, purchases: list[da
         if fold.amount is not None and cap is not None:
             fold.amount = min(fold.amount, cap)
         fold.running_low = True
+        fold.bound_only = True
         fold.reasons.append(Reason.RUNNING_LOW)
     else:  # fresh_uncertain: a card ignored (or the user is unsure)
         fold.uncertain = True
@@ -441,6 +449,8 @@ def _apply_use(fold: _Fold, use: Use, margin: float) -> None:
     if use.amount is None:
         if TO_TASTE_USE_LOWERS_CONFIDENCE or not use.to_taste:
             fold.unknown_uses += 1
+        # D9 (b): the confidence stays, but an unknown quantity was used.
+        fold.bound_only = True
         return
     if use.amount > 0:
         fold.present = False
