@@ -1,0 +1,33 @@
+# Build context: only what the Dockerfile copies (backend/, frontend/, docker/).
+# Everything else (data, worktrees, .git, .env files, caches) never reaches the daemon.
+*
+!backend/
+!frontend/
+!docker/
+
+# Inside the allowed folders: local environments, caches and outputs.
+backend/.venv
+backend/data
+backend/static
+backend/tests
+frontend/node_modules
+frontend/dist
+frontend/coverage
+frontend/test-results
+frontend/playwright-report
+frontend/blob-report
+frontend/screenshots
+frontend/playwright/.cache
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.hypothesis
+**/*.tsbuildinfo
+**/.DS_Store
+**/*.log
+
+# Secrets never go into the build context.
+**/.env
+**/.env.*
