@@ -21,9 +21,13 @@ from app.domain.catalog import (
 )
 from app.services.catalog import load_catalog_text
 
+NULL = object()
+"""Override value for an explicit YAML null (``~``): the key stays, with value ``None``."""
+
 
 def entry(**overrides: Any) -> dict[str, Any]:
-    """A minimal valid entry; ``overrides`` replace or add keys (``None`` removes one)."""
+    """A minimal valid entry; ``overrides`` replace or add keys (``None`` removes one,
+    ``NULL`` keeps it with value ``None``)."""
     base: dict[str, Any] = {
         "id": "carrot",
         "name_it": "carota",
@@ -37,6 +41,8 @@ def entry(**overrides: Any) -> dict[str, Any]:
     for key, value in overrides.items():
         if value is None:
             base.pop(key, None)
+        elif value is NULL:
+            base[key] = None
         else:
             base[key] = value
     return base
@@ -152,6 +158,10 @@ def test_allowed_values_match_plan() -> None:
         ({"package_size": 0}, "'package_size' must be a positive integer"),
         ({"stock_candidate": "yes"}, "'stock_candidate' must be true or false"),
         ({"stock_candidate": True}, "a 'stock_candidate' needs a 'usual_package'"),
+        (
+            {"stock_candidate": True, "usual_package": NULL},
+            "a 'stock_candidate' needs a 'usual_package'",
+        ),
         ({"usual_package": 500}, "'usual_package' must be a mapping"),
         ({"usual_package": {"amount": 6}}, "exactly 'amount' and 'unit'"),
         ({"usual_package": {"amount": 0, "unit": "piece"}}, "must be a positive number"),

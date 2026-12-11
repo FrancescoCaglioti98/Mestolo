@@ -405,7 +405,8 @@ def _parse_entry(raw: object, index: int, errors: list[str]) -> Ingredient | Non
     default_unit = r.choice("default_unit", DEFAULT_UNITS, required=False)
     usual_package = r.usual_package(default_unit)
     stock_candidate = r.flag("stock_candidate")
-    if stock_candidate and "usual_package" not in raw:
+    # The value must be there, not just the key: ``usual_package: ~`` is missing too.
+    if stock_candidate and raw.get("usual_package") is None:
         r.error("a 'stock_candidate' needs a 'usual_package'")
 
     ingredient = Ingredient(
