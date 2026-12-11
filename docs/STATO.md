@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · T01 consegnato (branch `task/T01-scaffold`)
+Ultimo aggiornamento: 2026-12-11 · T01 mergiato; verifica dell'ondata 1 in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -12,7 +12,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 
 | ID | Titolo | Ondata | Dipendenze | Stato | Branch | Note |
 |---|---|---|---|---|---|---|
-| T01 | Scaffold | 1 | — | consegnato | `task/T01-scaffold` | `make lint test` verde; proxy `/api` di `make dev` verificato con una chiamata reale (porte 18100/18101). Vedi `docs/pr/T01.md` |
+| T01 | Scaffold | 1 | — | mergiato | `task/T01-scaffold` | merge `07f6f75`: `make lint test` verde sul branch e su `main` (pytest 13, Vitest 37); `make lint test` verde; proxy `/api` di `make dev` verificato con una chiamata reale (porte 18100/18101). Vedi `docs/pr/T01.md` |
 | T03 | Harness E2E e flow_check | 2 | T01 | da fare | | |
 | T05 | Database e modello | 2 | T01 | da fare | | |
 | T06 | Catalogo ingredienti v3 | 2 | T01 | da fare | | |
@@ -49,6 +49,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 
 | Ondata | Inizio | Fine | Esito | Note |
 |---|---|---|---|---|
+| 1 | `81f6529` | `07f6f75` | in corso | |
 
 ## Da fare scoperti
 
