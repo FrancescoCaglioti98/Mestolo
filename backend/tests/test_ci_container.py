@@ -267,11 +267,17 @@ def test_sigterm_unwinds_like_ctrl_c() -> None:
     assert signal.getsignal(signal.SIGTERM) is previous
 
 
+# Set by an outer `make` (e.g. `make ci X=y`): its command-line variables would override
+# the environment given to the dry run below.
+OUTER_MAKE_ENVIRONMENT = ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES")
+
+
 def _make_dry_run(*targets: str, **env: str) -> str:
+    base = {k: v for k, v in os.environ.items() if k not in OUTER_MAKE_ENVIRONMENT}
     result = subprocess.run(
         ["make", "--no-print-directory", "-n", *targets],
         cwd=ROOT,
-        env={**os.environ, **env},
+        env={**base, **env},
         capture_output=True,
         text=True,
         check=True,
