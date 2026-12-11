@@ -16,7 +16,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T03 | Harness E2E e flow_check | 2 | T01 | mergiato | `task/T03-e2e-harness` | merge `1ff53c2`: `make lint test e2e` verdi sul branch e su `main` (pytest 26, Vitest 46, E2E 16). Vedi `docs/pr/T03.md` |
 | T05 | Database e modello | 2 | T01 | mergiato | `task/T05-database` | merge `ae7bfa4`: `make lint test e2e` verdi sul branch e su `main` (pytest 210, Vitest 46, E2E 16). Vedi `docs/pr/T05.md` |
 | T06 | Catalogo ingredienti v3 | 2 | T01 | mergiato | `task/T06-catalogo` | merge `7aeb4a8`: `make lint test` verdi sul branch e su `main` (pytest 178, Vitest 46). Vedi `docs/pr/T06.md` |
-| T02 | Docker e CI locale | 3 | T01, T03 | consegnato | `task/T02-docker` | `make ci` verde sul branch (pytest 280, Vitest 46, E2E 16, `flow_check` contro il container); `docker compose up`, deep link e dati dopo il riavvio provati davvero; `make build-multiarch` verde. `.env.example` negato dall'ambiente: testo in `docs/pr/T02.md`, lo crea il proprietario. Vedi `docs/pr/T02.md` |
+| T02 | Docker e CI locale | 3 | T01, T03 | mergiato | `task/T02-docker` | merge `722eb41`: `make lint test e2e` verdi sul branch e su `main` (pytest 402, Vitest 46, E2E 16); `make ci` verde su `main` (flow_check contro il container: 1 ok, 13 saltati). `.env.example` negato dall'ambiente: testo in `docs/pr/T02.md`. Vedi `docs/pr/T02.md` |
 | T04 | Design system e shell | 3 | T01, T03 | in corso | `task/T04-design-shell` | |
 | T07 | Parser tollerante e sezioni | 3 | T06 | mergiato | `task/T07-parser` | merge `700a0bd`: `make lint test` verdi sul branch e su `main` (fixture parser 340/352 = 96,6%). Vedi `docs/pr/T07.md` |
 | T08 | Porzioni e quantità | 3 | T06 | in corso | `task/T08-porzioni` | |
