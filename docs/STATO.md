@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 4: T40 mergiato; T10, T24 in corso
+Ultimo aggiornamento: 2026-12-11 · ondata 4: T24, T40 mergiati; T10 in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -22,7 +22,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T08 | Porzioni e quantità | 3 | T06 | mergiato | `task/T08-porzioni` | merge `a1069f1`: `make lint test` verdi sul branch e su `main` (pytest 518, Vitest 54). `zucchini.piece_weight_g` 200 → 150 g (DECISIONI). Vedi `docs/pr/T08.md` |
 | T30 | Stima della dispensa: dominio | 3 | T06 | mergiato | `task/T30-dispensa-dominio` | merge `2be0eeb`: `make lint test` verdi sul branch e su `main` (pytest 618, Vitest 128); copertura `pantry.py` 100%. Nuova decisione di prodotto **D9** (q.b. non abbassa la fiducia) in `PIANO.md` §0. Vedi `docs/pr/T30.md` |
 | T10 | API ricette | 4 | T05, T07, T08 | in corso | `task/T10-api-ricette` | |
-| T24 | Proponimi: dominio | 4 | T01 | consegnato | `task/T24-proponimi-dominio` | `make lint test` verde; copertura di `proposals.py` 99% (branch). Contratto in `docs/API.md` ("Proponimi: dominio"), note per T25 in fondo. Vedi `docs/pr/T24.md` |
+| T24 | Proponimi: dominio | 4 | T01 | mergiato | `task/T24-proponimi-dominio` | merge `ed5b633`: `make lint test` verdi sul branch e su `main`; copertura `proposals.py` 100%. Vedi `docs/pr/T24.md` |
 | T40 | Lista della spesa: dominio | 4 | T30, T08, T07 | mergiato | `task/T40-spesa-dominio` | merge `98b318b`: `make lint test` verdi sul branch e su `main` (pytest 672, Vitest 128); copertura `shopping.py` 100%. Vedi `docs/pr/T40.md` |
 | T11 | UI ricettario | 5 | T10, T04 | da fare | | |
 | T20 | API del piano e avanzi | 5 | T10, T05 | da fare | | |
