@@ -1,0 +1,10 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens and theme arrive with the design system (T04, docs/design.md). */
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+}

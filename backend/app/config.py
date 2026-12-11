@@ -1,0 +1,32 @@
+"""Application settings, read from environment variables.
+
+Only non-secret configuration lives here as plain values; secrets (e.g. the Bring!
+credentials, PIANO.md §4.12) are read from the environment by the tasks that need
+them and must never be written to the database, logs or API responses.
+
+Tasks add their own ``MESTOLO_*`` settings here (e.g. the static folder of the SPA
+with T02, the hosts allowed for the import from a URL with T12).
+"""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Settings with the ``MESTOLO_`` prefix (e.g. ``MESTOLO_DATA_DIR``, PIANO.md §7)."""
+
+    model_config = SettingsConfigDict(env_prefix="MESTOLO_", extra="ignore")
+
+    # Folder for the SQLite database and the photos (``/data`` in the container).
+    data_dir: Path = Path("data")
+    # Port of the development API server (``make dev``); scripts/dev.py and Vite read
+    # the same variable from the environment.
+    dev_api_port: int = 8000
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return the cached settings. Tests clear the cache with ``get_settings.cache_clear()``."""
+    return Settings()

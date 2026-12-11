@@ -1,0 +1,15 @@
+{
+  "appName": "Mestolo",
+  "start": {
+    "tagline": "Recipes, weekly plan, shopping and pantry.",
+    "backend": {
+      "checking": "Checking the server…",
+      "ok": "Server reachable",
+      "down": "Server unreachable"
+    }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "backHome": "Back to start"
+  }
+}
