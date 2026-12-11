@@ -224,6 +224,7 @@ export function PlanPage() {
     <>
       <PageHeader title={t('common:nav.plan')} actions={!pastWeek && <RepeatWeekSheet targetWeek={monday} actions={actions} />} />
       <WeekNav monday={monday} thisWeek={thisWeek} updating={week.isFetching && !week.isPending} />
+      {/* T23: the collapsible "Voglie della settimana" row goes here (week = `monday`). */}
       {week.isError && slots.length === 0 ? (
         <EmptyState
           title={t('week.loadError')}
