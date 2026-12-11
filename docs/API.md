@@ -90,3 +90,14 @@ Risposta `200`: un `Ingredient`. Id sconosciuto → `404`:
 ```json
 { "detail": { "code": "ingredient_not_found", "params": { "id": "unicorn_meat" } } }
 ```
+
+## Tipi di dominio condivisi (contratto interno, orchestratore, prima dell'ondata 3)
+
+Non è un'API HTTP: è il contratto tra i moduli puri di `backend/app/domain/` che partono in parallelo (T07 parser, T08 porzioni e quantità, poi T10, T40). Definito in `backend/app/domain/types.py`; i campi si aggiungono **solo in modo additivo**, con un default.
+
+- `IngredientId = str` (slug del catalogo), `RecipeId = int`, `SlotId = int`.
+- `ParsedLine(raw_text, quantity=None, unit=None, ingredient_id=None, note="", optional=False, group="")`, dataclass immutabile:
+  - `quantity`/`unit`: ciò che il parser ha letto (unità del vocabolario `UNITS` del catalogo, es. `g`, `ml`, `tbsp`, `clove`, `piece`); `None` per "q.b." o se assenti (nota `"q.b."` in `note`);
+  - `ingredient_id`: `None` = riga non riconosciuta (in lista con il testo originale, non tracciata in dispensa, `PIANO.md` §4.3);
+  - `group`: nome della sezione (`""` = nessuna).
+- Produttore: `app.domain.ingredient_parser` (T07). Consumatori: `app.domain.scaling` e la parte di aggregazione di `app.domain.shopping` (T08), che **non** importano il parser.

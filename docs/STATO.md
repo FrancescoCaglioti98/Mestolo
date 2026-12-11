@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 2 verificata: FIX-1 in corso; poi ondata 3
+Ultimo aggiornamento: 2026-12-11 · FIX-1 mergiato; ondata 3 in corso (T02, T04, T07, T08, T30)
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -16,11 +16,11 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T03 | Harness E2E e flow_check | 2 | T01 | mergiato | `task/T03-e2e-harness` | merge `1ff53c2`: `make lint test e2e` verdi sul branch e su `main` (pytest 26, Vitest 46, E2E 16). Vedi `docs/pr/T03.md` |
 | T05 | Database e modello | 2 | T01 | mergiato | `task/T05-database` | merge `ae7bfa4`: `make lint test e2e` verdi sul branch e su `main` (pytest 210, Vitest 46, E2E 16). Vedi `docs/pr/T05.md` |
 | T06 | Catalogo ingredienti v3 | 2 | T01 | mergiato | `task/T06-catalogo` | merge `7aeb4a8`: `make lint test` verdi sul branch e su `main` (pytest 178, Vitest 46). Vedi `docs/pr/T06.md` |
-| T02 | Docker e CI locale | 3 | T01, T03 | da fare | | |
-| T04 | Design system e shell | 3 | T01, T03 | da fare | | |
-| T07 | Parser tollerante e sezioni | 3 | T06 | da fare | | |
-| T08 | Porzioni e quantità | 3 | T06 | da fare | | |
-| T30 | Stima della dispensa: dominio | 3 | T06 | da fare | | |
+| T02 | Docker e CI locale | 3 | T01, T03 | in corso | `task/T02-docker` | |
+| T04 | Design system e shell | 3 | T01, T03 | in corso | `task/T04-design-shell` | |
+| T07 | Parser tollerante e sezioni | 3 | T06 | in corso | `task/T07-parser` | |
+| T08 | Porzioni e quantità | 3 | T06 | in corso | `task/T08-porzioni` | |
+| T30 | Stima della dispensa: dominio | 3 | T06 | in corso | `task/T30-dispensa-dominio` | |
 | T10 | API ricette | 4 | T05, T07, T08 | da fare | | |
 | T24 | Proponimi: dominio | 4 | T01 | da fare | | |
 | T40 | Lista della spesa: dominio | 4 | T30, T08, T07 | da fare | | |
