@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 1 verificata; ondata 2 in corso (T03, T05, T06)
+Ultimo aggiornamento: 2026-12-11 · ondata 2: T03 mergiato; T05, T06 in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -13,7 +13,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | ID | Titolo | Ondata | Dipendenze | Stato | Branch | Note |
 |---|---|---|---|---|---|---|
 | T01 | Scaffold | 1 | — | mergiato | `task/T01-scaffold` | merge `07f6f75`: `make lint test` verde sul branch e su `main` (pytest 13, Vitest 37); `make lint test` verde; proxy `/api` di `make dev` verificato con una chiamata reale (porte 18100/18101). Vedi `docs/pr/T01.md` |
-| T03 | Harness E2E e flow_check | 2 | T01 | in corso | `task/T03-e2e-harness` | |
+| T03 | Harness E2E e flow_check | 2 | T01 | mergiato | `task/T03-e2e-harness` | merge `1ff53c2`: `make lint test e2e` verdi sul branch e su `main` (pytest 26, Vitest 46, E2E 16). Vedi `docs/pr/T03.md` |
 | T05 | Database e modello | 2 | T01 | consegnato | `task/T05-database` | `make lint test` verde (pytest 45, Vitest 37). Tutte le tabelle di §3 nella migrazione 0001, FTS5 `recipe_fts`, hook `db.migrate`, impostazioni tipizzate, fixture `engine`/`session`. Vedi `docs/pr/T05.md` e le note sotto |
 | T06 | Catalogo ingredienti v3 | 2 | T01 | in corso | `task/T06-catalogo` | |
 | T02 | Docker e CI locale | 3 | T01, T03 | da fare | | |
@@ -68,6 +68,11 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 - (T01) **T05**: `db.py`, `migrations.py`, Alembic e `app/hooks/database.py` (hook `db.migrate`, priorità 10) non ci sono; in `backend/tests/conftest.py` vanno aggiunte le fixture `engine`/`session` e il reset dell'engine in `_isolated_data_dir`.
 - (T01) **T12**: `import_allowed_hosts` in `app/config.py`, la guardia `_no_real_dns` in `conftest.py` e il default `MESTOLO_IMPORT_ALLOWED_HOSTS` in `scripts/dev.py` (riuso/02) arrivano con l'import. `recipe-scrapers`, `beautifulsoup4` e `pillow` sono già in `pyproject.toml`/`uv.lock`.
 - (T01) Errori dell'API: codici + parametri nel formato di `docs/API.md` ("Convenzioni"); i testi li traduce il client.
+- (T03) **E2E**: `MESTOLO_E2E_PORT=18s00 MESTOLO_E2E_FIXTURE_PORT=18s01 make e2e`. Ogni spec importa `test`/`expect` da `e2e/support/test.ts` (mai da `@playwright/test`) e va **registrata** in `e2e/support/data-registry.ts` con le sue settimane (lunedì) e i suoi nomi, anche se di sola lettura: altrimenti la suite non parte. Per i giorni: `setToday(page, specData.weeks[0]!)` prima di `openApp`, poi `advanceDays`. Test che cambiano dati: tag `@flow` nel titolo (solo mobile). Testi attesi con `t('<ns>:<chiave>')` di `e2e/support/i18n.ts`.
+- (T03) **flow_check**: ogni task aggiunge `scripts/flow_check/flow_steps/t<ID>_<tema>.py` con `CHECKS` sui passi della tabella `STEPS` di `flowlib.py` (il task deve essere tra quelli del passo) e aggiorna i conteggi di `test_green_against_the_real_backend` in `backend/tests/test_flow_check.py`. Uso: `MESTOLO_FLOW_BASE_URL=http://127.0.0.1:<porta web di make dev> make flow-check`.
+- (T03) **T02**: in `scripts/e2e_server.py` togliere `vite preview` e far ascoltare uvicorn su `MESTOLO_E2E_PORT` con `MESTOLO_STATIC_DIR=frontend/dist`; in `backend/tests/test_flow_check.py` sostituire il server di comodo `_front_handler` di `live_backend` con `MESTOLO_STATIC_DIR` (cartella con `index.html`). La pagina sonda delle fixture `example-recipe.html` esiste già (per `scripts/ci_container.py`).
+- (T03) **T04**: quando arriva il `Toast`, copiare `riuso/03-harness-e2e/frontend/e2e/support/toast.ts` (cerca i toast nella regione delle notifiche, evita i doppioni della regione nascosta di Radix). Se la pagina iniziale cambia, aggiornare `e2e/smoke.spec.ts` (oggi verifica `common:start.*` e `data-testid="backend-status"`).
+- (T03) **T60** (passo 12): usare la fixture `taps` (`taps.moment`, `taps.tap`, `taps.type`, `taps.navigate` per le voci di navigazione, poi `taps.expectWithinBudget()`): un clic fatto senza il contatore fa fallire il test.
 - (T05) **Nuova migrazione**: modifica il modello in `app/models/`, poi in `backend/`, con `MESTOLO_DATA_DIR` su una cartella temporanea: `uv run alembic upgrade head` e `uv run alembic revision --autogenerate --rev-id 00NN -m "..."`; rileggi il file e lancia `make test`. `tests/test_migrations.py` prova da solo upgrade → downgrade -1 → upgrade per ogni revisione e "modelli = migrazioni". Se la migrazione ricostruisce `recipe` o `recipe_ingredient` in batch, mettila dentro `recipe_fts_triggers_suspended(op.get_bind())` (`app/migrations.py`). Una colonna nuova va anche in `EXPECTED_COLUMNS` di `tests/test_db.py` e deve servire a un flusso di `PIANO.md` (§9 punto 8). Con due branch che aggiungono una migrazione, il secondo la rinumera sulla nuova head (test "una sola head").
 - (T05) **Fixture**: `engine` (DB temporaneo del test, migrato alla head), `session` (`Session` su quel DB), `client` (app vera avviata: l'hook `db.migrate` crea il DB). Ogni test ha la sua cartella dati; `_isolated_data_dir` svuota le cache di impostazioni ed engine.
 - (T05) **Sessione nelle API**: `from app.db import SessionDep` e un parametro `session: SessionDep` nella rotta (una sessione per richiesta). Datetime solo con fuso (`app.models.base.utcnow()`): un datetime naive fa fallire il commit.

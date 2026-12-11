@@ -45,8 +45,10 @@ known-third-party = ["alembic"]
 [tool.mypy]
 python_version = "3.12"
 plugins = ["pydantic.mypy"]
-# scripts/ too (standard-library tools: dev.py; later e2e_server.py, flow_check).
+# scripts/ too (standard-library tools: dev.py, e2e_server.py, flow_check).
 files = ["app", "tests", "../scripts"]
+# flow_check runs as a folder: its modules import each other as top-level names.
+mypy_path = "../scripts/flow_check"
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
 check_untyped_defs = true
@@ -57,7 +59,7 @@ warn_return_any = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# scripts/ is importable in the tests (T02 and T03 add ci_container and flow_check).
-pythonpath = [".", "../scripts"]
+# scripts/ is importable in the tests (flow_check by T03, ci_container by T02).
+pythonpath = [".", "../scripts", "../scripts/flow_check"]
 addopts = "-ra --strict-markers"
 filterwarnings = ["error"]

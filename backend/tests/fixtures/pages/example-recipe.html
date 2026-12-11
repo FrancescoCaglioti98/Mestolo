@@ -1,0 +1,29 @@
+<!doctype html>
+<!--
+  Hand-written fixture page (never downloaded from a real site, CLAUDE.md "Test").
+  Served by the static fixture server of the E2E tests and by scripts/flow_check:
+  the harness (T03) uses it to prove that the fixture server is reachable. The pages
+  that imitate the owner's recipe sites (D8) arrive with T12 in this same folder.
+-->
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ricetta di esempio</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Ricetta di esempio",
+        "recipeYield": "2",
+        "recipeIngredient": ["200 g di spaghetti", "1 spicchio di aglio", "olio q.b."],
+        "recipeInstructions": [
+          { "@type": "HowToStep", "text": "Cuoci gli spaghetti." },
+          { "@type": "HowToStep", "text": "Condisci con aglio e olio." }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <h1 data-testid="fixture-title">Ricetta di esempio</h1>
+  </body>
+</html>
