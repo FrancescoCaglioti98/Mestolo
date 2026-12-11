@@ -168,9 +168,10 @@ def test_aware_datetime_comes_back_in_utc(session: Session) -> None:
 
 # --- tables ----------------------------------------------------------------------------
 
-# PIANO.md §3, field by field (+ ids and, for recipes, timestamps). A field that no flow
-# of PIANO.md uses does not belong to the schema (PIANO.md §9, point 8): a task adding a
-# column adds it to PIANO.md §3 and here.
+# PIANO.md §3, field by field, plus ids, the recipe timestamps and
+# recipe_ingredient.catalog_terms (search, PIANO.md §4.1). A field that no flow of
+# PIANO.md uses does not belong to the schema (PIANO.md §9, point 8): a task adding a
+# column adds it here too, for the flow that needs it.
 EXPECTED_COLUMNS: dict[str, set[str]] = {
     "recipe": {
         "id", "title", "category", "tags", "servings", "prep_min", "cook_min", "difficulty",
