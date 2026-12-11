@@ -282,7 +282,7 @@ Crea (`201`) o sostituisce (`200`) una ricetta; risposta: il `Recipe` salvato (p
 }
 ```
 
-- Obbligatori: `title` (1–200 caratteri dopo aver tolto gli spazi), `category`, `servings` (1–99). Facoltativi: `tags` (default `[]`), `prep_min`/`cook_min` (0–1440 o `null`), `difficulty` (`easy|medium|hard|null`), `notes` (≤ 10 000), `source_url` (≤ 2000, `null`; lo scrive l'import di T12, che calcola anche l'URL normalizzato per i duplicati), `language` (`it|en`, default = lingua delle impostazioni), `ingredients_text` (≤ 20 000) e `steps_text` (≤ 50 000), default `""`.
+- Obbligatori: `title` (1–200 caratteri dopo aver tolto gli spazi), `category`, `servings` (1–99). Facoltativi: `tags` (default `[]`), `prep_min`/`cook_min` (0–1440 o `null`), `difficulty` (`easy|medium|hard|null`), `notes` (≤ 10 000), `source_url` (≤ 2000, `null`; lo scrive l'import di T12; il server salva anche la forma normalizzata per i doppioni, sezione "Import da link"), `language` (`it|en`, default = lingua delle impostazioni), `ingredients_text` (≤ 20 000) e `steps_text` (≤ 50 000), default `""`.
 - Gli ingredienti e i passaggi si mandano **come testo** (quello incollato nell'editor, con le sezioni di `PIANO.md` §4.1: `## Nome` sempre; negli ingredienti `…:` se inizia con `Per `/`For ` o è una parola di sezione nota; nei passaggi basta `:`). Il server li divide in righe e sezioni e riconosce ogni riga con il parser (alias dell'utente compresi): lo stesso risultato dell'anteprima `POST /api/ingredients/parse`. Righe vuote ignorate.
 - `PUT` sostituisce tutti i campi del corpo, righe e passaggi compresi (chi non manda `tags` li azzera). Non tocca foto, preferita e da provare.
 - Corpo non valido (campo mancante, tipo sbagliato, categoria sconosciuta, limiti, chiave sconosciuta) → `422` standard. `PUT` su una ricetta inesistente → `404` `recipe_not_found`.
@@ -347,6 +347,61 @@ Correzione del riconoscimento di una riga (`PIANO.md` §4.3): l'utente sceglie u
 - `line`: il testo della riga (`raw_text`, 1–500 caratteri); `ingredient_id`: id del catalogo, oppure `null` = "nessuno" (la riga resta non riconosciuta, in lista con il testo originale).
 - Risposta `200`: `{ "name": "zucchine tonde", "ingredient_id": "zucchini", "lines_updated": 3 }` (`lines_updated` = righe salvate cambiate dalla rianalisi).
 - Id sconosciuto → `400` `{"code": "ingredient_not_found", "params": {"id": "unicorn"}}`; riga senza nome (es. solo "q.b.") → `400` `{"code": "line_without_name", "params": {}}`; corpo non valido → `422`.
+
+## Import da link (T12)
+
+Import di una ricetta da un link (`PIANO.md` §4.2, D8): il server legge la pagina e restituisce una **bozza**, che il client mostra nell'editor (`RecipeForm`) già compilata; **nulla viene salvato** finché l'utente non salva con `POST /api/recipes` (righe e passaggi passano dal parser come ogni ricetta). Router `app/api/recipe_import.py`, servizio `app/services/recipe_import.py` (lettura con `recipe-scrapers` + BeautifulSoup), regole pure in `app/domain/recipe_import.py`, scaricamento sicuro in `app/services/url_fetch.py`.
+
+### `POST /api/recipes/import`
+
+Corpo: `{ "url": "https://ricette.giallozafferano.it/Lasagne-alla-Bolognese.html" }` (stringa ≤ 10 000 caratteri, nessun'altra chiave). Risposta `200`, la bozza:
+
+```json
+{
+  "source_url": "https://ricette.giallozafferano.it/Lasagne-alla-Bolognese.html",
+  "title": "Lasagne alla bolognese",
+  "language": "it",
+  "servings": 8,
+  "prep_min": 60,
+  "cook_min": 180,
+  "tags": ["primi piatti", "forno"],
+  "image_token": "3f9a0c1d2e4b5a6978c0d1e2f3a4b5c6",
+  "image_preview_url": "/api/recipes/import/images/3f9a0c1d2e4b5a6978c0d1e2f3a4b5c6",
+  "ingredients_text": "## Per il ragù\n300 g di carne macinata di manzo\n…",
+  "steps_text": "## Ragù\nPer preparare il ragù tritate finemente la cipolla, il sedano e la carota.\n…",
+  "duplicates": [ { "id": 12, "title": "Lasagne alla bolognese" } ]
+}
+```
+
+- `source_url`: l'indirizzo come l'ha scritto l'utente (spazi ai lati tolti); il client lo rimanda in `POST /api/recipes`, che salva anche la forma normalizzata (`recipe.source_url_normalized`) per i doppioni.
+- `ingredients_text` / `steps_text`: il testo per l'editor, **a sezioni** (`## Nome`, come `Recipe.ingredients_text`). Le sezioni vengono dalle `HowToSection` dei passaggi o dalle intestazioni HTML della pagina, accettate solo se coerenti (stesso numero di righe, almeno 2 sezioni, nessuna riga senza sezione dopo una che ce l'ha; altrimenti la ricetta resta piatta). Dai passaggi sono tolti i **numeri delle foto** (`span.num-step` di GialloZafferano; altrove solo un numero isolato prima del punto finale); dalle righe degli ingredienti i **prezzi** tra parentesi (`($0.32)` di Budget Bytes). Nessuna riga viene mai persa né trasformata in un'intestazione.
+- `servings`: il primo intero di `recipeYield` in 1…99, altrimenti **2**. `prep_min`/`cook_min`: minuti in 1…1440 o `null`; con il solo tempo totale va tutto in `cook_min`.
+- `tags`: parole chiave, categoria e cucina della pagina, senza parole generiche ("ricette", "cucina"…), autore, nome del sito e titolo; ripuliti come ogni tag (minuscolo), al massimo 12. La **categoria** (D5) non si deduce: la sceglie l'utente nell'editor.
+- `language`: `en` se la pagina è in inglese (`inLanguage` o `<html lang>`), altrimenti `it`.
+- `image_token` / `image_preview_url`: l'immagine della ricetta scaricata e convertita in WebP (stesse regole e limiti delle foto), tenuta in `$MESTOLO_DATA_DIR/imports/` finché non si salva (si cancella da sola dopo 24 h); `null` se la pagina non ne ha o non si è potuta scaricare (l'import riesce lo stesso).
+- `duplicates`: le ricette **attive** (non eliminate) con lo stesso indirizzo normalizzato (schema `http`/`https`, `www.`, maiuscole dell'host, porta predefinita, `/` finale, frammento, parametri di tracciamento come `utm_*`/`fbclid` e ordine dei parametri non contano), dalla più vecchia. Il doppione è **solo segnalato**: salvare resta possibile.
+
+Errori (codici + parametri, il testo lo traduce il client; dopo un `import_failed` il client apre l'**editor vuoto**):
+
+| HTTP | Corpo | Quando |
+|---|---|---|
+| 400 | `{"code": "invalid_url", "params": {"problem": "empty\|too_long\|scheme\|no_host\|credentials\|malformed"}}` | l'indirizzo non è un link `http(s)` valido (niente viene scaricato) |
+| 400 | `{"code": "import_failed", "params": {"reason": "blocked_address"}}` | l'host è un indirizzo della rete locale (o privato) e non è tra `MESTOLO_IMPORT_ALLOWED_HOSTS` |
+| 422 | `{"code": "import_failed", "params": {"reason": "no_recipe"}}` | la pagina non contiene una ricetta leggibile (titolo e ingredienti o passaggi) |
+| 422 | `{"code": "import_failed", "params": {"reason": "not_html"}}` | non è una pagina HTML |
+| 502 | `{"code": "import_failed", "params": {"reason": "dns\|connection\|timeout\|too_large\|too_many_redirects"}}` | sito irraggiungibile, lento (10 s per operazione, 20 s in tutto), pagina oltre 5 MB, più di 5 redirect |
+| 502 | `{"code": "import_failed", "params": {"reason": "http_status", "status": 404}}` | il sito risponde con un errore |
+| 422 | errore standard di FastAPI | corpo non valido |
+
+Sicurezza: solo `http`/`https` senza credenziali; l'host è risolto dal server e **ogni** suo indirizzo deve essere pubblico (niente LAN, loopback, link-local…), la connessione va proprio a quell'indirizzo e ogni redirect è ricontrollato. `MESTOLO_IMPORT_ALLOWED_HOSTS` (`host` o `host:porta`, separati da virgole; vuota in produzione) ammette gli host delle pagine di prova (server delle fixture degli E2E, `flow_check`, container della CI).
+
+### `GET /api/recipes/import/images/{token}`
+
+L'immagine scaricata con una bozza (`image/webp`, `Cache-Control: no-store`), per l'anteprima nell'editor. Token sconosciuto, scaduto o già usato → `404` `{"code": "import_image_not_found", "params": {"token": "…"}}`.
+
+### `PUT /api/recipes/{id}/photo/import`
+
+Dopo il salvataggio della ricetta, l'immagine della bozza diventa la sua foto. Corpo: `{ "token": "<image_token>" }`. Risposta `200`: `{ "photo_url": "/api/recipes/12/photo?v=…" }` (come `PUT /api/recipes/{id}/photo`). Il token vale **una sola volta** (il file temporaneo diventa la foto). Ricetta inesistente o eliminata → `404` `recipe_not_found`; token non valido, scaduto o già usato → `404` `import_image_not_found` (la ricetta resta salvata senza foto). Il client poi chiama `invalidateKitchen`.
 
 ## Piano (T20)
 

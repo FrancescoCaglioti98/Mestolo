@@ -11,7 +11,8 @@ or another test's database. Database fixtures:
 
 No test may use the network (CLAUDE.md, "Regole tecniche"): the secrets of the
 developer's shell are removed and outgoing HTTP goes to a dead proxy (loopback
-excluded). The DNS guard of the import from a URL arrives with T12.
+excluded); the import from a URL (T12), which ignores proxies, cannot resolve a real host
+name (``_no_real_dns``).
 """
 
 from collections.abc import Iterator
@@ -89,3 +90,27 @@ def client() -> Iterator[TestClient]:
     """The real application, started."""
     with TestClient(create_app()) as test_client:
         yield test_client
+
+
+@pytest.fixture(autouse=True)
+def _no_real_dns(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The import from a URL (T12) never resolves a real host name in the tests.
+
+    ``app.services.url_fetch`` ignores the proxy variables (it pins the checked address),
+    so the dead proxy above does not protect it: here its resolver accepts only IP
+    literals and ``localhost``; any other name is a DNS error.
+    """
+    import ipaddress
+
+    from app.services import url_fetch
+
+    def offline_resolver(host: str, port: int) -> list[str]:
+        del port
+        if host == "localhost":
+            return ["127.0.0.1"]
+        try:
+            return [str(ipaddress.ip_address(host.strip("[]")))]
+        except ValueError:
+            raise OSError(f"no DNS in the tests: {host}") from None
+
+    monkeypatch.setattr(url_fetch, "system_resolver", offline_resolver)

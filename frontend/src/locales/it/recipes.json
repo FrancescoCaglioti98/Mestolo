@@ -42,7 +42,7 @@
   },
   "empty": {
     "title": "Il ricettario è vuoto",
-    "description": "Scrivi la prima ricetta: incolla ingredienti e passaggi, Mestolo riconosce il resto.",
+    "description": "Importa una ricetta da un link o scrivila tu: incolla ingredienti e passaggi, Mestolo riconosce il resto.",
     "write": "Scrivi una ricetta"
   },
   "noResults": {

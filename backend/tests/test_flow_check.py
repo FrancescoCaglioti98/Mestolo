@@ -224,6 +224,8 @@ def live_backend(data_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     static.mkdir()
     (static / "index.html").write_text(INDEX_HTML)
     monkeypatch.setenv("MESTOLO_STATIC_DIR", str(static))
+    # The import from a link (T12) reads the fixture server of flow_check on 127.0.0.1.
+    monkeypatch.setenv("MESTOLO_IMPORT_ALLOWED_HOSTS", "127.0.0.1")
     get_settings.cache_clear()
     app = create_app()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
@@ -252,6 +254,8 @@ def test_green_against_the_real_backend(live_backend: str) -> None:
         assert re.search(r"^\[ok\]\s+1\. ", output, re.M), output
         assert re.search(r"^\[ok\]\s+2\. ", output, re.M), output
         assert output.count("ok      [T10]") == 2, output
+        # Step 1 (T12, API): a recipe imported from the GialloZafferano fixture page.
+        assert output.count("ok      [T12]") == 1, output
         # Steps 4, 8, 9 (T20, API): out, guests, leftovers, repeat a week; done; skipped.
         for step in (4, 8, 9):
             assert re.search(rf"^\[ok\]\s+{step}\. ", output, re.M), output

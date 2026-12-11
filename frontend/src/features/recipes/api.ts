@@ -162,7 +162,9 @@ export function useCatalogSearch(q: string, enabled: boolean) {
 export type PhotoChange =
   | { kind: 'keep' }
   | { kind: 'set'; file: Blob; /** Object URL of the file, for the preview. */ previewUrl: string }
-  | { kind: 'remove' };
+  | { kind: 'remove' }
+  /** The image downloaded by the import from a link (T12), attached after saving. */
+  | { kind: 'imported'; token: string; previewUrl: string };
 
 /** Error code of a failed photo upload (`photo_too_large`, `unsupported_photo_type`, …). */
 export function errorCode(error: unknown): string | null {
@@ -213,6 +215,9 @@ export function useSaveRecipe() {
       try {
         if (photo.kind === 'set') await uploadPhoto(recipe.id, photo.file);
         if (photo.kind === 'remove') await apiSend<void>('DELETE', `/recipes/${recipe.id}/photo`);
+        if (photo.kind === 'imported') {
+          await apiSend<{ photo_url: string }>('PUT', `/recipes/${recipe.id}/photo/import`, { token: photo.token });
+        }
       } catch (error) {
         photoError = errorCode(error) ?? 'photo_failed';
       }

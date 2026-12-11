@@ -1,0 +1,103 @@
+<!doctype html>
+<!--
+  Hand-written fixture page (never downloaded from a real site, see CLAUDE.md "Test").
+  It imitates the structure of a Budget Bytes recipe page (D8): WordPress with WP Recipe
+  Maker (the recipe-scrapers scraper of that host is the WPRM one):
+  - JSON-LD in a Yoast "@graph", Recipe in English ("inLanguage": "en-US"), US units
+    (cups, Tbsp, tsp, oz., lb.) and the cost of every ingredient in parentheses
+    ("1 yellow onion ($0.32)"), "recipeYield" as a list, prep + cook + total time;
+  - steps as HowToStep with "name", "text" and "url";
+  - ingredient groups in WPRM markup (h4.wprm-recipe-group-name, li.wprm-recipe-ingredient
+    with amount, unit, name and notes in their spans);
+  - keywords and categories with generic words.
+  Used by backend/tests/test_recipe_import*.py (T12).
+-->
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8" />
+    <title>One Pot Chili Mac - Budget Bytes</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {"@type": "WebSite", "name": "Budget Bytes"},
+          {"@type": "Article", "headline": "One Pot Chili Mac", "author": {"@type": "Person", "name": "Beth Moncel"}},
+          {
+            "@type": "Recipe",
+            "name": "One Pot Chili Mac",
+            "author": {"@type": "Person", "name": "Beth Moncel"},
+            "inLanguage": "en-US",
+            "description": "This easy One Pot Chili Mac is a quick and filling weeknight dinner.",
+            "image": ["https://www.budgetbytes.com/wp-content/uploads/2026/01/chili-mac.jpg"],
+            "recipeYield": ["6", "6 1.5 cups each"],
+            "prepTime": "PT10M",
+            "cookTime": "PT25M",
+            "totalTime": "PT35M",
+            "recipeCategory": ["Main Course"],
+            "recipeCuisine": ["American"],
+            "keywords": "chili mac, one pot, recipe, Budget Bytes",
+            "recipeIngredient": [
+              "1 Tbsp olive oil ($0.16)",
+              "1 yellow onion ($0.32)",
+              "2 cloves garlic ($0.16)",
+              "1 lb. ground beef ($4.99)",
+              "1 Tbsp chili powder ($0.30)",
+              "1/2 tsp salt ($0.02)",
+              "1 15oz. can diced tomatoes ($0.89)",
+              "2 cups beef broth ($0.26)",
+              "8 oz. elbow macaroni ($0.50)",
+              "1 cup shredded cheddar ($1.00)",
+              "2 green onions ($0.10)"
+            ],
+            "recipeInstructions": [
+              {"@type": "HowToStep", "name": "Dice the onion", "text": "Dice the onion and mince the garlic. Sauté them in olive oil over medium heat for 3 minutes.", "url": "https://www.budgetbytes.com/one-pot-chili-mac/#wprm-recipe-1-step-0-0"},
+              {"@type": "HowToStep", "text": "Add the ground beef and cook until browned, then add the chili powder and salt.", "url": "https://www.budgetbytes.com/one-pot-chili-mac/#wprm-recipe-1-step-0-1"},
+              {"@type": "HowToStep", "text": "Add the diced tomatoes, beef broth and macaroni. Simmer for 10 minutes, stirring often.", "url": "https://www.budgetbytes.com/one-pot-chili-mac/#wprm-recipe-1-step-0-2"},
+              {"@type": "HowToStep", "text": "Stir in the cheddar until melted and top with sliced green onions.", "url": "https://www.budgetbytes.com/one-pot-chili-mac/#wprm-recipe-1-step-1-0"}
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1 class="entry-title">One Pot Chili Mac</h1>
+      <div class="wprm-recipe-container">
+        <div class="wprm-recipe-ingredients-container">
+          <h3 class="wprm-recipe-header">Ingredients</h3>
+          <div class="wprm-recipe-ingredient-group">
+            <h4 class="wprm-recipe-group-name">Chili</h4>
+            <ul class="wprm-recipe-ingredients">
+              <li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">Tbsp</span> <span class="wprm-recipe-ingredient-name">olive oil</span> <span class="wprm-recipe-ingredient-notes">($0.16)</span></li>
+              <li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-name">yellow onion</span> <span class="wprm-recipe-ingredient-notes">($0.32)</span></li>
+              <li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">2</span> <span class="wprm-recipe-ingredient-unit">cloves</span> <span class="wprm-recipe-ingredient-name">garlic</span> <span class="wprm-recipe-ingredient-notes">($0.16)</span></li>
+              <li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">lb.</span> <span class="wprm-recipe-ingredient-name">ground beef</span> <span class="wprm-recipe-ingredient-notes">($4.99)</span></li>
+              <li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">Tbsp</span> <span class="wprm-recipe-ingredient-name">chili powder</span> <span class="wprm-recipe-ingredient-notes">($0.30)</span></li>
+              <li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1/2</span> <span class="wprm-recipe-ingredient-unit">tsp</span> <span class="wprm-recipe-ingredient-name">salt</span> <span class="wprm-recipe-ingredient-notes">($0.02)</span></li>
+              <li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">15oz. can</span> <span class="wprm-recipe-ingredient-name">diced tomatoes</span> <span class="wprm-recipe-ingredient-notes">($0.89)</span></li>
+              <li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">2</span> <span class="wprm-recipe-ingredient-unit">cups</span> <span class="wprm-recipe-ingredient-name">beef broth</span> <span class="wprm-recipe-ingredient-notes">($0.26)</span></li>
+              <li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">8</span> <span class="wprm-recipe-ingredient-unit">oz.</span> <span class="wprm-recipe-ingredient-name">elbow macaroni</span> <span class="wprm-recipe-ingredient-notes">($0.50)</span></li>
+            </ul>
+          </div>
+          <div class="wprm-recipe-ingredient-group">
+            <h4 class="wprm-recipe-group-name">Topping</h4>
+            <ul class="wprm-recipe-ingredients">
+              <li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">1</span> <span class="wprm-recipe-ingredient-unit">cup</span> <span class="wprm-recipe-ingredient-name">shredded cheddar</span> <span class="wprm-recipe-ingredient-notes">($1.00)</span></li>
+              <li class="wprm-recipe-ingredient"><span class="wprm-recipe-ingredient-amount">2</span> <span class="wprm-recipe-ingredient-name">green onions</span> <span class="wprm-recipe-ingredient-notes">($0.10)</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="wprm-recipe-instructions-container">
+          <h3 class="wprm-recipe-header">Instructions</h3>
+          <ul class="wprm-recipe-instructions">
+            <li class="wprm-recipe-instruction"><div class="wprm-recipe-instruction-text">Dice the onion and mince the garlic. Sauté them in olive oil over medium heat for 3 minutes.</div></li>
+            <li class="wprm-recipe-instruction"><div class="wprm-recipe-instruction-text">Add the ground beef and cook until browned, then add the chili powder and salt.</div></li>
+            <li class="wprm-recipe-instruction"><div class="wprm-recipe-instruction-text">Add the diced tomatoes, beef broth and macaroni. Simmer for 10 minutes, stirring often.</div></li>
+            <li class="wprm-recipe-instruction"><div class="wprm-recipe-instruction-text">Stir in the cheddar until melted and top with sliced green onions.</div></li>
+          </ul>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>
