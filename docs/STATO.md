@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 3 verificata: FIX-2, FIX-3, FIX-4 in corso; poi ondata 4
+Ultimo aggiornamento: 2026-12-11 · FIX-2…FIX-5 mergiati; ondata 4 in corso (T10, T24, T40)
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -21,9 +21,9 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T07 | Parser tollerante e sezioni | 3 | T06 | mergiato | `task/T07-parser` | merge `700a0bd`: `make lint test` verdi sul branch e su `main` (fixture parser 340/352 = 96,6%). Vedi `docs/pr/T07.md` |
 | T08 | Porzioni e quantità | 3 | T06 | mergiato | `task/T08-porzioni` | merge `a1069f1`: `make lint test` verdi sul branch e su `main` (pytest 518, Vitest 54). `zucchini.piece_weight_g` 200 → 150 g (DECISIONI). Vedi `docs/pr/T08.md` |
 | T30 | Stima della dispensa: dominio | 3 | T06 | mergiato | `task/T30-dispensa-dominio` | merge `2be0eeb`: `make lint test` verdi sul branch e su `main` (pytest 618, Vitest 128); copertura `pantry.py` 100%. Nuova decisione di prodotto **D9** (q.b. non abbassa la fiducia) in `PIANO.md` §0. Vedi `docs/pr/T30.md` |
-| T10 | API ricette | 4 | T05, T07, T08 | da fare | | |
-| T24 | Proponimi: dominio | 4 | T01 | da fare | | |
-| T40 | Lista della spesa: dominio | 4 | T30, T08, T07 | da fare | | |
+| T10 | API ricette | 4 | T05, T07, T08 | in corso | `task/T10-api-ricette` | |
+| T24 | Proponimi: dominio | 4 | T01 | in corso | `task/T24-proponimi-dominio` | |
+| T40 | Lista della spesa: dominio | 4 | T30, T08, T07 | in corso | `task/T40-spesa-dominio` | |
 | T11 | UI ricettario | 5 | T10, T04 | da fare | | |
 | T20 | API del piano e avanzi | 5 | T10, T05 | da fare | | |
 | T12 | Import da link | 6 | T10, T11 | da fare | | |
@@ -45,8 +45,8 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | ID | Origine | Problema | Stato | Branch |
 |---|---|---|---|---|
 | FIX-1 | T06 | `backend/app/domain/catalog.py` ~r. 408: una voce `stock_candidate: true` con `usual_package: null` passa la validazione (si controlla la chiave, non il valore) | consegnato | `task/FIX-1-catalogo-usual-package`
-| FIX-2 | T30 | `pantry.py` ~r. 396 e 442: con D9 (b) un uso "q.b." lascia la fiducia `high` e al riacquisto la scorta precedente è riportata per intero (sale 1000 g + 2 usi q.b. + 1000 g → 2000 g, high). Test `test_to_taste_uses_never_make_the_estimate_higher_than_option_a` (xfail strict) | consegnato (flag `bound_only`: niente riporto dopo q.b.; test verde, xfail tolto; pytest 623, copertura pantry.py 100%) | `task/FIX-2-3-pantry-carry`
-| FIX-3 | T30 | `pantry.py` ~r. 396 e 423–431: dopo "sta finendo" il tetto `LOW_FRACTION × usual_package` resta con fiducia `high` ed è riportato nel riacquisto come quantità certa (olio 1000 ml, running_low, 1000 ml → 1200 ml, high). Test `test_running_low_then_purchase_does_not_carry_the_upper_bound` (xfail strict) | consegnato (stesso flag: niente riporto dopo "sta finendo"; test verde, xfail tolto) | `task/FIX-2-3-pantry-carry`
+| FIX-2 | T30 | `pantry.py` ~r. 396 e 442: con D9 (b) un uso "q.b." lascia la fiducia `high` e al riacquisto la scorta precedente è riportata per intero (sale 1000 g + 2 usi q.b. + 1000 g → 2000 g, high). Test `test_to_taste_uses_never_make_the_estimate_higher_than_option_a` (xfail strict) | mergiato (`3c2e27c`, `make lint test` verde: pytest 623, nessun xfail; i 2 test del verificatore ora passano) | `task/FIX-2-3-pantry-carry`
+| FIX-3 | T30 | `pantry.py` ~r. 396 e 423–431: dopo "sta finendo" il tetto `LOW_FRACTION × usual_package` resta con fiducia `high` ed è riportato nel riacquisto come quantità certa (olio 1000 ml, running_low, 1000 ml → 1200 ml, high). Test `test_running_low_then_purchase_does_not_carry_the_upper_bound` (xfail strict) | mergiato (`3c2e27c`, `make lint test` verde: pytest 623, nessun xfail; i 2 test del verificatore ora passano) | `task/FIX-2-3-pantry-carry`
 | FIX-4 | T08 | `scaling.py:63` `SERVINGS_MAX = 100` contro `MAX_SERVINGS = 99` di `app/domain/limits.py`; note di STATO contraddittorie per T10 (1–100 contro 99) | mergiato (`9506791`; `make lint test` verde al 2° giro: il 1° è fallito per il test instabile di FIX-5, non legato a FIX-4) | `task/FIX-4-servings-max`
 | FIX-5 | T05 | `backend/tests/test_db.py:140` `test_session_dep_gives_one_session_per_request` confronta gli `id()` di due sessioni: CPython può riusare l'indirizzo della prima, quindi il test fallisce a caso (visto al merge di FIX-4: `seen[0] == seen[1]`) | mergiato (`8b1bc37`) — il test tiene riferimenti forti alle sessioni e usa `is not`; fallisce con un `SessionDep` che riusa una sessione; 20/20 passati; `make lint test` verde) | `task/FIX-5-session-test`
 
