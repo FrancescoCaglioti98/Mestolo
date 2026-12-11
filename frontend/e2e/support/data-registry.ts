@@ -1,0 +1,109 @@
+/**
+ * Registry of the data owned by each E2E spec (PIANO.md §6, LEZIONI.md §5).
+ *
+ * The E2E tests share one database: in the v2 two specs that used the same weeks of
+ * the plan broke each other. Every spec therefore declares here, by file name, the
+ * weeks (Mondays, `YYYY-MM-DD`) and the names (recipes, guests, products, manual list
+ * items, ...) it creates or changes; no week and no name may belong to two specs.
+ *
+ * - The global setup (`global-setup.ts`) refuses to start the run if a spec file is
+ *   missing from the registry, if an entry names a spec that does not exist, or if
+ *   two specs share a week or a name.
+ * - A spec reads its own entry with the `specData` fixture of `test.ts`, and sets the
+ *   browser clock inside one of its weeks with `setToday` (`clock.ts`).
+ *
+ * Pure module (no Playwright, no Node APIs): it is unit-tested with Vitest.
+ */
+
+export interface SpecData {
+  /** Mondays (`YYYY-MM-DD`) of the weeks the spec plans, shops or cooks in. */
+  readonly weeks: readonly string[];
+  /** Names the spec creates: recipe titles, guests, products, manual list items. */
+  readonly names: readonly string[];
+}
+
+/**
+ * One entry per `*.spec.ts` file of `frontend/e2e/` (key = path relative to `e2e/`).
+ * Read-only specs declare empty lists. Pick weeks far from the others (e.g. one
+ * month per feature) so a spec can move its clock by a few days without overlapping.
+ */
+export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
+  'smoke.spec.ts': { weeks: [], names: [] },
+  'network-isolation.spec.ts': { weeks: [], names: [] },
+  'harness.spec.ts': { weeks: ['2027-01-04'], names: [] },
+};
+
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DAY_MS = 86_400_000;
+
+/** Parse `YYYY-MM-DD` as a calendar day (UTC midnight), or `null` if it is not a real day. */
+function parseDay(day: string): Date | null {
+  const match = ISO_DAY.exec(day);
+  if (match === null) return null;
+  const [, y, m, d] = match.map(Number) as [number, number, number, number];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) {
+    return null;
+  }
+  return date;
+}
+
+/** True if `day` is a valid `YYYY-MM-DD` Monday (the first day of a week, PIANO.md §2). */
+export function isMonday(day: string): boolean {
+  return parseDay(day)?.getUTCDay() === 1;
+}
+
+/** `day` (`YYYY-MM-DD`) moved by `days` calendar days. */
+export function addDays(day: string, days: number): string {
+  const date = parseDay(day);
+  if (date === null) throw new Error(`not a YYYY-MM-DD day: "${day}"`);
+  return new Date(date.getTime() + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Problems of `registry` given the spec files that exist (paths relative to `e2e/`).
+ * An empty list means the registry is consistent.
+ */
+export function registryProblems(
+  registry: Readonly<Record<string, SpecData>>,
+  specFiles: readonly string[],
+): string[] {
+  const problems: string[] = [];
+  const existing = new Set(specFiles);
+  for (const file of specFiles) {
+    if (!(file in registry)) {
+      problems.push(`${file}: spec missing from e2e/support/data-registry.ts`);
+    }
+  }
+  const weekOwner = new Map<string, string>();
+  const nameOwner = new Map<string, string>();
+  for (const [file, data] of Object.entries(registry)) {
+    if (!existing.has(file)) problems.push(`${file}: registered but the spec does not exist`);
+    for (const week of data.weeks) {
+      if (!isMonday(week)) problems.push(`${file}: week "${week}" is not a YYYY-MM-DD Monday`);
+      const owner = weekOwner.get(week);
+      if (owner !== undefined) problems.push(`week ${week} used by both ${owner} and ${file}`);
+      else weekOwner.set(week, file);
+    }
+    for (const name of data.names) {
+      const key = name.trim().toLocaleLowerCase('it');
+      if (key === '') problems.push(`${file}: empty name`);
+      const owner = nameOwner.get(key);
+      if (owner !== undefined) problems.push(`name "${name}" used by both ${owner} and ${file}`);
+      else nameOwner.set(key, file);
+    }
+  }
+  return problems;
+}
+
+/** The registry entry of a spec file (path relative to `e2e/`); throws if it is missing. */
+export function dataFor(
+  specFile: string,
+  registry: Readonly<Record<string, SpecData>> = DATA_REGISTRY,
+): SpecData {
+  const data = registry[specFile];
+  if (data === undefined) {
+    throw new Error(`${specFile}: add the spec to e2e/support/data-registry.ts`);
+  }
+  return data;
+}
