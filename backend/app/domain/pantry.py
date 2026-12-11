@@ -581,6 +581,11 @@ def needs_check(state: PantryState, need: float | None) -> CheckDecision:
     In doubt the more prudent answer wins: between ``none`` and ``check`` it is
     ``check``; ``buy`` only after an explicit answer (finished, to buy, running low).
     A never-seen product gives ``check``: D3 (``UNSEEN_RULE``) is applied by the list.
+
+    A stock product is checked even when no meal needs it (FIX-6, §4.7 and rule 10):
+    purchase rhythm due, an estimate low or at zero, an uncertain or never-aligned state,
+    or a low confidence (time passing). A product that is not a stock and that no meal
+    needs is never in the list.
     """
     needed = need is None or need > 0
     if not needed and not state.is_stock:
@@ -591,10 +596,10 @@ def needs_check(state: PantryState, need: float | None) -> CheckDecision:
         return "buy"
     if state.is_stock and state.rhythm_due:
         return "check"
-    if not needed:
-        return "none"
     if state.status in ("sconosciuto", "incerto", "basso") or state.confidence == "low":
         return "check"
+    if not needed:
+        return "none"
     if state.amount is None:
         # Present with an unknown quantity: enough for a fresh product (rule 8) or for
         # a line without quantity; a quantity can't be promised.
