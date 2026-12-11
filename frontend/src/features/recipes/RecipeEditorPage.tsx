@@ -179,7 +179,8 @@ function PhotoField({
 }) {
   const { t } = useTranslation('recipes');
   const inputId = useId();
-  const shown = photo.kind === 'remove' ? null : photo.kind === 'set' ? photo.previewUrl : currentUrl;
+  const shown =
+    photo.kind === 'remove' ? null : photo.kind === 'keep' ? currentUrl : photo.previewUrl;
 
   return (
     <fieldset className="flex flex-col gap-2">
@@ -403,6 +404,8 @@ export interface RecipeFormProps {
   photoUrl?: string | null;
   /** Where "Annulla" goes. */
   cancelTo: string;
+  /** The image downloaded by the import from a link (T12): the photo unless changed. */
+  importedPhoto?: { token: string; previewUrl: string };
 }
 
 /**
@@ -412,7 +415,7 @@ export interface RecipeFormProps {
  * creates or replaces the recipe, then applies the photo change, and opens the
  * recipe page. The import from a link (T12) reuses it as its preview.
  */
-export function RecipeForm({ initial, recipeId, photoUrl = null, cancelTo }: RecipeFormProps) {
+export function RecipeForm({ initial, recipeId, photoUrl = null, cancelTo, importedPhoto }: RecipeFormProps) {
   const { t } = useTranslation('recipes');
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -420,7 +423,9 @@ export function RecipeForm({ initial, recipeId, photoUrl = null, cancelTo }: Rec
   const save = useSaveRecipe();
   const [values, setValues] = useState<RecipeFormValues>(initial);
   const [pendingTag, setPendingTag] = useState('');
-  const [photo, setPhotoState] = useState<PhotoChange>({ kind: 'keep' });
+  const [photo, setPhotoState] = useState<PhotoChange>(
+    importedPhoto ? { kind: 'imported', ...importedPhoto } : { kind: 'keep' },
+  );
   const previewUrl = useRef<string | null>(null);
   const setPhoto = (next: PhotoChange) => {
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);

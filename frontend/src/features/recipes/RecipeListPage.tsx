@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigationType, useSearchParams } from 'react-rou
 
 import { Button, Card, Chip, ChipButton, EmptyState, Input, PageHeader, Skeleton } from '../../components/ui';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { ImportFromLinkButton } from '../recipeImport/ImportRecipePage';
 import {
   EMPTY_FILTERS,
   filtersFromParams,
@@ -174,19 +175,22 @@ export function RecipeListPage() {
       </div>
     );
   } else if (items.length === 0 && hasNoFilters(filters) && !updating) {
-    // "Importa da link" (T12) and "Carica dati di esempio" (T53) join here when their flows exist.
+    // "Carica dati di esempio" (T53) joins here when its flow exists.
     content = (
       <EmptyState
         icon={<BookOpen aria-hidden />}
         title={t('empty.title')}
         description={t('empty.description')}
         actions={
-          <Button asChild>
-            <Link to="/recipes/new">
-              <PenLine aria-hidden />
-              {t('empty.write')}
-            </Link>
-          </Button>
+          <>
+            <ImportFromLinkButton variant="primary" />
+            <Button asChild variant="secondary">
+              <Link to="/recipes/new">
+                <PenLine aria-hidden />
+                {t('empty.write')}
+              </Link>
+            </Button>
+          </>
         }
       />
     );
@@ -221,7 +225,15 @@ export function RecipeListPage() {
 
   return (
     <>
-      <PageHeader title={t('title')} actions={<NewRecipeButton />} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <>
+            <ImportFromLinkButton />
+            <NewRecipeButton />
+          </>
+        }
+      />
       <div className="mb-4 flex flex-col gap-3">
         <div className="relative">
           <Search aria-hidden className="pointer-events-none absolute left-3.5 top-3 size-5 text-muted-foreground" />

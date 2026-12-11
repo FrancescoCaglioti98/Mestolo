@@ -42,7 +42,7 @@
   },
   "empty": {
     "title": "Your recipe book is empty",
-    "description": "Write your first recipe: paste ingredients and steps, Mestolo recognises the rest.",
+    "description": "Import a recipe from a link or write it yourself: paste ingredients and steps, Mestolo recognises the rest.",
     "write": "Write a recipe"
   },
   "noResults": {

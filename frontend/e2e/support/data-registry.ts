@@ -44,6 +44,8 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
       'zucchinette',
     ],
   },
+  // T12: the recipe imported from the GialloZafferano fixture page and its tags.
+  'recipe-import.spec.ts': { weeks: [], names: ['Lasagne alla bolognese', 'primi piatti', 'forno'] },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
