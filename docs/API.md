@@ -220,7 +220,7 @@ Tag già usati, per i suggerimenti dell'editor e i chip delle voglie (T23). Ordi
       "optional": false,
       "display": { "amount": 4, "unit": "piece", "whole": 4, "fraction": null, "exact": null },
       "scaled": true,
-      "split": { "label": "zucchine", "amount_first": true, "keeps_unit": false }
+      "split": { "label": "zucchine", "amount_first": true, "keeps_unit": true }
     }
   ],
   "steps": [ { "id": 7, "position": 0, "group": "", "text": "Tagliate le zucchine." } ],
@@ -346,7 +346,7 @@ Correzione del riconoscimento di una riga (`PIANO.md` §4.3): l'utente sceglie u
 
 - `line`: il testo della riga (`raw_text`, 1–500 caratteri); `ingredient_id`: id del catalogo, oppure `null` = "nessuno" (la riga resta non riconosciuta, in lista con il testo originale).
 - Risposta `200`: `{ "name": "zucchine tonde", "ingredient_id": "zucchini", "lines_updated": 3 }` (`lines_updated` = righe salvate cambiate dalla rianalisi).
-- Id sconosciuto → `400` `{"code": "ingredient_not_found", "params": {"id": "unicorn"}}`; riga senza nome (solo quantità o unità, es. "200 g") → `400` `{"code": "line_without_name", "params": {}}`; corpo non valido → `422`.
+- Id sconosciuto → `400` `{"code": "ingredient_not_found", "params": {"id": "unicorn"}}`; riga senza nome (es. solo "q.b.") → `400` `{"code": "line_without_name", "params": {}}`; corpo non valido → `422`.
 
 ## Tipi di dominio condivisi (contratto interno, orchestratore, prima dell'ondata 3)
 
