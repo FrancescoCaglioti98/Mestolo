@@ -195,17 +195,49 @@ Non è un'API HTTP: è il contratto di `backend/app/domain/pantry.py` per T31 (s
 - `urgent_questions(states, needs_next_day, stock, today) -> tuple[UrgentQuestion(item_key, reason), ...]` (al massimo `MAX_URGENT`).
 - Costanti: `INITIAL_MARGIN` (margine di un prodotto nuovo), `EXPIRY_SOON_DAYS` e le altre di §4.8, solo in questo modulo.
 
+## Proponimi: dominio (contratto interno, T24)
+
+Non è un'API HTTP: è il contratto di `backend/app/domain/proposals.py` per **T25** (endpoint e UI). Funzioni pure, deterministiche: "oggi" e il `seed` sono argomenti. T25 costruisce gli ingressi dal DB e salva i risultati; il dominio non salva nulla.
+
+**Ingressi** (dataclass immutabili; i valori chiusi sono gli stessi stringhe di `app/models/enums.py`):
+- `Candidate(recipe_id, title, category, tags=(), total_min=None, is_favorite=False, to_try=False, to_try_since=None, ingredient_ids=frozenset(), ingredient_texts=(), ratings=(), last_cooked=None)` — **ogni** ricetta del ricettario (nessun filtro: anche quelle cucinate di recente, la penalità la decide il punteggio):
+  - `total_min` = `prep_min + cook_min` (solo quello noto se l'altro manca; `None` se mancano entrambi: nessuna penalità);
+  - `ingredient_ids` = `ingredient_id` delle righe riconosciute; `ingredient_texts` = `raw_text` di ogni riga **più** `catalog_terms` delle righe riconosciute (nomi e sinonimi it/en, `app.domain.ingredient_parser.catalog_terms`);
+  - `ratings` = `RatingInfo(on, verdict, stars=None, effort=None)` per ogni riga di `rating` della ricetta (`on` = `rating.date`), in qualunque ordine;
+  - `last_cooked` = data dell'ultimo **pasto fatto** con la ricetta (slot `recipe`, non `skipped`, data < oggi del client oppure con `cooked_at`; mai gli avanzi), `None` se mai;
+  - `to_try_since` = `recipe.to_try_since` come giorno locale: il bonus "da provare" vale finché la ricetta non è cucinata in quel giorno o dopo.
+- `WeekSlot(slot_id, on, meal, kind, recipe_id=None, skipped=False, draft_recipe_id=None, draft_rejected=())` — le 14 righe di `meal_slot` della settimana mostrata. `recipe_id`: la ricetta di uno slot `recipe` **e**, per uno slot `leftover`, la ricetta del pasto d'origine (contano entrambi per la varietà).
+- `Wishes(tags=(), words=(), ingredients_to_use=())` — `week_wishes` della settimana mostrata; `ingredients_to_use` = `IngredientToUse(ingredient_id=None, text="")` per ogni ingrediente scritto a mano (id del catalogo o testo) **più** quelli automatici della dispensa (T23: in scadenza entro `EXPIRY_SOON_DAYS`, freschi a fine durata). I doppioni contano una volta.
+
+**Funzioni**:
+- `propose_week(candidates, slots, *, today, seed, wishes=None) -> tuple[Proposal, ...]` — un nuovo giro: una `Proposal(slot_id, recipe_id, score, reasons)` per ogni slot `empty` con data ≥ `today`, in ordine di pasto (mai slot passati, `free`, `out`, `leftover`, `recipe`). Bozze e `draft_rejected` del giro precedente sono ignorati (il nuovo giro li sostituisce). Nessuna ricetta → tupla vuota.
+- `change_proposal(slot_id, candidates, slots, *, today, seed, wishes=None) -> Change(slot_id, proposal, rejected)` — "cambia": la bozza attuale conta come scartata; `rejected` è il **nuovo** `draft_rejected` da salvare; `proposal` è `None` (`outcome == "no_other_proposal"`) se non resta nessuna ricetta. Le bozze degli altri slot contano per la varietà. Slot sconosciuto o non proponibile → `SlotNotProposableError(slot_id)` (T25: 400 o 409 secondo le convenzioni).
+- `is_proposable(slot, today)`, `score_candidate(candidate, slot, *, wishes=None, context=None, seed=0) -> Score(recipe_id, total, parts, reasons)` (ogni termine del punteggio in `parts`, utile per i test).
+
+**Motivi** (`Proposal.reasons`, al massimo 2, solo positivi, in quest'ordine di priorità) — da salvare in `meal_slot.draft_reasons` con `[r.as_dict() for r in reasons]`, forma `{"code": ..., "params": {...}}`; la frase la scrive la UI:
+
+| Codice | Params | Quando | Esempio di testo |
+|---|---|---|---|
+| `to_try` | — | da provare e non ancora cucinata | "Da provare" |
+| `wish` | `wish` (la voglia come scritta) | un tag della voglia tra i tag, o una parola trovata in titolo, tag o ingredienti | "Voglia: pesce" |
+| `uses_ingredient` | `ingredient_id` **oppure** `text` | un ingrediente da usare presente | "Usa le zucchine" |
+| `favorite` | — | preferita | "Preferita" |
+| `liked` | — | valutazioni positive nel complesso e l'ultima 👍 | "Ti è piaciuta" |
+| `not_cooked_lately` | `days` | non cucinata da ≥ 21 giorni | "Non la fai da 30 giorni" |
+| `never_cooked` | — | mai cucinata (non mostrato insieme a `to_try`) | "Mai provata" |
+
+**Seed**: per "Proponimi" il servizio usa un seed nuovo a ogni pressione (es. `secrets.randbits(32)`), così una nuova pressione può dare una settimana diversa; per "cambia" qualunque seed va bene (le scartate si accumulano, niente alternanza).
+
+**Ricerca delle voglie**: testo normalizzato (minuscole, senza accenti), ogni parola della voglia deve essere l'**inizio** di una parola del testo (`zucchin` trova "zucchine"; "pesce" non trova "pesca"; "al forno" vuole entrambe le parole), come la ricerca a prefisso di §4.1.
+
+Pesi e soglie: costanti in testa al modulo (`FAVORITE`, `TO_TRY`, `WISH`/`WISH_MAX`, `INGREDIENT_TO_USE`/`INGREDIENT_TO_USE_MAX`, `LONG_WEEKDAY`/`WEEKDAY_MAX_MINUTES`, `SAME_RECIPE_IN_WEEK`, `SAME_CATEGORY_AS_PREVIOUS`, `NOISE_MAX`, `MAX_REASONS`…), definite una sola volta.
 ## Lista della spesa: dominio (contratto interno, T40)
-
 Non è un'API HTTP: è il contratto di `build_list` in `backend/app/domain/shopping.py` per **T41** (servizio, API e UI della lista), **T43** (Bring!) e **T51** (home). Funzione pura, chiamata **a ogni lettura** della lista (niente "genera/rigenera"): T41 costruisce gli ingressi dal DB e serializza l'uscita, senza toccare il dominio.
-
 ```python
 build_list(plan_needs, pantry_states, manual_items, today, *,
            catalog, aisle_order, aisle_overrides=None, cart=frozenset()) -> ShoppingList
 ```
-
 ### Ingressi
-
 - `plan_needs: Iterable[PlannedMeal]` — gli slot del piano attorno a `today` (almeno quelli della settimana di `today`; quelli fuori orizzonte sono ignorati). `PlannedMeal(slot_id, on, meal, kind, recipe_title="", recipe_servings=1, servings=1, lines=(), skipped=False, cooked=False)`:
   - `on` = `meal_slot.date`, `meal` = `lunch|dinner`, `kind` = `meal_slot.kind` (solo `recipe` aggiunge qualcosa);
   - `recipe_title`, `recipe_servings` (≥ 1) e `lines` (`ParsedLine` delle righe salvate, facoltative comprese: le esclude il dominio) della ricetta; `servings` = `meal_slot.servings` (≥ 1);
@@ -218,22 +250,16 @@ build_list(plan_needs, pantry_states, manual_items, today, *,
 - `aisle_order: Sequence[str]` — chiavi della tabella `aisle` ordinate per `position`.
 - `aisle_overrides: Mapping[item_key, aisle]` — tabella `aisle_override`.
 - `cart: Collection[item_key]` — `shopping_cart.item_key` con `date == today`.
-
 ### Regole (PIANO.md §4.6, §4.7)
-
 Per ogni voce con un fabbisogno nell'orizzonte (`plan_need`: righe scalate e sommate con T08, facoltative escluse):
-
 | Caso | Sezione |
 |---|---|
 | `water` (`NEVER_SHOPPED`) | mai, salvo voce a mano |
 | riga non riconosciuta, senza stato di dispensa | `buy`, con il testo della riga senza quantità e unità (`label`) |
 | mai vista (`pantry_states` senza la chiave o `status == "sconosciuto"`) | **D3** `UNSEEN_RULE` per `kind` (dello stato, se c'è, altrimenti del catalogo): `fresh` → `buy`, `long_life` → `check` |
 | altrimenti | `pantry.needs_check(stato, fabbisogno nell'unità del prodotto)` (`None` per le sole righe "q.b."/pizzico): `none` → non in lista, `check`, `buy`; se una parte del fabbisogno non si converte e la dispensa ha una quantità, un `none` diventa `check` |
-
 Poi: le **scorte** (`is_stock`) senza fabbisogno con `needs_check(stato, 0)` ≠ `none` ("sta finendo"/finito → `buy`, ritmo superato → `check`); le **voci a mano** sempre in `buy` (una voce a mano con la stessa chiave di una voce del piano si unisce a lei e la porta in `buy`); ogni chiave di `cart` va in `cart` (anche se il piano non la chiede più: una voce spuntata non sparisce in giornata).
-
 ### Uscita
-
 - `ShoppingList(check, aisles, cart)`:
   - `check: tuple[ListItem]` — "Controlla prima di uscire", nell'ordine dei reparti;
   - `aisles: tuple[AisleGroup(aisle, items)]` — voci da comprare raggruppate per reparto nell'ordine di `aisle_order` (reparti sconosciuti in fondo, mai persi), voci per `label`; solo reparti non vuoti;
