@@ -1,0 +1,118 @@
+<!doctype html>
+<!--
+  Hand-written fixture page (never downloaded from a real site, see CLAUDE.md "Test").
+  It imitates the structure of a GialloZafferano recipe page (Lezioni §5 and §6.4):
+  - JSON-LD Recipe with flat ingredients and steps that contain the photo numbers
+    ("…la carota 3 .", "la cipolla 1 , il sedano 2 e…");
+  - in the HTML the same numbers are marked with span.num-step;
+  - ingredients in dd.gz-ingredient (name, then the quantity in a span) under section
+    headings "Per il ragù"…, steps under the headings "Ragù", "Besciamella", "Composizione";
+  - noisy keywords (generic words, the title, the site name), image only as og:image
+    (relative: served by the same fixture server).
+  Used by backend/tests/test_recipe_import*.py, the E2E tests and scripts/flow_check (T14).
+-->
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ricetta Lasagne alla bolognese - La Ricetta di GialloZafferano</title>
+    <link rel="canonical" href="https://ricette.giallozafferano.it/Lasagne-alla-Bolognese.html" />
+    <meta property="og:image" content="import-photo.png" />
+    <script type="application/ld+json">
+      {"@context": "https://schema.org", "@type": "WebSite", "name": "GialloZafferano"}
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Lasagne alla bolognese",
+        "author": {"@type": "Person", "name": "Redazione"},
+        "description": "Le lasagne alla bolognese sono un primo piatto della tradizione emiliana.",
+        "recipeYield": "8",
+        "prepTime": "PT1H",
+        "cookTime": "PT3H",
+        "recipeCategory": "Primi piatti",
+        "keywords": "Lasagne alla bolognese, ricette, Primi piatti, cucina, GialloZafferano, forno",
+        "recipeIngredient": [
+          "300 g di carne macinata di manzo",
+          "150 g di pancetta",
+          "1 carota",
+          "1 costa di sedano",
+          "1 cipolla",
+          "300 g di passata di pomodoro",
+          "olio extravergine d'oliva q.b.",
+          "1 l di latte intero",
+          "100 g di burro",
+          "100 g di farina 00",
+          "noce moscata q.b.",
+          "500 g di sfoglia per lasagne",
+          "150 g di Parmigiano Reggiano DOP"
+        ],
+        "recipeInstructions": [
+          {"@type": "HowToStep", "text": "Per preparare il ragù tritate finemente la cipolla 1 , il sedano 2 e la carota 3 ."},
+          {"@type": "HowToStep", "text": "In un tegame scaldate l'olio e rosolate il trito con la pancetta per 10 minuti 4 . Unite la carne e la passata e cuocete per 2 ore 5 ."},
+          {"@type": "HowToStep", "text": "Per la besciamella sciogliete il burro in un pentolino 6 ."},
+          {"@type": "HowToStep", "text": "Unite la farina e poi il latte caldo con la noce moscata, mescolando finché la salsa si addensa."},
+          {"@type": "HowToStep", "text": "Imburrate una teglia e alternate strati di sfoglia, ragù, besciamella e Parmigiano 7 ."},
+          {"@type": "HowToStep", "text": "Cuocete in forno a 180° per 40 minuti 8 ."}
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <header class="gz-header"><a href="/">GialloZafferano</a></header>
+    <main>
+      <h1 class="gz-title-recipe">Lasagne alla bolognese</h1>
+      <div class="gz-list-featured-data">
+        <span class="gz-name-featured-data">Dosi per: 8 persone</span>
+      </div>
+      <h2>Ingredienti</h2>
+      <div class="gz-list-ingredients">
+        <p class="gz-title-section">Per il ragù</p>
+        <dl>
+          <dd class="gz-ingredient"><a href="#">Carne macinata di manzo</a> <span>300 g</span></dd>
+          <dd class="gz-ingredient"><a href="#">Pancetta</a> <span>150 g</span></dd>
+          <dd class="gz-ingredient"><a href="#">Carota</a> <span>1</span></dd>
+          <dd class="gz-ingredient"><a href="#">Sedano</a> <span>1 costa</span></dd>
+          <dd class="gz-ingredient"><a href="#">Cipolla</a> <span>1</span></dd>
+          <dd class="gz-ingredient"><a href="#">Passata di pomodoro</a> <span>300 g</span></dd>
+          <dd class="gz-ingredient"><a href="#">Olio extravergine d'oliva</a> <span>q.b.</span></dd>
+        </dl>
+        <p class="gz-title-section">Per la besciamella</p>
+        <dl>
+          <dd class="gz-ingredient"><a href="#">Latte intero</a> <span>1 l</span></dd>
+          <dd class="gz-ingredient"><a href="#">Burro</a> <span>100 g</span></dd>
+          <dd class="gz-ingredient"><a href="#">Farina 00</a> <span>100 g</span></dd>
+          <dd class="gz-ingredient"><a href="#">Noce moscata</a> <span>q.b.</span></dd>
+        </dl>
+        <p class="gz-title-section">Per la composizione</p>
+        <dl>
+          <dd class="gz-ingredient"><a href="#">Sfoglia per lasagne</a> <span>500 g</span></dd>
+          <dd class="gz-ingredient"><a href="#">Parmigiano Reggiano DOP</a> <span>150 g</span></dd>
+        </dl>
+      </div>
+      <h2>Preparazione</h2>
+      <h3 class="gz-title-content">Ragù</h3>
+      <div class="gz-content-recipe-step">
+        <p>Per preparare il ragù tritate finemente la cipolla <span class="num-step">1</span>, il sedano <span class="num-step">2</span> e la carota <span class="num-step">3</span>.</p>
+      </div>
+      <div class="gz-content-recipe-step">
+        <p>In un tegame scaldate l'olio e rosolate il trito con la pancetta per 10 minuti <span class="num-step">4</span>. Unite la carne e la passata e cuocete per 2 ore <span class="num-step">5</span>.</p>
+      </div>
+      <h3 class="gz-title-content">Besciamella</h3>
+      <div class="gz-content-recipe-step">
+        <p>Per la besciamella sciogliete il burro in un pentolino <span class="num-step">6</span>.</p>
+      </div>
+      <div class="gz-content-recipe-step">
+        <p>Unite la farina e poi il latte caldo con la noce moscata, mescolando finché la salsa si addensa.</p>
+      </div>
+      <h3 class="gz-title-content">Composizione</h3>
+      <div class="gz-content-recipe-step">
+        <p>Imburrate una teglia e alternate strati di sfoglia, ragù, besciamella e Parmigiano <span class="num-step">7</span>.</p>
+      </div>
+      <div class="gz-content-recipe-step">
+        <p>Cuocete in forno a 180° per 40 minuti <span class="num-step">8</span>.</p>
+      </div>
+    </main>
+    <footer><p>Altre ricette di primi piatti</p></footer>
+  </body>
+</html>

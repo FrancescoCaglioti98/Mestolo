@@ -1,0 +1,29 @@
+# Local hooks only: no hook repository is downloaded (the project tools are
+# already pinned in backend/pyproject.toml and frontend/package.json).
+# Run on demand: `make precommit`. Install the git hook: `make hooks`.
+repos:
+  - repo: local
+    hooks:
+      - id: forbidden-files
+        name: no generated or local files (__pycache__, .venv, node_modules, data, worktrees)
+        language: fail
+        entry: these files must not be committed (see .gitignore)
+        files: '(^|/)(__pycache__|\.venv|node_modules|\.worktrees|\.claude)/|^data/|^backend/data/|\.py[cod]$'
+      - id: env-files
+        name: no .env files (secrets stay in environment variables)
+        language: fail
+        entry: .env files must not be committed (only .env.example)
+        files: '(^|/)\.env(\..*)?$'
+        exclude: '(^|/)\.env\.example$'
+      - id: backend-lint
+        name: backend lint (ruff, mypy)
+        language: system
+        entry: make lint-backend
+        pass_filenames: false
+        files: '^(backend|scripts)/'
+      - id: frontend-lint
+        name: frontend lint (eslint, tsc)
+        language: system
+        entry: make lint-frontend
+        pass_filenames: false
+        files: '^frontend/'

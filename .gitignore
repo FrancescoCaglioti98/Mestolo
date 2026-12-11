@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+
+# Node / frontend
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+# Playwright screenshots (make e2e): recreated by every run
+/frontend/screenshots/
+
+# Application data (SQLite DB, photos, backups): never committed
+/data/
+/backend/data/
+
+# Agent worktrees and local tool state
+.worktrees/
+.claude/
+.cache/
+
+# Environment files with secrets (the example file is committed)
+.env
+.env.*
+!.env.example
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.log
+
+# Compiled SPA served by the backend (default MESTOLO_STATIC_DIR)
+/backend/static/

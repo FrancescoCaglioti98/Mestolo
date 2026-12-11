@@ -1,0 +1,407 @@
+# Ingredient lines for the parser (task T11, PIANO.md §6 and Lezioni §6.1).
+#
+# Written by hand, imitating the lines of Italian and English recipe sites and
+# cookbooks. Each line has the **expected** result:
+#   text: the line as pasted
+#   id:   catalog id the line must be mapped to, or null = it must stay unmapped
+#         (a mapping on any id, when null is expected, counts as a WRONG mapping)
+#   q:    expected quantity (omitted = none), unit: expected unit (omitted = none)
+#   opt:  true if the line is optional (omitted = false)
+#   note: expected note (only checked when written)
+#
+# tests/test_ingredient_parser_fixture.py measures the share of lines with the
+# expected result (>= 95%) and the number of wrong mappings (must be 0).
+
+lines:
+  # --- Italian: quantities and units -------------------------------------------------
+  - {text: "200 g di farina 00", id: flour, q: 200, unit: g}
+  - {text: "500 g di spaghetti", id: spaghetti, q: 500, unit: g}
+  - {text: "320 gr di spaghetti", id: spaghetti, q: 320, unit: g}
+  - {text: "1 kg di patate", id: potato, q: 1000, unit: g}
+  - {text: "1 chilo di patate", id: potato, q: 1000, unit: g}
+  - {text: "mezzo chilo di farina", id: flour, q: 500, unit: g}
+  - {text: "1 etto di prosciutto crudo", id: prosciutto_crudo, q: 100, unit: g}
+  - {text: "250 ml di latte intero", id: milk, q: 250, unit: ml}
+  - {text: "1 l di latte", id: milk, q: 1000, unit: ml}
+  - {text: "1 litro di brodo vegetale", id: vegetable_broth, q: 1000, unit: ml}
+  - {text: "5 dl di panna fresca", id: cream, q: 500, unit: ml}
+  - {text: "20 cl di vino bianco secco", id: white_wine, q: 200, unit: ml}
+  - {text: "1 bicchiere di vino rosso", id: red_wine, q: 200, unit: ml}
+  - {text: "1 tazza di zucchero", id: sugar, q: 240, unit: ml}
+  - {text: "2 cucchiai di zucchero", id: sugar, q: 2, unit: tbsp}
+  - {text: "1 cucchiaio raso di zucchero", id: sugar, q: 1, unit: tbsp}
+  - {text: "1 cucchiaino colmo di cannella in polvere", id: cinnamon, q: 1, unit: tsp}
+  - {text: "1 cucchiaino da caffè di bicarbonato", id: baking_soda, q: 1, unit: tsp}
+  - {text: "3 cucchiai di olio extravergine d'oliva", id: olive_oil, q: 3, unit: tbsp}
+  - {text: "un pizzico di sale", id: salt, q: 1, unit: pinch}
+  - {text: "pizzico di noce moscata", id: nutmeg, q: 1, unit: pinch}
+  - {text: "1 spicchio d'aglio", id: garlic, q: 1, unit: clove}
+  - {text: "2 spicchi di aglio", id: garlic, q: 2, unit: clove}
+  - {text: "spicchio d'aglio", id: garlic, q: 1, unit: clove}
+  - {text: "1 mazzetto di prezzemolo", id: parsley, q: 1, unit: bunch}
+  - {text: "1 ciuffo di basilico", id: basil, q: 1, unit: bunch}
+  - {text: "1 costa di sedano", id: celery, q: 1, unit: stalk}
+  - {text: "2 coste di sedano", id: celery, q: 2, unit: stalk}
+  - {text: "1 testa d'aglio", id: garlic, q: 1, unit: head}
+  - {text: "1 cespo di lattuga", id: lettuce, q: 1, unit: head}
+  - {text: "2 rametti di rosmarino", id: rosemary, q: 2, unit: piece}
+  - {text: "4 foglie di salvia", id: sage, q: 4, unit: piece}
+  - {text: "2 foglie di alloro", id: bay_leaf, q: 2, unit: piece}
+  - {text: "4 fette di pane casereccio", id: bread, q: 4, unit: piece}
+  - {text: "1 barattolo di pelati", id: peeled_tomatoes, q: 1, unit: piece}
+  - {text: "1 vasetto di yogurt greco", id: greek_yogurt, q: 1, unit: piece}
+  - {text: "1 bustina di zafferano", id: saffron, q: 1, unit: pack}
+  - {text: "1 bustina di lievito per dolci", id: baking_powder, q: 1, unit: pack}
+  - {text: "1 cubetto di lievito di birra", id: yeast, q: 1, unit: piece}
+  - {text: "1 rotolo di pasta sfoglia", id: puff_pastry, q: 1, unit: pack}
+  - {text: "1 confezione di pasta brisée", id: brisee_pastry, q: 1, unit: pack}
+  - {text: "3 uova", id: egg, q: 3, unit: piece}
+  - {text: "2 tuorli", id: egg, q: 2, unit: piece}
+  - {text: "1 cipolla", id: onion, q: 1, unit: piece}
+  - {text: "una cipolla bianca", id: onion, q: 1, unit: piece}
+  - {text: "un'arancia", id: orange, q: 1, unit: piece}
+  - {text: "2 carote", id: carrot, q: 2, unit: piece}
+  - {text: "4 zucchine medie", id: zucchini, q: 4, unit: piece}
+  - {text: "1 melanzana grande", id: eggplant, q: 1, unit: piece}
+  - {text: "1 limone non trattato", id: lemon, q: 1, unit: piece}
+  - {text: "80 g di parmigiano grattugiato", id: parmigiano_reggiano, q: 80, unit: g}
+  - {text: "50 g di pecorino romano grattugiato", id: pecorino, q: 50, unit: g}
+  - {text: "150 g di guanciale a cubetti", id: guanciale, q: 150, unit: g}
+  - {text: "100 g di pancetta affumicata", id: pancetta, q: 100, unit: g}
+  - {text: "400 g di passata di pomodoro", id: tomato_passata, q: 400, unit: g}
+  - {text: "800 g di pomodori pelati", id: peeled_tomatoes, q: 800, unit: g}
+  - {text: "250 g di mascarpone", id: mascarpone, q: 250, unit: g}
+  - {text: "300 g di savoiardi", id: ladyfingers, q: 300, unit: g}
+  - {text: "125 g di mozzarella", id: mozzarella, q: 125, unit: g}
+  - {text: "200 g di mozzarella di bufala", id: buffalo_mozzarella, q: 200, unit: g}
+  - {text: "300 g di riso carnaroli", id: rice, q: 300, unit: g}
+  - {text: "60 g di burro freddo", id: butter, q: 60, unit: g}
+  - {text: "500 g di macinato di manzo", id: ground_beef, q: 500, unit: g}
+  - {text: "400 g di macinato misto", id: mixed_ground_meat, q: 400, unit: g}  # D17 (b), P01
+  - {text: "4 petti di pollo", id: chicken, q: 4, unit: piece}
+  - {text: "1 kg di cozze", id: mussels, q: 1000, unit: g}
+  - {text: "500 g di vongole veraci", id: clams, q: 500, unit: g}
+  - {text: "300 g di gamberi", id: shrimp, q: 300, unit: g}
+  - {text: "2 filetti di acciuga", id: anchovy_fillets, q: 2, unit: piece}
+  - {text: "1 scatoletta di tonno sott'olio", id: canned_tuna, q: 1, unit: piece}
+  - {text: "100 g di olive taggiasche", id: olives, q: 100, unit: g}
+  - {text: "30 g di pinoli", id: pine_nuts, q: 30, unit: g}
+  - {text: "100 g di nocciole tostate", id: hazelnuts, q: 100, unit: g}
+  - {text: "200 g di cioccolato fondente", id: dark_chocolate, q: 200, unit: g}
+  - {text: "150 g di zucchero a velo", id: icing_sugar, q: 150, unit: g}
+  - {text: "100 g di zucchero di canna", id: brown_sugar, q: 100, unit: g}
+  - {text: "500 g di farina manitoba", id: manitoba_flour, q: 500, unit: g}
+  - {text: "1.000 g di farina 0", id: flour, q: 1000, unit: g}
+  - {text: "1,5 kg di cosce di pollo", id: chicken, q: 1500, unit: g}
+  - {text: "0,5 l di acqua tiepida", id: water, q: 500, unit: ml}
+  - {text: "200g di ricotta", id: ricotta, q: 200, unit: g}
+  - {text: "gr 200 farina", id: flour, q: 200, unit: g}
+  - {text: "g 100 di zucchero semolato", id: sugar, q: 100, unit: g}
+  # --- quantity at the end ------------------------------------------------------------
+  - {text: "Farina 00: 200 g", id: flour, q: 200, unit: g}
+  - {text: "Zucchero 100 g", id: sugar, q: 100, unit: g}
+  - {text: "Uova 2", id: egg, q: 2, unit: piece}
+  - {text: "Burro - 50 g", id: butter, q: 50, unit: g}
+  - {text: "Latte intero: 1/2 l", id: milk, q: 500, unit: ml}
+  - {text: "Spaghetti 320 g", id: spaghetti, q: 320, unit: g}
+  - {text: "Farina tipo 2", id: wholemeal_flour}
+  - {text: "Farina 00", id: flour}
+  # --- fractions, ranges, words -------------------------------------------------------
+  - {text: "1/2 cucchiaino di sale", id: salt, q: 0.5, unit: tsp}
+  - {text: "½ cucchiaino di peperoncino in polvere", id: chili_powder, q: 0.5, unit: tsp}
+  - {text: "1½ tazze di latte", id: milk, q: 360, unit: ml}
+  - {text: "1 1/2 cucchiaio di miele", id: honey, q: 1.5, unit: tbsp}
+  - {text: "2-3 cucchiai di parmigiano", id: parmigiano_reggiano, q: 3, unit: tbsp, note: "2-3"}
+  - {text: "200-250 g di ricotta", id: ricotta, q: 250, unit: g, note: "200-250"}
+  - {text: "2–3 patate", id: potato, q: 3, unit: piece, note: "2-3"}
+  - {text: "2 o 3 foglie di basilico", id: basil, q: 3, unit: piece, note: "2-3"}
+  - {text: "un paio di cipolle rosse", id: red_onion, q: 2, unit: piece}
+  - {text: "una dozzina di uova", id: egg, q: 12, unit: piece}
+  - {text: "mezzo limone", id: lemon, q: 0.5, unit: piece}
+  - {text: "due uova", id: egg, q: 2, unit: piece}
+  - {text: "mezzo bicchiere di latte", id: milk, q: 100, unit: ml}
+  # --- q.b., optional, notes ----------------------------------------------------------
+  - {text: "sale q.b.", id: salt, note: "q.b."}
+  - {text: "Sale fino qb", id: salt, note: "q.b."}
+  - {text: "pepe nero quanto basta", id: black_pepper, note: "q.b."}
+  - {text: "Olio extravergine d'oliva q.b.", id: olive_oil, note: "q.b."}
+  - {text: "noce moscata q.b.", id: nutmeg, note: "q.b."}
+  - {text: "zucchero a velo a piacere", id: icing_sugar, note: "q.b."}
+  - {text: "parmigiano reggiano (q.b.)", id: parmigiano_reggiano, note: "q.b."}
+  - {text: "30 g di pinoli (facoltativi)", id: pine_nuts, q: 30, unit: g, opt: true}
+  - {text: "uvetta facoltativa", id: raisins, opt: true}
+  - {text: "peperoncino (opzionale)", id: chili_pepper, opt: true}
+  - {text: "2 cipolle, tritate finemente", id: onion, q: 2, unit: piece, note: "tritate finemente"}
+  - {text: "1 cipolla tritata finemente", id: onion, q: 1, unit: piece}
+  - {text: "3 uova a temperatura ambiente", id: egg, q: 3, unit: piece}
+  - {text: "100 g di burro (morbido)", id: butter, q: 100, unit: g, note: "morbido"}
+  - {text: "uova (2 tuorli e 1 albume)", id: egg, note: "2 tuorli e 1 albume"}
+  - {text: "olio di semi per friggere", id: seed_oil}
+  - {text: "farina 00 per spolverare", id: flour}
+  # "lessate" is a cooking participle, not a harmless note word: prudently unmapped.
+  - {text: "patate, già lessate", id: null, note: "già lessate"}
+  - {text: "1 lattina di pomodori pelati (400 g)", id: peeled_tomatoes, q: 400, unit: g}
+  - {text: "circa 200 g di zucchine", id: zucchini, q: 200, unit: g, note: "circa"}
+  - {text: "un filo d'olio extravergine d'oliva", id: olive_oil, note: "un filo"}
+  - {text: "qualche foglia di basilico", id: basil, note: "qualche"}
+  - {text: "• 150 g di farina 00", id: flour, q: 150, unit: g}
+  - {text: "- 2 uova", id: egg, q: 2, unit: piece}
+  - {text: "Cioccolato fondente al 70%", id: dark_chocolate}
+  # --- English ------------------------------------------------------------------------
+  - {text: "2 cups all-purpose flour", id: flour, q: 480, unit: ml}
+  - {text: "1 cup whole milk", id: milk, q: 240, unit: ml}
+  - {text: "1/2 cup sugar", id: sugar, q: 120, unit: ml}
+  - {text: "2 tablespoons olive oil", id: olive_oil, q: 2, unit: tbsp}
+  - {text: "1 tbsp honey", id: honey, q: 1, unit: tbsp}
+  - {text: "1 tsp baking soda", id: baking_soda, q: 1, unit: tsp}
+  - {text: "1 heaped teaspoon ground cinnamon", id: cinnamon, q: 1, unit: tsp}
+  - {text: "a pinch of salt", id: salt, q: 1, unit: pinch}
+  - {text: "3 cloves garlic, minced", id: garlic, q: 3, unit: clove, note: "minced"}
+  - {text: "2 garlic cloves", id: garlic, q: 2, unit: piece}
+  - {text: "1 large onion, finely chopped", id: onion, q: 1, unit: piece, note: "finely chopped"}
+  - {text: "2 large eggs", id: egg, q: 2, unit: piece}
+  - {text: "4 egg yolks", id: egg, q: 4, unit: piece}
+  - {text: "1 lb ground beef", id: ground_beef, q: 453.6, unit: g}
+  - {text: "8 oz cream cheese, softened", id: cream_cheese, q: 226.8, unit: g, note: "softened"}
+  - {text: "1 (400g) can tomatoes", id: tomato, q: 400, unit: g}
+  - {text: "2 (14 oz) cans diced tomatoes", id: chopped_tomatoes, q: 793.8, unit: g}
+  - {text: "1 can chickpeas, drained and rinsed", id: chickpeas, q: 1, unit: piece}
+  - {text: "1 bunch fresh parsley", id: parsley, q: 1, unit: bunch}
+  - {text: "2 sprigs fresh rosemary", id: rosemary, q: 2, unit: piece}
+  - {text: "1 tablespoon unsalted butter", id: butter, q: 1, unit: tbsp}
+  - {text: "100g dark chocolate, chopped", id: dark_chocolate, q: 100, unit: g}
+  - {text: "250ml double cream", id: cream, q: 250, unit: ml}
+  - {text: "1 chili pepper", id: chili_pepper, q: 1, unit: piece}
+  - {text: "1 lemon, juiced", id: lemon, q: 1, unit: piece}
+  - {text: "freshly grated parmesan", id: grated_cheese}
+  - {text: "Salt to taste", id: salt, note: "q.b."}
+  - {text: "freshly ground black pepper", id: black_pepper}
+  - {text: "2 cups chicken broth", id: null, q: 480, unit: ml}
+  - {text: "1/4 cup chopped fresh basil", id: basil, q: 60, unit: ml}
+  - {text: "1 cup shredded mozzarella cheese", id: mozzarella, q: 240, unit: ml}
+  - {text: "3 tablespoons soy sauce", id: soy_sauce, q: 3, unit: tbsp}
+  - {text: "1 teaspoon vanilla extract", id: vanilla, q: 1, unit: tsp}
+  - {text: "2 boneless skinless chicken breasts", id: chicken, q: 2, unit: piece}
+  - {text: "a dozen eggs", id: egg, q: 12, unit: piece}
+  - {text: "half a lemon", id: lemon, q: 0.5, unit: piece}
+  - {text: "pine nuts (optional)", id: pine_nuts, opt: true}
+  - {text: "toasted sesame seeds, to garnish", id: sesame_seeds}
+  # --- hard cases of Lezioni §6.1 -------------------------------------------------------
+  - {text: "1 noce di burro", id: butter, note: "1 noce"}
+  - {text: "una noce di burro", id: butter, note: "una noce"}
+  - {text: "noce moscata grattugiata", id: nutmeg}
+  - {text: "100 g di noci", id: walnuts, q: 100, unit: g}
+  - {text: "2 cucchiai di burro di arachidi", id: peanut_butter, q: 2, unit: tbsp}
+  - {text: "burro d'arachidi", id: peanut_butter}
+  - {text: "200 ml di latte di mandorla", id: almond_milk, q: 200, unit: ml}
+  - {text: "olio di arachidi per friggere", id: peanut_oil}
+  - {text: "pane al latte", id: milk_bread}  # entry added by P04 (D29 (a))
+  - {text: "pane ai cereali", id: null}
+  - {text: "latte di avena", id: oat_milk}
+  - {text: "brodo di pollo", id: null}
+  - {text: "brodo di carne", id: null}
+  - {text: "1 l di brodo", id: null, q: 1000, unit: ml}
+  - {text: "350 g Brodo vegetale", id: vegetable_broth, q: 350, unit: g}
+  - {text: "1 dado vegetale", id: vegetable_stock_cube, q: 1, unit: piece}
+  - {text: "1 dado", id: null, q: 1, unit: piece}
+  - {text: "peanut oil", id: peanut_oil}
+  - {text: "tomato bread", id: null}
+  - {text: "pesce", id: null}
+  - {text: "400 g di pesce", id: null, q: 400, unit: g}
+  - {text: "2 pesche", id: peach, q: 2, unit: piece}
+  - {text: "1 chili di patate", id: potato, q: 1000, unit: g}
+  - {text: "Parmigiano Reggiano DOP", id: parmigiano_reggiano}
+  - {text: "Grana Padano DOP grattugiato", id: grana_padano}
+  - {text: "Pecorino Romano DOP", id: pecorino}
+  - {text: "sale, pepe", id: null}
+  - {text: "sale e pepe q.b.", id: null}
+  - {text: "Salt and pepper to taste", id: null}
+  - {text: "30 g di mandorle (o pinoli)", id: null, q: 30, unit: g}
+  - {text: "olio", id: null}
+  - {text: "olio q.b.", id: null, note: "q.b."}
+  - {text: "2 cucchiai di olio", id: null, q: 2, unit: tbsp}
+  - {text: "olio d'oliva", id: olive_oil}
+  - {text: "mozzarella di bufala", id: buffalo_mozzarella}
+  - {text: "pomodori san marzano", id: null}
+  - {text: "400 g di pomodori San Marzano", id: null, q: 400, unit: g}
+  - {text: "cipolla di Tropea", id: red_onion}
+  - {text: "olio di semi", id: seed_oil}
+  - {text: "vino bianco frizzante", id: white_wine}
+  - {text: "farina di grillo", id: null}
+  - {text: "400 ml di latte di cocco", id: coconut_milk, q: 400, unit: ml}
+  - {text: "1 cucchiaio di curry", id: null, q: 1, unit: tbsp}
+  - {text: "1 cucchiaino di curry in polvere", id: curry_powder, q: 1, unit: tsp}
+  - {text: "mozarella", id: mozzarella}
+  - {text: "200 g di spagetti", id: spaghetti, q: 200, unit: g}
+  # A doubled letter added is never a typo (verify 2: "pepperoni" is not "peperoni").
+  - {text: "parmiggiano reggiano", id: null}
+  - {text: "parmiggiano", id: null}
+  - {text: "100 g pepperoni", id: null, q: 100, unit: g}
+  - {text: "sliced pepperoni", id: null}
+  - {text: "pepperoncini", id: null}
+  - {text: "zuchine", id: zucchini}
+  - {text: "finochio", id: fennel}
+  - {text: "polpeti", id: null}
+  - {text: "canella", id: null}
+  - {text: "polpettine", id: null}
+  - {text: "cannelloni", id: null}
+  # --- cases flagged by T05 (docs/STATO.md): the adjective changes the product ----------
+  - {text: "olive ascolane", id: null}
+  - {text: "12 olive ascolane", id: null, q: 12, unit: piece}
+  - {text: "pesche dolci", id: null}
+  - {text: "curry rosso", id: null}
+  - {text: "2 cucchiai di pasta di curry verde", id: null, q: 2, unit: tbsp}
+  - {text: "salame di cioccolato", id: null}
+  - {text: "pepe rosa", id: null}
+  - {text: "pepe rosa in grani", id: null}
+  - {text: "pepe misto", id: null}
+  - {text: "verdure grigliate", id: null}
+  - {text: "sottaceti misti", id: null}
+  - {text: "formaggi misti", id: null}
+  - {text: "spezie miste", id: null}
+  - {text: "500 g di manzo brasato", id: null, q: 500, unit: g}
+  - {text: "carne brasata", id: null}
+  - {text: "pollo impanato", id: null}
+  - {text: "4 cotolette panate", id: null, q: 4, unit: piece}
+  - {text: "maiale arrosto", id: null}
+  - {text: "salmone marinato", id: null}
+  - {text: "pasta fresca", id: null}
+  - {text: "pasta nera", id: null}
+  - {text: "salame cotto", id: null}
+  - {text: "smoked ham", id: null}
+  # --- terms removed from the catalog on purpose (docs/catalogo-casi-residui.md) -------
+  - {text: "brasato di manzo", id: null}
+  - {text: "salame milano", id: null}
+  - {text: "salame napoli", id: null}
+  - {text: "panna montata", id: null}
+  - {text: "whipped cream", id: null}
+  - {text: "pepe in grani", id: null}
+  - {text: "panna da cucina", id: null}
+  - {text: "roast beef", id: null}
+  - {text: "cured ham", id: null}
+  - {text: "bologna sausage", id: null}
+  - {text: "pie crust", id: null}
+  - {text: "carne macinata", id: null}
+  - {text: "300 g di macinato", id: null}  # bare mince: species unknown (P01)
+  - {text: "trito misto", id: null}  # may be a vegetable soffritto (P01)
+  - {text: "prosciutto", id: null}
+  - {text: "formaggio", id: null}
+  - {text: "lievito", id: null}
+  - {text: "cioccolato", id: null}
+  - {text: "vino", id: null}
+  # --- apostrophes and invisible characters ---------------------------------------------
+  - {text: "burro d’arachidi", id: peanut_butter}
+  - {text: "burro dʼarachidi", id: peanut_butter}
+  - {text: "burro d´arachidi", id: peanut_butter}
+  - {text: "burro d`arachidi", id: peanut_butter}
+  - {text: "burro d​'arachidi", id: peanut_butter}
+  - {text: "olio extravergine d’oliva", id: olive_oil}
+  - {text: "sale grosso", id: salt}
+
+  # --- added after the adversarial pass of T11 ------------------------------------------
+  - {text: "1/4 di cucchiaino di sale", id: salt, q: 0.25, unit: tsp}
+  - {text: "1/2 di litro di latte", id: milk, q: 500, unit: ml}
+  - {text: "yogurt (di soia)", id: null, note: "di soia"}
+  - {text: "panna (vegetale)", id: null, note: "vegetale"}
+  - {text: "burro di cacao", id: cocoa_butter}  # entry added by P04 (D29 (a))
+  - {text: "pasta di mandorle", id: marzipan}  # entry added by P04 (D29 (a))
+  - {text: "latte in polvere", id: null}
+  - {text: "crema di latte", id: null}
+  - {text: "uova di quaglia", id: null}
+  - {text: "salsicce di pollo", id: null}
+  - {text: "1 noce di burro e un filo d'olio", id: null}
+  - {text: "nocciole e mandorle", id: null}
+  - {text: "4 cloves garlic", id: garlic, q: 4, unit: clove}
+  - {text: "farina per spolverare", id: flour}
+  - {text: "Latte 250 ml (tiepido)", id: milk, q: 250, unit: ml, note: tiepido}
+
+  # --- notes: alternatives, additions and unknown words (verify 1 of T11) -------------
+  - {text: "olio extravergine d'oliva (o di semi)", id: null, note: "o di semi"}
+  - {text: "olio extravergine d'oliva, o di semi", id: null, note: "o di semi"}
+  - {text: "cioccolato fondente (o gianduia)", id: null, note: "o gianduia"}
+  - {text: "farina (oppure farina di grillo)", id: null, note: "oppure farina di grillo"}
+  - {text: "flour, or cricket flour", id: null, note: "or cricket flour"}
+  - {text: "salsiccia (o würstel)", id: null, note: "o würstel"}
+  - {text: "zucchero (o dolcificante)", id: null, note: "o dolcificante"}
+  - {text: "yogurt (o kefir)", id: null, note: "o kefir"}
+  - {text: "pane, o grissini", id: null, note: "o grissini"}
+  - {text: "pangrattato (o crackers sbriciolati)", id: null, note: "o crackers sbriciolati"}
+  - {text: "pomodoro (salsa)", id: null, note: "salsa"}
+  - {text: "farina 00 (o integrale)", id: null, note: "o integrale"}
+  - {text: "burro (e un po' d'olio)", id: null}
+  - {text: "pecorino (o parmigiano)", id: null, note: "o parmigiano"}
+  - {text: "200 g di pasta, tipo penne o rigatoni", id: null, q: 200, unit: g, note: "tipo penne o rigatoni"}
+  - {text: "riso (carnaroli o arborio)", id: null, note: "carnaroli o arborio"}
+  - {text: "2 cups milk, or almond milk", id: null, q: 480, unit: ml, note: "or almond milk"}
+  - {text: "butter / margarine", id: null}
+  - {text: "mozzarella (o fiordilatte)", id: mozzarella, note: "o fiordilatte"}
+  - {text: "1 limone (succo e scorza)", id: lemon, q: 1, unit: piece, note: "succo e scorza"}
+  - {text: "200 g di burro, fuso e intiepidito", id: butter, q: 200, unit: g, note: "fuso e intiepidito"}
+  - {text: "2 cups flour, plus more for dusting", id: flour, q: 480, unit: ml, note: "plus more for dusting"}
+  - {text: "2 carrots, peeled and cut into 1-inch pieces", id: carrot, q: 2, unit: piece, note: "peeled and cut into 1-inch pieces"}
+  - {text: "3 uova (grandi)", id: egg, q: 3, unit: piece, note: "grandi"}
+  - {text: "latte (intero o parzialmente scremato)", id: milk, note: "intero o parzialmente scremato"}
+
+  # --- composite entries added by P04 (D29 (a)): the covering entry, never the simpler one
+  - {text: "2 cucchiai di olio di noci", id: walnut_oil, q: 2, unit: tbsp}
+  - {text: "olio di mandorle dolci q.b.", id: almond_oil, note: "q.b."}
+  - {text: "1 cucchiaino di olio al peperoncino", id: chili_oil, q: 1, unit: tsp}
+  - {text: "olio di soia per friggere", id: soybean_oil}
+  - {text: "250 ml di latte di nocciola", id: hazelnut_milk, q: 250, unit: ml}
+  - {text: "2 cucchiai di burro di mandorle", id: almond_butter, q: 2, unit: tbsp}
+  - {text: "50 g di burro di anacardi", id: cashew_butter, q: 50, unit: g}
+  - {text: "40 g di pasta di nocciole", id: hazelnut_paste, q: 40, unit: g}
+  - {text: "30 g di pasta di pistacchio", id: pistachio_paste, q: 30, unit: g}
+  - {text: "200 g di marzapane", id: marzipan, q: 200, unit: g}
+  - {text: "100 g di farina di nocciole", id: hazelnut_flour, q: 100, unit: g}
+  - {text: "300 g di farina di farro", id: spelt_flour, q: 300, unit: g}
+  - {text: "100 g di farina di avena", id: oat_flour, q: 100, unit: g}
+  - {text: "500 g di farina senza glutine", id: gluten_free_flour, q: 500, unit: g}
+  - {text: "4 fette di pane senza glutine", id: gluten_free_bread, q: 4, unit: piece}
+  - {text: "320 g di pasta di lenticchie rosse", id: legume_pasta, q: 320, unit: g}
+  - {text: "4 panini al latte", id: milk_bread, q: 4, unit: piece}
+  - {text: "1 pan brioche", id: brioche, q: 1, unit: piece}
+  - {text: "4 pane per hamburger", id: burger_buns, q: 4, unit: piece}
+  - {text: "1 disco di pan di spagna", id: sponge_cake, q: 1, unit: piece}
+  - {text: "500 g di crema pasticcera", id: pastry_cream, q: 500, unit: g}
+  - {text: "200 g di noodles all'uovo", id: egg_noodles, q: 200, unit: g}
+  - {text: "125 g di yogurt di soia", id: soy_yogurt, q: 125, unit: g}
+  - {text: "200 ml di panna di avena", id: oat_cream, q: 200, unit: ml}
+  - {text: "3 cucchiai di maionese vegana", id: vegan_mayonnaise, q: 3, unit: tbsp}
+  - {text: "2 cucchiai di salsa di ostriche", id: oyster_sauce, q: 2, unit: tbsp}
+  - {text: "1 tbsp fish sauce", id: fish_sauce, q: 1, unit: tbsp}
+  - {text: "2 cucchiai di salsa hoisin", id: hoisin_sauce, q: 2, unit: tbsp}
+  - {text: "60 ml di salsa teriyaki", id: teriyaki_sauce, q: 60, unit: ml}
+  - {text: "2 croissants", id: croissant, q: 2, unit: piece}
+  - {text: "1 cup almond butter", id: almond_butter, q: 240, unit: ml}
+  - {text: "2 tbsp oyster sauce", id: oyster_sauce, q: 2, unit: tbsp}
+  - {text: "salsa di pesce", id: null}  # also a fish pasta sauce in Italian: no entry
+  - {text: "1 cucchiaio di chili oil", id: null}  # Asian chili oil (sesame, soy, peanuts): no entry
+  - {text: "pane al latte e uvetta", id: null}  # two catalog terms
+  - {text: "olio di noci o di nocciole", id: null}  # an alternative changes the product
+  - {text: "latte di anacardi", id: null}  # no entry: never milk
+  - {text: "pane al sesamo", id: null}  # two catalog terms: never bread
+  - {text: "cornetti", id: null}  # croissants or (regionally) green beans
+
+sections:
+  - text: |
+      Per la pasta:
+      300 g di farina 00
+      3 uova
+      ## Besciamella
+      50 g di burro
+      500 ml di latte
+    groups: ["Per la pasta", "Per la pasta", "Besciamella", "Besciamella"]
+  - text: |
+      Arachidi:
+      Arachidi tostate:
+      Tahina:
+    groups: ["", "", ""]
+  - text: |
+      Impasto:
+      500 g di farina manitoba
+      Ripieno:
+      250 g di ricotta
+      For the sauce:
+      1 can tomatoes
+    groups: ["Impasto", "Ripieno", "For the sauce"]

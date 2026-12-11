@@ -1,0 +1,58 @@
+<!doctype html>
+<!--
+  Hand-written fixture page (never downloaded from a real site, see CLAUDE.md "Test").
+  It imitates an Italian magazine site that wraps the recipe in a WebPage:
+  - JSON-LD WebPage with "mainEntity": Recipe;
+  - steps as one string with line breaks; one ends with a photo number ("zucchero 2 .");
+  - yield as a number, only prepTime, keywords as a list with generic words;
+  - no ingredient sections anywhere (the draft stays flat).
+  Used by backend/tests/test_recipe_import*.py (T14).
+-->
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tiramisù classico - Il Cucchiaio di Prova</title>
+    <meta property="og:site_name" content="Il Cucchiaio di Prova" />
+    <script type="application/ld+json">
+      {
+        "@context": "http://schema.org",
+        "@type": "WebPage",
+        "name": "Tiramisù classico",
+        "mainEntity": {
+          "@type": "Recipe",
+          "name": "Tiramisù classico",
+          "recipeYield": 8,
+          "prepTime": "PT40M",
+          "keywords": ["Tiramisù", "dolci", "ricette", "Il Cucchiaio di Prova", "senza cottura"],
+          "recipeIngredient": [
+            "4 uova",
+            "100 g di zucchero",
+            "500 g di mascarpone",
+            "300 g di savoiardi",
+            "caffè q.b.",
+            "cacao amaro in polvere q.b.",
+            "Marsala (facoltativo)"
+          ],
+          "recipeInstructions": "Separate i tuorli dagli albumi.\nMontate i tuorli con lo zucchero 2 .\nUnite il mascarpone e poi gli albumi montati a neve.\nInzuppate i savoiardi nel caffè e alternateli alla crema.\nSpolverizzate con il cacao e lasciate in frigo per 4 ore."
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Tiramisù classico</h1>
+      <h2>Ingredienti</h2>
+      <ul>
+        <li>4 uova</li>
+        <li>100 g di zucchero</li>
+        <li>500 g di mascarpone</li>
+        <li>300 g di savoiardi</li>
+        <li>caffè q.b.</li>
+        <li>cacao amaro in polvere q.b.</li>
+        <li>Marsala (facoltativo)</li>
+      </ul>
+      <h2>Preparazione</h2>
+      <p>Separate i tuorli dagli albumi. Montate i tuorli con lo zucchero.</p>
+    </main>
+  </body>
+</html>

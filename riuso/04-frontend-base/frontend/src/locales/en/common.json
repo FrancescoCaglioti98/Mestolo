@@ -1,0 +1,86 @@
+{
+  "appName": "Mestolo",
+  "notFound": {
+    "title": "Page not found",
+    "backHome": "Back to start"
+  },
+  "nav": {
+    "today": "Today",
+    "plan": "Plan",
+    "recipes": "Recipes",
+    "shopping": "Shopping",
+    "pantry": "Pantry",
+    "people": "People",
+    "settings": "Settings"
+  },
+  "shell": {
+    "skipToContent": "Skip to content",
+    "mainNav": "Sections",
+    "moreNav": "More",
+    "openMenu": "Open the menu",
+    "menuTitle": "Menu"
+  },
+  "placeholder": {
+    "title": "Coming soon",
+    "description": "This section is under construction and will arrive with the next updates."
+  },
+  "actions": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "undo": "Undo"
+  },
+  "servings": {
+    "label": "Servings",
+    "decrease": "One serving less",
+    "increase": "One serving more",
+    "count_one": "{{count}} serving",
+    "count_other": "{{count}} servings"
+  },
+  "toast": {
+    "label": "Notification",
+    "viewport": "Notifications ({hotkey})"
+  },
+  "meal": {
+    "breakfast": "breakfast",
+    "lunch": "lunch",
+    "dinner": "dinner"
+  },
+  "mealTitle": {
+    "breakfast": "Breakfast",
+    "lunch": "Lunch",
+    "dinner": "Dinner"
+  },
+  "loading": "Loading…",
+  "units": {
+    "g_one": "g",
+    "g_other": "g",
+    "kg_one": "kg",
+    "kg_other": "kg",
+    "ml_one": "ml",
+    "ml_other": "ml",
+    "l_one": "l",
+    "l_other": "l",
+    "tbsp_one": "tbsp",
+    "tbsp_other": "tbsp",
+    "tsp_one": "tsp",
+    "tsp_other": "tsp",
+    "pinch_one": "pinch",
+    "pinch_other": "pinches",
+    "clove_one": "clove",
+    "clove_other": "cloves",
+    "bunch_one": "bunch",
+    "bunch_other": "bunches",
+    "stalk_one": "stalk",
+    "stalk_other": "stalks",
+    "head_one": "head",
+    "head_other": "heads",
+    "pack_one": "pack",
+    "pack_other": "packs",
+    "piece_one": "piece",
+    "piece_other": "pieces"
+  },
+  "quantity": {
+    "amount": "{{amount}} {{unit}}",
+    "exact": "{{amount}} ({{exact}})"
+  }
+}

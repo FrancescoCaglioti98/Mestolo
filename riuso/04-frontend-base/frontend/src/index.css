@@ -1,0 +1,98 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Design tokens (T04, docs/design.md): HSL triplets used by tailwind.config.ts
+ * as `hsl(var(--name) / <alpha-value>)`. The theme follows the system
+ * (`prefers-color-scheme`). Text/background pairs are chosen for WCAG AA
+ * contrast (≥ 4.5:1): change a value only after checking the pair again.
+ */
+@layer base {
+  :root {
+    color-scheme: light;
+    --background: 36 33% 97%;
+    --foreground: 24 12% 10%;
+    --surface: 0 0% 100%;
+    --muted: 36 22% 92%;
+    --muted-foreground: 24 7% 36%;
+    --border: 30 16% 84%;
+    --ring: 16 75% 42%;
+    --overlay: 24 20% 6%;
+    --shadow: 24 30% 20%;
+
+    /* Warm accent (terracotta): white text on it is AA. */
+    --primary: 16 75% 42%;
+    --primary-foreground: 0 0% 100%;
+    /* Soft accent, for selected chips and highlights. */
+    --accent: 22 85% 92%;
+    --accent-foreground: 16 70% 30%;
+
+    /* Status colours: DEFAULT is the text/icon colour, `soft` the background. */
+    --success: 142 64% 24%;
+    --success-soft: 140 45% 91%;
+    --warning: 30 92% 26%;
+    --warning-soft: 44 92% 88%;
+    --danger: 0 70% 36%;
+    --danger-soft: 0 80% 94%;
+    --danger-solid: 0 70% 45%;
+    --danger-solid-foreground: 0 0% 100%;
+    --info: 212 72% 34%;
+    --info-soft: 210 80% 93%;
+
+    --radius: 1rem;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --background: 24 10% 7%;
+      --foreground: 36 22% 93%;
+      --surface: 24 9% 11%;
+      --muted: 24 8% 16%;
+      --muted-foreground: 30 9% 68%;
+      --border: 24 8% 22%;
+      --ring: 20 85% 60%;
+      --overlay: 0 0% 0%;
+      --shadow: 0 0% 0%;
+
+      --primary: 20 85% 60%;
+      --primary-foreground: 24 10% 7%;
+      --accent: 18 40% 20%;
+      --accent-foreground: 22 90% 78%;
+
+      --success: 142 55% 66%;
+      --success-soft: 142 35% 15%;
+      --warning: 40 92% 64%;
+      --warning-soft: 36 50% 15%;
+      --danger: 0 85% 74%;
+      --danger-soft: 0 45% 17%;
+      --danger-solid: 0 72% 62%;
+      --danger-solid-foreground: 24 10% 7%;
+      --info: 210 85% 74%;
+      --info-soft: 212 45% 17%;
+    }
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

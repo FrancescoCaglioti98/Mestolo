@@ -1,0 +1,86 @@
+{
+  "appName": "Mestolo",
+  "notFound": {
+    "title": "Pagina non trovata",
+    "backHome": "Torna all'inizio"
+  },
+  "nav": {
+    "today": "Oggi",
+    "plan": "Piano",
+    "recipes": "Ricette",
+    "shopping": "Spesa",
+    "pantry": "Dispensa",
+    "people": "Persone",
+    "settings": "Impostazioni"
+  },
+  "shell": {
+    "skipToContent": "Vai al contenuto",
+    "mainNav": "Sezioni",
+    "moreNav": "Altro",
+    "openMenu": "Apri il menu",
+    "menuTitle": "Menu"
+  },
+  "placeholder": {
+    "title": "In arrivo",
+    "description": "Questa sezione è in costruzione e arriverà con i prossimi aggiornamenti."
+  },
+  "actions": {
+    "close": "Chiudi",
+    "cancel": "Annulla",
+    "undo": "Annulla"
+  },
+  "servings": {
+    "label": "Porzioni",
+    "decrease": "Una porzione in meno",
+    "increase": "Una porzione in più",
+    "count_one": "{{count}} porzione",
+    "count_other": "{{count}} porzioni"
+  },
+  "toast": {
+    "label": "Notifica",
+    "viewport": "Notifiche ({hotkey})"
+  },
+  "meal": {
+    "breakfast": "colazione",
+    "lunch": "pranzo",
+    "dinner": "cena"
+  },
+  "mealTitle": {
+    "breakfast": "Colazione",
+    "lunch": "Pranzo",
+    "dinner": "Cena"
+  },
+  "loading": "Caricamento…",
+  "units": {
+    "g_one": "g",
+    "g_other": "g",
+    "kg_one": "kg",
+    "kg_other": "kg",
+    "ml_one": "ml",
+    "ml_other": "ml",
+    "l_one": "l",
+    "l_other": "l",
+    "tbsp_one": "cucchiaio",
+    "tbsp_other": "cucchiai",
+    "tsp_one": "cucchiaino",
+    "tsp_other": "cucchiaini",
+    "pinch_one": "pizzico",
+    "pinch_other": "pizzichi",
+    "clove_one": "spicchio",
+    "clove_other": "spicchi",
+    "bunch_one": "mazzetto",
+    "bunch_other": "mazzetti",
+    "stalk_one": "costa",
+    "stalk_other": "coste",
+    "head_one": "testa",
+    "head_other": "teste",
+    "pack_one": "confezione",
+    "pack_other": "confezioni",
+    "piece_one": "pezzo",
+    "piece_other": "pezzi"
+  },
+  "quantity": {
+    "amount": "{{amount}} {{unit}}",
+    "exact": "{{amount}} ({{exact}})"
+  }
+}

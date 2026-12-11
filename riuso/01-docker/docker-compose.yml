@@ -1,0 +1,55 @@
+# Mestolo (PIANO.md §7). Start: `docker compose up -d --build`, then open
+# http://<host>:${MESTOLO_HOST_PORT:-8080}/
+#
+# WARNING: Mestolo has no authentication. Expose it only on the LAN or through a VPN
+# (Tailscale, WireGuard), never directly on the Internet; for outside access put a reverse
+# proxy with authentication in front of it (Authelia, basic auth on Caddy/Traefik).
+#
+# Configuration: copy .env.example to .env (read for ${...} below and passed to the container).
+
+services:
+  mestolo:
+    build: .
+    image: ${MESTOLO_IMAGE:-mestolo:latest}
+    ports:
+      - "${MESTOLO_HOST_PORT:-8080}:8080"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Fixed inside the container: the volume below is mounted there.
+      MESTOLO_DATA_DIR: /data
+      TZ: ${TZ:-Europe/Rome}
+      # Import from a URL (T14): hosts allowed even on a private address. Leave empty;
+      # only to run scripts/flow_check against this container:
+      # MESTOLO_IMPORT_ALLOWED_HOSTS=host.docker.internal docker compose up
+      MESTOLO_IMPORT_ALLOWED_HOSTS: ${MESTOLO_IMPORT_ALLOWED_HOSTS:-}
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    healthcheck:
+      # The slim image has no curl: Python's urllib does the check.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=4).status == 200 else 1)"
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  # Optional local AI (set AI_PROVIDER=ollama and OLLAMA_URL=http://ollama:11434 in .env).
+  # ollama:
+  #   image: ollama/ollama:0.40.20   # pinned in 2026-12; check for a newer tag before enabling
+  #   volumes:
+  #     - ./ollama:/root/.ollama
+  #   restart: unless-stopped
+  #   # Uncomment to use an NVIDIA GPU:
+  #   # deploy:
+  #   #   resources:
+  #   #     reservations:
+  #   #       devices:
+  #   #         - driver: nvidia
+  #   #           count: all
+  #   #           capabilities: [gpu]

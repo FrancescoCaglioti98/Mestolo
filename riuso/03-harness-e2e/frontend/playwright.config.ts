@@ -1,0 +1,74 @@
+import { defineConfig, devices } from '@playwright/test';
+
+import { APP_URL, E2E_PORT, FIXTURE_PAGES_DIR, FIXTURE_PORT, FIXTURE_URL } from './e2e/support/env';
+
+/**
+ * Playwright E2E (PIANO.md §6, T07). Run with `make e2e`.
+ *
+ * - Chromium only, two projects: "mobile" (Pixel 7 at 390×844) and "desktop" (1440×900).
+ * - A dedicated server (`scripts/e2e_server.py`): SPA build + uvicorn on MESTOLO_E2E_PORT,
+ *   with a data folder recreated at every run.
+ * - A static server for the hand-written import fixture pages on MESTOLO_E2E_FIXTURE_PORT.
+ * - Every browser request to other hosts is aborted (`e2e/support/test.ts`).
+ * - The database is shared: tests run one at a time (workers: 1), and tests that change
+ *   data are tagged `@flow` and run only on "mobile" (the desktop project skips them).
+ */
+export default defineConfig({
+  testDir: './e2e',
+  outputDir: './test-results',
+  globalSetup: './e2e/support/global-setup.ts',
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  forbidOnly: true,
+  timeout: 30_000,
+  expect: { timeout: 5_000 },
+  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+  use: {
+    baseURL: APP_URL,
+    locale: 'it-IT',
+    timezoneId: 'Europe/Rome',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  projects: [
+    {
+      name: 'mobile',
+      use: {
+        ...devices['Pixel 7'],
+        browserName: 'chromium',
+        viewport: { width: 390, height: 844 },
+      },
+    },
+    {
+      name: 'desktop',
+      grepInvert: /@flow/,
+      use: {
+        ...devices['Desktop Chrome'],
+        browserName: 'chromium',
+        viewport: { width: 1440, height: 900 },
+      },
+    },
+  ],
+  webServer: [
+    {
+      command: 'python3 ../scripts/e2e_server.py',
+      url: `${APP_URL}/api/health`,
+      env: { MESTOLO_E2E_PORT: String(E2E_PORT), MESTOLO_E2E_FIXTURE_PORT: String(FIXTURE_PORT) },
+      reuseExistingServer: false,
+      timeout: 180_000,
+      stdout: 'pipe',
+      stderr: 'pipe',
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+    },
+    {
+      command: `python3 -m http.server ${FIXTURE_PORT} --bind 127.0.0.1 --directory "${FIXTURE_PAGES_DIR}"`,
+      url: `${FIXTURE_URL}/example-recipe.html`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      stdout: 'ignore',
+      stderr: 'pipe',
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
+    },
+  ],
+});

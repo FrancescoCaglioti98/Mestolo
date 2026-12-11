@@ -1,0 +1,76 @@
+<!doctype html>
+<!--
+  Hand-written fixture page (never downloaded from a real site, see CLAUDE.md "Test").
+  It imitates an English recipe magazine site (BBC Good Food-like structure):
+  - JSON-LD Recipe with "@type" as a list, "inLanguage": "en-GB", "Serves 6",
+    prepTime + cookTime, image as a list of ImageObject;
+  - steps as HowToStep whose text contains HTML (<p>) and entities;
+  - ingredient sections only as HTML headings ("For the batter", "To serve") before
+    lists whose items match the JSON-LD ingredients one by one;
+  - keywords with the author and generic words.
+  Used by backend/tests/test_recipe_import*.py (T14).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Easy pancakes recipe | Good Food Test Kitchen</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": ["Recipe"],
+        "name": "Easy pancakes",
+        "inLanguage": "en-GB",
+        "author": {"@type": "Person", "name": "Jane Cook"},
+        "description": "Learn how to make <b>perfect</b> pancakes with our easy recipe.",
+        "image": [
+          {"@type": "ImageObject", "url": "https://images.example.com/pancakes-1280.jpg", "width": 1280, "height": 720}
+        ],
+        "recipeYield": "Serves 6",
+        "prepTime": "PT10M",
+        "cookTime": "PT20M",
+        "keywords": "Pancakes, Shrove Tuesday, Jane Cook, recipe, easy recipe, breakfast",
+        "recipeIngredient": [
+          "100g plain flour",
+          "2 large eggs",
+          "300ml milk",
+          "1 tbsp sunflower oil",
+          "lemon wedges, to serve",
+          "caster sugar, to serve"
+        ],
+        "recipeInstructions": [
+          {"@type": "HowToStep", "text": "<p>Put the flour, eggs, milk and oil into a bowl and whisk to a smooth batter.</p>"},
+          {"@type": "HowToStep", "text": "<p>Set aside for 30 mins to rest if you have time.</p>"},
+          {"@type": "HowToStep", "text": "<p>Cook the pancakes for 1 min on each side &amp; serve with lemon and sugar.</p>"}
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Easy pancakes</h1>
+      <section class="recipe-ingredients">
+        <h2>Ingredients</h2>
+        <h3>For the batter</h3>
+        <ul class="ingredients-list">
+          <li>100g plain flour</li>
+          <li>2 large eggs</li>
+          <li>300ml milk</li>
+          <li>1 tbsp sunflower oil</li>
+        </ul>
+        <h3>To serve</h3>
+        <ul class="ingredients-list">
+          <li>lemon wedges</li>
+          <li>caster sugar</li>
+        </ul>
+      </section>
+      <section class="recipe-method">
+        <h2>Method</h2>
+        <ol class="method-steps">
+          <li>Put the flour, eggs, milk and oil into a bowl and whisk to a smooth batter.</li>
+          <li>Set aside for 30 mins to rest if you have time.</li>
+          <li>Cook the pancakes for 1 min on each side &amp; serve with lemon and sugar.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

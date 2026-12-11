@@ -1,0 +1,56 @@
+/**
+ * Addresses of the E2E servers. Ports always come from environment variables
+ * (PIANO.md §7 defaults): `MESTOLO_E2E_PORT` for the app (SPA + API) and
+ * `MESTOLO_E2E_FIXTURE_PORT` for the static server of the import fixture pages.
+ */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+function portFromEnv(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+    throw new Error(`${name} must be a TCP port, got "${raw}"`);
+  }
+  return port;
+}
+
+export const E2E_PORT = portFromEnv('MESTOLO_E2E_PORT', 8765);
+export const FIXTURE_PORT = portFromEnv('MESTOLO_E2E_FIXTURE_PORT', 8766);
+
+/** The app under test: the backend serving the compiled SPA and `/api`. */
+export const APP_URL = `http://127.0.0.1:${E2E_PORT}`;
+/** Static server of the hand-written fixture pages (`backend/tests/fixtures/pages/`). */
+export const FIXTURE_URL = `http://127.0.0.1:${FIXTURE_PORT}`;
+
+/** Origins the browser may reach; every other request is aborted (see `test.ts`). */
+export const ALLOWED_ORIGINS: ReadonlySet<string> = new Set(
+  [E2E_PORT, FIXTURE_PORT].flatMap((port) => [
+    `http://127.0.0.1:${port}`,
+    `http://localhost:${port}`,
+    `ws://127.0.0.1:${port}`,
+    `ws://localhost:${port}`,
+  ]),
+);
+
+/** True if the browser is allowed to load `url` (only the two local E2E servers). */
+export function isAllowedUrl(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  // Requests that never leave the browser (they are not routed anyway).
+  if (['data:', 'blob:', 'about:'].includes(parsed.protocol)) return true;
+  return ALLOWED_ORIGINS.has(parsed.origin);
+}
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const FRONTEND_DIR = path.resolve(here, '..', '..');
+export const REPO_DIR = path.resolve(FRONTEND_DIR, '..');
+/** Hand-written import fixture pages, shared with pytest and `scripts/flow_check`. */
+export const FIXTURE_PAGES_DIR = path.join(REPO_DIR, 'backend', 'tests', 'fixtures', 'pages');
+/** Screenshots written by the `screenshot` fixture (ignored by git, recreated by each run). */
+export const SCREENSHOT_DIR = path.join(FRONTEND_DIR, 'screenshots');
