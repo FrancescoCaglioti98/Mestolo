@@ -60,6 +60,11 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
       'Ospite Bruno',
     ],
   },
+  // T31: the pantry is global, so its products are names of this spec (catalog ids too).
+  'pantry.spec.ts': {
+    weeks: ['2027-05-03', '2027-05-10'],
+    names: ['E2E T31 Risotto della dispensa', 'mozzarella', 'coffee', 'rice', 'salt'],
+  },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;

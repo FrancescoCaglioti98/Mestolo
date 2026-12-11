@@ -1,0 +1,540 @@
+"""Pantry on the database (T31, PIANO.md §4.8): products, events, the uses of the plan.
+
+Thin layer: it reads ``pantry_product``, ``pantry_event``, the plan slots and the
+catalog, builds the inputs of the pure domain (``app.domain.pantry`` for the estimate,
+``app.domain.pantry_uses`` for the uses of the done meals and the need until Sunday)
+and writes events. **No estimate rule lives here.** The API is ``app.api.pantry``; the
+contract is in ``docs/API.md`` ("Dispensa").
+
+- Events are read up to the client's ``today`` (their local day, in the server's time
+  zone): the state is the state of ``today``. A new event is dated on the client's
+  ``today`` with the server's time of day (``event_time``).
+- The uses are derived from the plan at every read: marking a meal "saltato" restores
+  the estimate by itself, removing it lowers it again (no event to undo). Past meals of
+  a deleted recipe keep counting (FIX-8: ``session.get(Recipe, …)``).
+- Other tasks use ``pantry_states`` (T41, T50, T51), ``record_event`` and
+  ``ensure_product`` (T41, T50, T51), ``needs_until_sunday`` (T41, T51).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Literal, cast
+
+from sqlmodel import Session, col, select
+
+from app.domain import pantry as domain
+from app.domain import pantry_uses as uses_domain
+from app.domain.catalog import Catalog, Ingredient, normalize
+from app.domain.pantry import Event, EventSource, EventType, Kind, PantryState, Unit
+from app.domain.pantry_uses import StoredProduct
+from app.domain.shopping import NEVER_SHOPPED, PlannedMeal, convert, horizon, item_key
+from app.domain.types import ParsedLine
+from app.models.enums import SlotKind
+from app.models.pantry import PantryEvent, PantryProduct
+from app.models.plan import MealSlot
+from app.models.recipes import Recipe
+from app.models.settings import Setting
+from app.services.catalog import get_catalog
+from app.services.recipes import ingredient_rows, parsed_line
+
+#: ``setting`` row that remembers the stock proposal was closed ("Fatto").
+PROPOSAL_CLOSED_KEY = "internal.pantry_stock_proposal_closed"
+#: Answers that teach the margin (rule 4): the service calibrates before saving them.
+CALIBRATING: frozenset[EventType] = frozenset(
+    {"have", "enough", "to_buy", "finished", "fresh_finished"}
+)
+#: Answers that bring the need until Sunday as their amount (rule 5).
+NEED_ANSWERS: frozenset[EventType] = frozenset({"have", "enough"})
+#: A "finished" answer: the product is gone, its expiry date with it.
+FINISHED_ANSWERS: frozenset[EventType] = frozenset({"finished", "fresh_finished"})
+#: Units of a quantity typed by the user: the product units plus usual packs.
+QuantityUnit = Literal["g", "ml", "piece", "pack"]
+
+
+class PantryError(Exception):
+    """An error of the pantry for the API: HTTP status, code and params."""
+
+    def __init__(self, code: str, params: Mapping[str, object], *, status: int = 400) -> None:
+        super().__init__(code)
+        self.code = code
+        self.params = dict(params)
+        self.status = status
+
+
+def _not_found(key: str) -> PantryError:
+    return PantryError("pantry_product_not_found", {"key": key}, status=404)
+
+
+# --- time ------------------------------------------------------------------------------
+
+
+def local_day(at: dt.datetime) -> dt.date:
+    """The day of a stored datetime in the server's time zone (``TZ`` of the container)."""
+    return at.astimezone().date()
+
+
+def event_time(today: dt.date) -> dt.datetime:
+    """When a new event happens: the client's ``today`` at the server's local time of day.
+
+    In normal use it is "now"; with a fake browser clock (E2E) the event falls on the
+    client's day, which is the only day the client and the estimate reason about.
+    """
+    now = dt.datetime.now().astimezone()
+    return dt.datetime.combine(today, now.time()).astimezone()
+
+
+# --- products --------------------------------------------------------------------------
+
+
+def _ingredient(catalog: Catalog, key: str) -> Ingredient | None:
+    return catalog.get(key)
+
+
+def get_product(session: Session, key: str) -> PantryProduct | None:
+    return session.exec(select(PantryProduct).where(PantryProduct.item_key == key)).first()
+
+
+def ensure_product(
+    session: Session, catalog: Catalog, key: str, *, unit: Unit | None = None
+) -> PantryProduct:
+    """The row of ``key``, created if missing (not committed).
+
+    A catalog id takes kind and unit from the catalog; any other key is a product known
+    by its text (``TEXT_PRODUCT_KIND``, unit ``unit`` or ``piece``). ``margin`` starts at
+    ``INITIAL_MARGIN``.
+    """
+    row = get_product(session, key)
+    if row is not None:
+        return row
+    ingredient = _ingredient(catalog, key)
+    if ingredient is not None:
+        kind, product_unit = ingredient.kind, ingredient.default_unit
+    else:
+        kind, product_unit = domain.TEXT_PRODUCT_KIND, unit or "piece"
+    row = PantryProduct(
+        item_key=key, kind=kind, unit=product_unit, is_stock=False, margin=domain.INITIAL_MARGIN
+    )
+    session.add(row)
+    session.flush()
+    return row
+
+
+def _stored(row: PantryProduct) -> StoredProduct:
+    return StoredProduct(
+        item_key=row.item_key,
+        kind=cast(Kind, row.kind),
+        is_stock=row.is_stock,
+        unit=cast(Unit, row.unit),
+        margin=row.margin,
+        expires_on=row.expires_on,
+    )
+
+
+def domain_product(row: PantryProduct, catalog: Catalog) -> domain.Product:
+    ingredient = _ingredient(catalog, row.item_key)
+    stored = _stored(row)
+    if ingredient is None:
+        return uses_domain.text_product(stored)
+    return uses_domain.catalog_product(stored, ingredient)
+
+
+# --- events and plan -------------------------------------------------------------------
+
+
+def _events(
+    session: Session, today: dt.date, keys: Iterable[str] | None = None
+) -> dict[str, list[Event]]:
+    """Events up to ``today`` (local day), by product, in time order."""
+    statement = select(PantryEvent).order_by(col(PantryEvent.at), col(PantryEvent.id))
+    if keys is not None:
+        statement = statement.where(col(PantryEvent.item_key).in_(list(keys)))
+    found: dict[str, list[Event]] = {}
+    for row in session.exec(statement):
+        on = local_day(row.at)
+        if on > today:
+            continue
+        found.setdefault(row.item_key, []).append(
+            Event(
+                type=cast(EventType, row.type),
+                on=on,
+                amount=row.amount,
+                source=cast(EventSource, row.source),
+            )
+        )
+    return found
+
+
+def _planned_meals(session: Session, start: dt.date, end: dt.date) -> list[PlannedMeal]:
+    """The ``recipe`` slots from ``start`` to ``end`` with their recipe lines.
+
+    A deleted recipe is read anyway (FIX-8): its past meals still used the products.
+    """
+    statement = select(MealSlot).where(
+        col(MealSlot.date) >= start,
+        col(MealSlot.date) <= end,
+        MealSlot.kind == SlotKind.RECIPE.value,
+        col(MealSlot.recipe_id).is_not(None),
+    )
+    recipes: dict[int, tuple[Recipe, tuple[ParsedLine, ...]] | None] = {}
+    meals: list[PlannedMeal] = []
+    for slot in session.exec(statement):
+        assert slot.id is not None and slot.recipe_id is not None
+        if slot.recipe_id not in recipes:
+            recipe = session.get(Recipe, slot.recipe_id)
+            recipes[slot.recipe_id] = (
+                None
+                if recipe is None
+                else (
+                    recipe,
+                    tuple(parsed_line(r) for r in ingredient_rows(session, slot.recipe_id)),
+                )
+            )
+        found = recipes[slot.recipe_id]
+        if found is None:
+            continue
+        recipe, lines = found
+        meals.append(
+            PlannedMeal(
+                slot_id=slot.id,
+                on=slot.date,
+                meal=slot.meal,
+                kind=slot.kind,
+                recipe_title=recipe.title,
+                recipe_servings=max(1, recipe.servings),
+                servings=max(1, slot.servings),
+                lines=lines,
+                skipped=slot.skipped,
+                cooked=slot.cooked_at is not None,
+            )
+        )
+    return meals
+
+
+def _cooking_meals(session: Session, start: dt.date, today: dt.date) -> list[PlannedMeal]:
+    """Off-plan cooking ("Cucina ora" on a recipe not in the plan, PIANO.md §4.10).
+
+    The cooking mode (T52) has no table yet: it adds one and returns its sessions here
+    as ``PlannedMeal(kind="recipe", cooked=True)``; ``pantry_uses.meal_uses`` counts them
+    with ``source="cooking"``. A meal of the plan cooked with the cooking mode needs
+    nothing here: its ``cooked_at`` makes it done.
+    """
+    del session, start, today
+    return []
+
+
+@dataclass(frozen=True, slots=True)
+class _Reading:
+    """Everything the estimate of some products needs, read once."""
+
+    events: dict[str, list[Event]]
+    uses: dict[str, tuple[domain.Use, ...]]
+    needs: dict[str, float | None]
+
+
+def _read(session: Session, today: dt.date, keys: Iterable[str] | None = None) -> _Reading:
+    catalog = get_catalog()
+    events = _events(session, today, keys)
+    first_day = min((e[0].on for e in events.values() if e), default=today)
+    sunday = horizon(today)[1]
+    meals = _planned_meals(session, min(first_day, today), sunday)
+    cooking = _cooking_meals(session, first_day, today)
+    return _Reading(
+        events=events,
+        uses=uses_domain.meal_uses(meals, today, catalog, cooking=cooking),
+        needs=uses_domain.horizon_needs(meals, today, catalog),
+    )
+
+
+def _estimate(row: PantryProduct, reading: _Reading, today: dt.date) -> PantryState:
+    return domain.estimate(
+        domain_product(row, get_catalog()),
+        reading.events.get(row.item_key, []),
+        reading.uses.get(row.item_key, ()),
+        today,
+    )
+
+
+# --- reading ---------------------------------------------------------------------------
+
+
+def all_products(session: Session) -> list[PantryProduct]:
+    return list(session.exec(select(PantryProduct)).all())
+
+
+def pantry_states(session: Session, today: dt.date) -> dict[str, PantryState]:
+    """The estimate of **every** product of the pantry on ``today`` (T41, T50, T51)."""
+    reading = _read(session, today)
+    return {row.item_key: _estimate(row, reading, today) for row in all_products(session)}
+
+
+def needs_until_sunday(session: Session, today: dt.date) -> dict[str, float | None]:
+    """The need of the meals from ``today`` to Sunday, by product (product unit)."""
+    sunday = horizon(today)[1]
+    return uses_domain.horizon_needs(_planned_meals(session, today, sunday), today, get_catalog())
+
+
+@dataclass(frozen=True, slots=True)
+class ProductView:
+    """A product with its estimate, ready for the API."""
+
+    row: PantryProduct
+    ingredient: Ingredient | None
+    state: PantryState
+    level: float | None
+    expiring_soon: bool
+    has_events: bool
+
+    @property
+    def tab(self) -> str:
+        return uses_domain.tab_of(cast(Kind, self.row.kind), self.row.is_stock)
+
+
+def _view(row: PantryProduct, reading: _Reading, today: dt.date) -> ProductView:
+    catalog = get_catalog()
+    product = domain_product(row, catalog)
+    state = _estimate(row, reading, today)
+    package = product.usual_package.amount if product.usual_package is not None else None
+    return ProductView(
+        row=row,
+        ingredient=_ingredient(catalog, row.item_key),
+        state=state,
+        level=uses_domain.amount_level(state.amount, state.reference_amount, package),
+        expiring_soon=domain.is_expiring_soon(product, today),
+        has_events=bool(reading.events.get(row.item_key)),
+    )
+
+
+def read_pantry(session: Session, today: dt.date) -> list[ProductView]:
+    """The products shown by the page: those with at least one event up to ``today``."""
+    reading = _read(session, today)
+    views = [_view(row, reading, today) for row in all_products(session)]
+    return [view for view in views if view.has_events]
+
+
+def read_product(session: Session, today: dt.date, key: str) -> ProductView:
+    row = get_product(session, key)
+    if row is None:
+        raise _not_found(key)
+    return _view(row, _read(session, today, [key]), today)
+
+
+# --- quantities ------------------------------------------------------------------------
+
+
+def product_amount(
+    row: PantryProduct, catalog: Catalog, amount: float, unit: QuantityUnit
+) -> float:
+    """A typed quantity in the product unit (pieces, weight, usual packs), or an error."""
+    ingredient = _ingredient(catalog, row.item_key)
+    if unit == row.unit:
+        return amount
+    if ingredient is not None:
+        if unit == "pack":
+            package = ingredient.usual_package
+            if package is not None and package.unit == row.unit and package.amount > 0:
+                return amount * package.amount
+        else:
+            converted = convert(ingredient, amount, unit, row.unit)
+            if converted is not None:
+                return converted
+    raise PantryError("quantity_not_convertible", {"unit": unit, "product_unit": row.unit})
+
+
+# --- writing ---------------------------------------------------------------------------
+
+
+def _require_product(session: Session, catalog: Catalog, key: str) -> PantryProduct:
+    if get_product(session, key) is None and _ingredient(catalog, key) is None:
+        raise _not_found(key)
+    return ensure_product(session, catalog, key)
+
+
+def record_event(
+    session: Session,
+    today: dt.date,
+    key: str,
+    type_: EventType,
+    *,
+    amount: float | None = None,
+    source: EventSource = "manual",
+) -> PantryProduct:
+    """Write one event on ``today`` (commits) and return the product.
+
+    ``have``/``enough`` carry the need until Sunday; the answers of ``CALIBRATING``
+    calibrate the margin against the estimate before the answer (rule 4); a "finished"
+    answer removes the expiry date. A catalog id unknown to the pantry is created;
+    any other unknown key raises ``PantryError`` (404).
+    """
+    catalog = get_catalog()
+    row = _require_product(session, catalog, key)
+    if type_ in NEED_ANSWERS or type_ in CALIBRATING:
+        reading = _read(session, today, [key])
+        need = reading.needs.get(key)
+        if type_ in NEED_ANSWERS:
+            amount = need
+        if type_ in CALIBRATING:
+            before = _estimate(row, reading, today)
+            row.margin = domain.calibrate(row.margin, before.amount, type_, need)
+    if type_ in FINISHED_ANSWERS:
+        row.expires_on = None
+    session.add(row)
+    session.add(
+        PantryEvent(
+            item_key=key,
+            type=type_,
+            amount=None if amount is None else max(0.0, amount),
+            at=event_time(today),
+            source=source,
+        )
+    )
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+@dataclass(frozen=True, slots=True)
+class Quantity:
+    amount: float
+    unit: QuantityUnit
+
+
+def resolve_new_product(
+    catalog: Catalog, ingredient_id: str | None, label: str | None
+) -> tuple[str, Ingredient | None]:
+    """The key of an "Aggiungi": a catalog id, or the text (a catalog term if it is one)."""
+    if ingredient_id is not None:
+        ingredient = catalog.get(ingredient_id)
+        if ingredient is None:
+            raise PantryError("ingredient_not_found", {"id": ingredient_id}, status=404)
+        return ingredient.id, ingredient
+    assert label is not None
+    found = catalog.lookup(label)
+    if found is not None:
+        return found.id, found
+    return item_key(None, label), None
+
+
+def add_product(
+    session: Session,
+    today: dt.date,
+    *,
+    ingredient_id: str | None,
+    label: str | None,
+    quantity: Quantity | None,
+    expires_on: dt.date | None,
+    source: EventSource,
+) -> PantryProduct:
+    """ "Aggiungi": the product (created if missing) gets a purchase event."""
+    catalog = get_catalog()
+    key, ingredient = resolve_new_product(catalog, ingredient_id, label)
+    unit: Unit | None = None
+    if ingredient is None and quantity is not None and quantity.unit != "pack":
+        unit = quantity.unit
+    row = ensure_product(session, catalog, key, unit=unit)
+    amount = None
+    if quantity is not None:
+        try:
+            amount = product_amount(row, catalog, quantity.amount, quantity.unit)
+        except PantryError:
+            session.rollback()
+            raise
+    if expires_on is not None:
+        row.expires_on = expires_on
+    session.add(row)
+    session.commit()
+    return record_event(session, today, key, "purchase", amount=amount, source=source)
+
+
+def event_amount(session: Session, key: str, quantity: Quantity | None) -> float | None:
+    """The amount of an event with a typed quantity (product created if a catalog id)."""
+    if quantity is None:
+        return None
+    catalog = get_catalog()
+    row = _require_product(session, catalog, key)
+    try:
+        return product_amount(row, catalog, quantity.amount, quantity.unit)
+    except PantryError:
+        session.rollback()
+        raise
+
+
+@dataclass(frozen=True, slots=True)
+class ProductChanges:
+    is_stock: bool | None = None
+    kind: Kind | None = None
+    expires_on: dt.date | None = None
+    set_expiry: bool = False
+
+
+def update_product(session: Session, key: str, changes: ProductChanges) -> PantryProduct:
+    row = get_product(session, key)
+    if row is None:
+        raise _not_found(key)
+    if changes.is_stock is not None:
+        row.is_stock = changes.is_stock
+    if changes.kind is not None:
+        row.kind = changes.kind
+    if changes.set_expiry:
+        row.expires_on = changes.expires_on
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+# --- stock proposal --------------------------------------------------------------------
+
+
+def proposal_closed(session: Session) -> bool:
+    row = session.get(Setting, PROPOSAL_CLOSED_KEY)
+    return row is not None and row.value is True
+
+
+def close_proposal(session: Session) -> None:
+    row = session.get(Setting, PROPOSAL_CLOSED_KEY)
+    if row is None:
+        session.add(Setting(key=PROPOSAL_CLOSED_KEY, value=True))
+    else:
+        row.value = True
+        session.add(row)
+    session.commit()
+
+
+def proposal_items(session: Session, catalog: Catalog) -> list[Ingredient]:
+    """The catalog's typical stock products that are not stock products yet, by name."""
+    stock = {row.item_key for row in all_products(session) if row.is_stock}
+    items = [
+        ingredient
+        for ingredient in catalog
+        if ingredient.stock_candidate
+        and ingredient.id not in stock
+        and ingredient.id not in NEVER_SHOPPED
+    ]
+    return sorted(items, key=lambda i: (normalize(i.name_it), i.id))
+
+
+def confirm_stock(session: Session, today: dt.date, ingredient_id: str) -> PantryProduct:
+    """A typical stock product confirmed with one tap: stock + a "ce l'ho" (FIX-6)."""
+    catalog = get_catalog()
+    ingredient = catalog.get(ingredient_id)
+    if ingredient is None:
+        raise PantryError("ingredient_not_found", {"id": ingredient_id}, status=404)
+    if not ingredient.stock_candidate:
+        raise PantryError("not_a_stock_candidate", {"id": ingredient_id})
+    row = ensure_product(session, catalog, ingredient.id)
+    row.is_stock = True
+    session.add(row)
+    session.commit()
+    return record_event(session, today, ingredient.id, "have")
+
+
+def sort_views(views: Sequence[ProductView]) -> list[ProductView]:
+    """Not finished first, then finished; by Italian name (accents and case ignored)."""
+
+    def name(view: ProductView) -> str:
+        return normalize(view.ingredient.name_it if view.ingredient else view.row.item_key)
+
+    return sorted(views, key=lambda v: (v.state.status == "finito", name(v), v.row.item_key))

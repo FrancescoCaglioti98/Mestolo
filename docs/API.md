@@ -562,6 +562,145 @@ Copia una settimana passata nella settimana mostrata. Corpo:
 - **Avanzi**: `kind = leftover`, `recipe_id` = ricetta del pasto d'origine al momento del collegamento, `leftover_of_slot_id` = slot d'origine. Proponimi (T25) li considera pieni (non `empty`).
 - Le righe di una settimana si creano con `services.plan.ensure_slots(session, start, end)` (idempotente, sicura con richieste concorrenti).
 
+## Dispensa (T31)
+
+Pagina Dispensa e stato della dispensa (`PIANO.md` §3 "Dispensa", §4.8). Router `app/api/pantry.py`, servizio `app/services/pantry.py`; tutta la stima sta nel dominio puro: `app/domain/pantry.py` (T30, regole e costanti) e `app/domain/pantry_uses.py` (T31: usi dei pasti fatti e fabbisogno fino a domenica). Il servizio legge prodotti, eventi, piano e catalogo, costruisce gli ingressi e chiama il dominio: **nessuna regola di stima nel servizio**, nessuna quantità salvata. Lo usano la pagina Dispensa (T31), il codice a barre (T32), la lista della spesa (T41), le card (T50), la home (T51), la modalità cottura (T52).
+
+**`today` obbligatorio** su ogni rotta (`?today=YYYY-MM-DD`, data locale del client; senza o non valida → `422` standard).
+
+**Identità di un prodotto**: `item_key` = id del catalogo (`mozzarella`) oppure testo normalizzato (`erbette di campo`: minuscole, senza accenti, spazi singoli; `app.domain.shopping.item_key`), la stessa chiave della lista della spesa (`ListItem.key`). Le rotte di un solo prodotto lo ricevono nel parametro `key` della query (URL-encoded): `?key=erbette%20di%20campo`.
+
+**Regole di lettura** (valgono per la pagina e per `services.pantry.pantry_states`, che usano T41, T50, T51):
+- **Eventi**: tutti i `pantry_event` del prodotto con giorno locale (`at` nel fuso del server, `TZ`) **≤ `today`**, in ordine di `at` (poi `id`). Gli eventi dopo `today` non contano (lo stato è quello di `today`).
+- **Giorno di un evento nuovo**: lo decide il client. Ogni evento scritto da queste rotte ha `at` = `today` del client con l'ora corrente del server (nel fuso del server): in uso normale è "adesso"; con un orologio finto (E2E) l'evento cade nel giorno del client e l'ordine nella giornata resta quello reale.
+- **Usi**: un `Use` per ogni **pasto fatto** (`is_done`: slot `recipe`, non saltato, data < `today` oppure con `cooked_at`) e per ogni prodotto delle sue righe, con la dose della ricetta scalata alle porzioni del pasto (`servings`, T08) nell'unità del prodotto. **Non** generano usi: i pasti saltati (segnare "saltato" **ripristina** la stima, togliere "saltato" la riabbassa: nessun evento da annullare), gli avanzi (la dose è già quella del pasto d'origine, che usa tutte le sue porzioni), i pasti futuri o di oggi non cucinati, le righe facoltative, le righe non riconosciute (in dispensa non si tracciano, §4.3), l'acqua (`NEVER_SHOPPED`). Le ricette **eliminate** contano ancora nei pasti passati (FIX-8: righe lette senza filtrare `deleted_at`). Una riga che non si converte nell'unità del prodotto dà un uso **senza quantità** (abbassa la fiducia, regola 2); una riga "q.b." o "un pizzico" un uso senza quantità con `to_taste` (D9).
+- **Prodotto a testo** (senza voce del catalogo): tipo `fresh` e durata tipica `TEXT_PRODUCT_SHELF_LIFE_DAYS` (7 giorni), costanti di `app/domain/pantry.py`; unità `piece` salvo quella della prima quantità indicata (`g`, `ml`). Nessuna confezione abituale.
+- **Prodotto del catalogo**: unità = `default_unit`, `shelf_life_days` e `usual_package` del catalogo; `kind` e `is_stock` sono quelli salvati (l'utente li cambia). Un prodotto nuovo ha `margin` = `INITIAL_MARGIN`.
+
+### Oggetto `PantryItem`
+
+```json
+{
+  "item_key": "mozzarella",
+  "ingredient_id": "mozzarella",
+  "name_it": "mozzarella",
+  "name_en": "mozzarella",
+  "tab": "fresh",
+  "kind": "fresh",
+  "is_stock": false,
+  "unit": "g",
+  "amount": 250.0,
+  "shown": { "amount": 250.0, "unit": "g", "whole": 250, "fraction": null, "exact": null },
+  "level": 1.0,
+  "confidence": "high",
+  "status": "in_casa",
+  "stock_state": "ok",
+  "answer": null,
+  "reasons": ["purchased"],
+  "expires_on": "2027-02-12",
+  "expiring_soon": true,
+  "last_purchase_on": "2027-02-08",
+  "usual_package": null
+}
+```
+
+- `ingredient_id`: la voce del catalogo, `null` per un prodotto a testo. `name_it` / `name_en`: i nomi del catalogo; per un prodotto a testo entrambi = `item_key` (la UI mette la maiuscola).
+- `tab`: la scheda della pagina — `stock` se `is_stock`, altrimenti `fresh` o `long_life` secondo `kind`.
+- `kind`: `fresh|long_life`; `is_stock`: scorta; `unit`: `g|ml|piece` (unità di `amount`).
+- `amount`: la stima (`PantryState.amount`), `null` = quantità sconosciuta. `shown`: la stessa arrotondata per mostrarla ("circa 250 g", `DisplayQuantity` di "Quantità"), `null` se `amount` è `null`. `level`: riempimento della barretta, `amount` / quantità dell'ultimo allineamento (o la confezione abituale se quella manca o è 0), tra 0 e 1; `null` se non si può calcolare. **Sono sempre indicazioni.**
+- `confidence` (`high|medium|low`), `status` (freschi `in_casa|incerto|finito|sconosciuto`; lunga conservazione `ok|basso|finito|sconosciuto`), `stock_state` (`ok|running_low|finished`), `answer` (`to_buy|finished|null`), `reasons` (codici, "Stima della dispensa"): come `PantryState` del dominio. `finito` nasce solo da una risposta esplicita (regola 10).
+- `expires_on`: scadenza scritta a mano (o `null`); `expiring_soon`: scade entro `EXPIRY_SOON_DAYS` (D4, 5 giorni) o è già scaduto (`pantry.is_expiring_soon`).
+- `last_purchase_on`: giorno dell'ultimo acquisto (o `null`). `usual_package`: confezione abituale del catalogo `{amount, unit}` o `null` (la UI offre "confezioni" nel campo quantità solo se c'è).
+
+### `GET /api/pantry?today=…`
+
+La pagina Dispensa. Risposta `200`:
+
+```json
+{
+  "fresh": [ "PantryItem" ],
+  "stock": [ "PantryItem" ],
+  "long_life": [ "PantryItem" ],
+  "stock_proposal": {
+    "open": true,
+    "items": [ { "ingredient_id": "coffee", "name_it": "caffè", "name_en": "coffee" } ]
+  }
+}
+```
+
+- Le tre schede di §4.8: **Freschi**, **Scorte**, **Altro a lunga conservazione** (`tab` di ogni prodotto). Ci sono solo i prodotti con almeno un evento fino a `today` compreso. In ogni scheda prima i prodotti non finiti, poi quelli finiti; a parità per `name_it` (maiuscole e accenti non contano).
+- `stock_proposal`: la proposta delle scorte tipiche "al primo uso" (§4.8): `items` = le voci del catalogo con `stock_candidate` che non sono già scorte in dispensa, per `name_it`; `open` = la proposta non è stata chiusa e `items` non è vuota. Facoltativa: ignorarla non cambia nulla.
+
+### `GET /api/pantry/product?today=…&key=…`
+
+Un prodotto: `200` con un `PantryItem`. Prodotto che la dispensa non conosce (nessuna riga `pantry_product`) → `404` `{"code": "pantry_product_not_found", "params": {"key": "…"}}`.
+
+### `POST /api/pantry/products?today=…`
+
+"Aggiungi" (§4.8): un prodotto comprato o trovato in casa, dal catalogo o a testo, con quantità e scadenza facoltative. Corpo:
+
+```json
+{ "ingredient_id": "mozzarella", "quantity": { "amount": 2, "unit": "piece" }, "expires_on": "2027-02-12" }
+{ "label": "Erbette di campo" }
+```
+
+- **Uno solo** tra `ingredient_id` (voce del catalogo) e `label` (testo, 1–80 caratteri dopo aver tolto gli spazi): entrambi o nessuno → `422`. Un `label` uguale a un nome o sinonimo del catalogo (dopo la normalizzazione) diventa quella voce. `ingredient_id` sconosciuto → `404` `ingredient_not_found` `{"id": …}`.
+- `quantity` (facoltativa): `amount` > 0 (al massimo 100000) e `unit` `g|ml|piece|pack` (pezzi, peso, confezioni). Si converte nell'unità del prodotto con i dati del catalogo (peso al pezzo, densità); `pack` = confezioni abituali (`usual_package`). Non convertibile → `400` `{"code": "quantity_not_convertible", "params": {"unit": "pack", "product_unit": "g"}}`.
+- `expires_on` (facoltativa): la scadenza del prodotto (sostituisce quella salvata). Nessuna scorciatoia: una data scritta dall'utente.
+- `source` (facoltativo): `manual` (default) o `barcode` (T32).
+- Crea il prodotto se non c'è (`margin` = `INITIAL_MARGIN`, non scorta) e scrive un evento **`purchase`** con la quantità (o senza: freschi → "in casa"; lunga conservazione → confezione abituale, regola 1). Risposta `201`: il `PantryItem` aggiornato.
+
+### `POST /api/pantry/product/events?today=…&key=…`
+
+Una risposta o un fatto sul prodotto, in un tocco. Corpo:
+
+```json
+{ "type": "finished" }
+{ "type": "manual_set", "quantity": { "amount": 500, "unit": "g" } }
+{ "type": "running_low", "source": "question" }
+```
+
+- `type`: `purchase|have|enough|to_buy|finished|fresh_finished|running_low|manual_set|fresh_uncertain` (§3). La pagina usa `finished` ("Finito"), `have` ("Ce l'ho"), `running_low` ("Sta finendo", scorte) e `manual_set` ("ne ho circa…").
+- `quantity` (stessa forma e conversione di "Aggiungi"): **obbligatoria** con `manual_set`, facoltativa con `purchase`, vietata con gli altri tipi (`422`). Con `have`/`enough` la quantità la mette il server: il **fabbisogno fino a domenica** dei pasti pianificati (orizzonte della lista, `null` se nessun pasto lo quantifica), regola 5.
+- `source`: `manual` (default) `|list|bulk|barcode|card|check|question`. Le domande urgenti della home (T51) usano `question` (serve per "una volta al giorno"), "Controlla prima di uscire" (T41) `check`, le card (T50) `card`.
+- **Taratura** (regola 4): con `have`, `enough`, `to_buy`, `finished`, `fresh_finished` il server calcola prima la stima, poi salva `margin = calibrate(margin, stima, tipo, fabbisogno)` e l'evento.
+- `finished`/`fresh_finished` tolgono anche la scadenza salvata (il prodotto non c'è più).
+- `finito` arriva **solo** da questa rotta con `finished`/`fresh_finished` (risposta esplicita): nessun'altra rotta lo produce.
+- `key` sconosciuta: se è un id del catalogo il prodotto si crea (es. "ce l'ho" su una voce mai vista, D3); altrimenti `404` `pantry_product_not_found`. Risposta `201`: il `PantryItem` aggiornato.
+
+### `PATCH /api/pantry/product?today=…&key=…`
+
+Le impostazioni del prodotto dalla sua scheda. Corpo con una o più chiavi (le altre non cambiano):
+
+```json
+{ "is_stock": true }
+{ "kind": "long_life" }
+{ "expires_on": "2027-02-12" }
+{ "expires_on": null }
+```
+
+- `is_stock` ("Scorta sì/no"), `kind` (`fresh|long_life`, "Fresco / lunga conservazione"), `expires_on` (data, o `null` per toglierla). Corpo vuoto, chiave sconosciuta o `null` su `is_stock`/`kind` → `422`. Prodotto sconosciuto → `404` `pantry_product_not_found`. Nessun evento: la stima si ricalcola. Risposta `200`: il `PantryItem`.
+
+### `POST /api/pantry/stock-proposal/confirm?today=…`
+
+Conferma in un tocco una scorta tipica della proposta. Corpo `{ "ingredient_id": "coffee" }`. Il prodotto diventa scorta (creato se manca) e riceve un evento **`have`** (FIX-6: senza, una scorta mai allineata resterebbe "sconosciuta" e finirebbe in "Controlla" a ogni spesa). Voce sconosciuta → `404` `ingredient_not_found`; voce senza `stock_candidate` → `400` `{"code": "not_a_stock_candidate", "params": {"id": "rice"}}`. Risposta `201`: il `PantryItem`.
+
+### `POST /api/pantry/stock-proposal/close?today=…`
+
+Chiude la proposta per sempre ("Fatto"): da lì `stock_proposal.open` è falso. Idempotente. Risposta `204`.
+
+Il client chiama `invalidateKitchen` dopo **ogni** mutazione della dispensa (la lista, la home e le card dipendono dalla stima).
+
+### Per chi legge o scrive la dispensa (T32, T41, T50, T51, T52)
+
+Servizio `app.services.pantry` (stessa logica delle rotte, nessuna regola di stima):
+- `pantry_states(session, today) -> dict[item_key, PantryState]`: la stima di **ogni** prodotto della dispensa (anche quelli senza eventi fino a `today`, che risultano `sconosciuto`: per la lista è "mai visto", D3). È l'ingresso `pantry_states` di `shopping.build_list` (T41) e degli stati per card (T50) e domande urgenti (T51).
+- `record_event(session, today, item_key, type, *, amount=None, source="manual") -> PantryProduct`: scrive un evento con le regole di `POST /api/pantry/product/events` (giorno del client, fabbisogno fino a domenica per `have`/`enough`, taratura, scadenza tolta con "finito", prodotto del catalogo creato se manca); `amount` già nell'unità del prodotto. `LookupError` se la chiave non è né in dispensa né nel catalogo.
+- `ensure_product(session, catalog, item_key, *, unit=None) -> PantryProduct`: la riga del prodotto, creata se manca (catalogo, oppure prodotto a testo con `TEXT_PRODUCT_KIND`). **T41**: la spunta di una riga non riconosciuta crea così il prodotto a testo con `item_key` = `ListItem.key`, poi `record_event(..., "purchase", amount=prefill.amount, source="list")`.
+- `needs_until_sunday(session, today) -> dict[item_key, float | None]`: il fabbisogno dell'orizzonte (oggi → domenica) nell'unità del prodotto (`None` = senza quantità).
+- **T52 (modalità cottura)**: un pasto del piano cucinato riceve `cooked_at` e conta subito come fatto (nessun lavoro in dispensa). Un "Cucina ora" **fuori piano** non ha ancora una tabella: T52 aggiunge la sua (es. `cooking_session(recipe_id, servings, at)`, con migrazione) e passa le cotture a `pantry_uses.meal_uses(..., cooking=…)` (`PlannedMeal` con `kind = "recipe"`, `cooked = True`), che le conta come usi con `source = "cooking"`: il punto da toccare è `services.pantry._cooking_meals`.
+- **T32 (codice a barre)**: dopo la conferma, `POST /api/pantry/products` con `ingredient_id` (o `label`), `quantity` del formato OFF e `source: "barcode"`.
+
 ## Tipi di dominio condivisi (contratto interno, orchestratore, prima dell'ondata 3)
 
 Non è un'API HTTP: è il contratto tra i moduli puri di `backend/app/domain/` che partono in parallelo (T07 parser, T08 porzioni e quantità, poi T10, T40). Definito in `backend/app/domain/types.py`; i campi si aggiungono **solo in modo additivo**, con un default.

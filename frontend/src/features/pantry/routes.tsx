@@ -1,6 +1,6 @@
 import type { RouteObject } from 'react-router-dom';
 
-import { PlaceholderPage } from '../../app/PlaceholderPage';
+import { PantryPage } from './PantryPage';
 
-/** Placeholder of the section (T04): the task that builds it replaces the element. */
-export const routes: RouteObject[] = [{ path: '/pantry', element: <PlaceholderPage section="pantry" /> }];
+/** The pantry (T31, PIANO.md §4.8). */
+export const routes: RouteObject[] = [{ path: '/pantry', element: <PantryPage /> }];

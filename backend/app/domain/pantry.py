@@ -50,6 +50,13 @@ NEAR_ZERO_FRACTION = 0.25
 MAX_URGENT = 2
 EXPIRY_SOON_DAYS = 5
 TO_TASTE_USE_LOWERS_CONFIDENCE = False
+# A product known only by its text (no catalog entry: an unrecognized line ticked in
+# the list, a free-text "Aggiungi", T31) has no kind and no typical shelf life.
+# Fresh is the prudent kind (it becomes "incerto" with time); 7 days is the median of
+# the catalog's fresh entries and one plan week, so an item bought for the week stays
+# until a meal uses it (D10) and then becomes uncertain (docs/DECISIONI.md, T31).
+TEXT_PRODUCT_KIND: Literal["fresh", "long_life"] = "fresh"
+TEXT_PRODUCT_SHELF_LIFE_DAYS = 7
 
 # --- closed sets of values ---------------------------------------------------------
 # The strings are the ones stored in the tables (``app.models.enums``, checked by a

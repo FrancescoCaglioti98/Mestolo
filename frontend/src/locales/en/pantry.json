@@ -1,0 +1,87 @@
+{
+  "title": "Pantry",
+  "add": "Add",
+  "updating": "Updating…",
+  "loadError": "Could not load the pantry.",
+  "retry": "Try again",
+  "saveError": "Could not save. Please try again.",
+  "tabs": {
+    "label": "Pantry tabs",
+    "fresh": "Fresh",
+    "stock": "Staples",
+    "long_life": "Other long-life"
+  },
+  "empty": {
+    "fresh": "No fresh food in the pantry. Items ticked off the shopping list arrive here by themselves.",
+    "stock": "No staples. Salt, oil, pasta, coffee: what you always keep at home.",
+    "long_life": "No other long-life products."
+  },
+  "list": {
+    "label": "Products: {{tab}}"
+  },
+  "state": {
+    "finished": "Finished",
+    "runningLow": "Running low",
+    "low": "Almost gone",
+    "uncertain": "To check",
+    "unknown": "Not sure",
+    "check": "To check",
+    "atHome": "At home",
+    "ok": "In stock"
+  },
+  "about": "about {{quantity}}",
+  "expires": "Expires on {{day}}",
+  "expired": "Expired on {{day}}",
+  "sheet": {
+    "answers": "Answers",
+    "finished": "Finished",
+    "have": "I have it",
+    "runningLow": "Running low",
+    "details": "Details",
+    "stock": "Staple",
+    "fresh": "Fresh",
+    "longLife": "Long-life",
+    "expiry": "Expiry date (optional)",
+    "removeExpiry": "Remove the expiry date",
+    "about": "I have about…",
+    "saveAmount": "Save",
+    "hint": "Quantities are always estimates: the pantry works out by itself what the meals use."
+  },
+  "done": {
+    "finished": "{{name}}: finished",
+    "have": "{{name}}: in stock",
+    "running_low": "{{name}}: running low",
+    "manual_set": "{{name}}: amount updated",
+    "saved": "{{name}}: saved",
+    "added": "Added: {{name}}",
+    "stock": "Now a staple: {{name}}"
+  },
+  "addSheet": {
+    "title": "Add to the pantry",
+    "search": "What do you want to add?",
+    "results": "Catalog products",
+    "asText": "Add “{{text}}”",
+    "change": "Change",
+    "quantity": "Amount (optional)",
+    "amount": "How much",
+    "unit": "Unit",
+    "expiry": "Expiry date (optional)",
+    "submit": "Add",
+    "noResults": "No catalog product: you can add it as you wrote it."
+  },
+  "units": {
+    "g": "g",
+    "ml": "ml",
+    "piece": "pieces",
+    "pack": "packs"
+  },
+  "proposal": {
+    "title": "Typical staples",
+    "description": "Tap the ones you have at home: I will keep an eye on them. You can also ignore them.",
+    "label": "Typical staples to confirm",
+    "close": "Done"
+  },
+  "errors": {
+    "quantity_not_convertible": "This unit does not work for this product."
+  }
+}
