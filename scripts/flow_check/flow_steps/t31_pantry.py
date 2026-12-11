@@ -11,6 +11,9 @@ events are dated on that "today" and the pantry reads only the events up to the
 client's day, so the owner's pantry of today never sees them. The flour is set with a
 "ne ho circa…" (``manual_set``) at every run, so the checks are repeatable. The product
 with an expiry date is a text product of these checks (``EXPIRY_LABEL``).
+
+The upper bound of the margin (``MARGIN_MAX``) is imported from the pure domain of the
+backend, where it is defined once (``__main__.py`` puts ``backend/`` on the path).
 """
 
 import datetime as dt
@@ -19,14 +22,13 @@ from urllib.parse import quote
 
 from flowlib import Check, CheckFailed, FlowContext
 
+from app.domain.pantry import MARGIN_MAX
 from flow_steps.t20_plan import FLOW_WEEK
 
 TUESDAY = FLOW_WEEK + dt.timedelta(days=1)
 FLOUR = "flour"
 FLOUR_SET = 2000.0
 EXPIRY_LABEL = "Flow T31 burrata"
-#: Upper bound of the margin (``MARGIN_MAX`` of ``app/domain/pantry.py``).
-MARGIN_MAX = 2.0
 
 
 def _product(ctx: FlowContext, key: str, today: dt.date) -> dict[str, Any]:
