@@ -31,3 +31,62 @@ Risposta `200`:
 ```
 
 Nessun parametro; non tocca il database.
+
+## Catalogo ingredienti (T06)
+
+Sola lettura: il catalogo è `backend/app/seed/ingredients.yaml`, caricato e validato all'avvio (hook `catalog.load`, priorità 20). Non dipende da "oggi" e non tocca il database. Lo usano le caselle di ricerca: correzione del riconoscimento di una riga nell'editor (T11), "Aggiungi" della dispensa (T31), ingredienti da usare nelle voglie (T23).
+
+### Oggetto `Ingredient`
+
+```json
+{
+  "id": "rice",
+  "name_it": "riso",
+  "name_en": "rice",
+  "synonyms_it": ["riso arborio", "riso carnaroli"],
+  "synonyms_en": ["arborio rice"],
+  "aisle": "pantry",
+  "default_unit": "g",
+  "scale_type": "linear",
+  "kind": "long_life",
+  "shelf_life_days": 730,
+  "density_g_per_ml": null,
+  "piece_weight_g": null,
+  "purchase_unit": null,
+  "purchase_unit_g": null,
+  "package_size": null,
+  "usual_package": { "amount": 1000.0, "unit": "g" },
+  "stock_candidate": true
+}
+```
+
+- `aisle`: `produce|bakery|meat|fish|dairy|deli|frozen|pantry|spices|drinks|household|other` (reparto predefinito).
+- `default_unit`: `g|ml|piece` (unità del prodotto, anche in dispensa).
+- `scale_type`: `linear|piece|to_taste|sublinear|fixed` (`PIANO.md` §4.3).
+- `kind`: `fresh|long_life`, proposto dal catalogo (l'utente lo può cambiare per la sua dispensa, T31).
+- `shelf_life_days`: durata tipica in casa, sempre presente.
+- `purchase_unit`: `bunch|head|piece|pack` o `null`; `purchase_unit_g` solo se c'è `purchase_unit`; `package_size` = pezzi per confezione (uova 6).
+- `usual_package`: `{amount, unit}` con `unit` = `default_unit`, oppure `null`. Sempre presente se `stock_candidate` è vero.
+- `stock_candidate`: proposto come scorta al primo uso della dispensa.
+- I nomi da mostrare sono `name_it` / `name_en` secondo la lingua della UI.
+
+### `GET /api/ingredients?q=<testo>&limit=<n>`
+
+Ricerca su nomi e sinonimi it/en, normalizzati (maiuscole, accenti, apostrofi tipografici ignorati). Ordine: termine esatto, poi termine che inizia con `q`, poi parola che inizia con `q`, poi sottostringa; a parità, per `name_it`. `q` vuoto o assente → tutte le voci per `name_it`.
+
+- `q`: stringa, facoltativo (default `""`).
+- `limit`: intero 1–500, default 20. Fuori intervallo → 422 (formato standard di FastAPI).
+
+Risposta `200` (lista vuota se nessuna voce corrisponde):
+
+```json
+{ "items": [ { "id": "olive_oil", "name_it": "olio extravergine d'oliva", "...": "..." } ] }
+```
+
+### `GET /api/ingredients/{id}`
+
+Risposta `200`: un `Ingredient`. Id sconosciuto → `404`:
+
+```json
+{ "detail": { "code": "ingredient_not_found", "params": { "id": "unicorn_meat" } } }
+```
