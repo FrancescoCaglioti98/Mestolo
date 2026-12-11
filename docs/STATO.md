@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 4: T24, T40 mergiati; T10 in corso
+Ultimo aggiornamento: 2026-12-11 · ondata 4 mergiata (T10, T24, T40); verifica dell'ondata 4 in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -21,7 +21,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T07 | Parser tollerante e sezioni | 3 | T06 | mergiato | `task/T07-parser` | merge `700a0bd`: `make lint test` verdi sul branch e su `main` (fixture parser 340/352 = 96,6%). Vedi `docs/pr/T07.md` |
 | T08 | Porzioni e quantità | 3 | T06 | mergiato | `task/T08-porzioni` | merge `a1069f1`: `make lint test` verdi sul branch e su `main` (pytest 518, Vitest 54). `zucchini.piece_weight_g` 200 → 150 g (DECISIONI). Vedi `docs/pr/T08.md` |
 | T30 | Stima della dispensa: dominio | 3 | T06 | mergiato | `task/T30-dispensa-dominio` | merge `2be0eeb`: `make lint test` verdi sul branch e su `main` (pytest 618, Vitest 128); copertura `pantry.py` 100%. Nuova decisione di prodotto **D9** (q.b. non abbassa la fiducia) in `PIANO.md` §0. Vedi `docs/pr/T30.md` |
-| T10 | API ricette | 4 | T05, T07, T08 | consegnato | `task/T10-api-ricette` | `make lint test e2e` verdi sul branch dopo `git merge main` (pytest 778, Vitest 128, E2E 24); flow_check passi 1–2 (API) verdi contro il backend vero. Contratto in `docs/API.md` ("Ricette"). Vedi `docs/pr/T10.md` |
+| T10 | API ricette | 4 | T05, T07, T08 | mergiato | `task/T10-api-ricette` | merge `8e2130b`: `make lint test e2e` verdi sul branch e su `main` (pytest 778, Vitest 128, E2E 24); flow_check passi 1–2 (parte API). Vedi `docs/pr/T10.md` |
 | T24 | Proponimi: dominio | 4 | T01 | mergiato | `task/T24-proponimi-dominio` | merge `ed5b633`: `make lint test` verdi sul branch e su `main`; copertura `proposals.py` 100%. Vedi `docs/pr/T24.md` |
 | T40 | Lista della spesa: dominio | 4 | T30, T08, T07 | mergiato | `task/T40-spesa-dominio` | merge `98b318b`: `make lint test` verdi sul branch e su `main` (pytest 672, Vitest 128); copertura `shopping.py` 100%. Vedi `docs/pr/T40.md` |
 | T11 | UI ricettario | 5 | T10, T04 | da fare | | |
