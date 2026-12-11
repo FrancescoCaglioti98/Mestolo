@@ -59,8 +59,8 @@ class ScaleType(StrEnum):
 DEFAULT_SCALE_TYPE = ScaleType.LINEAR
 #: Sublinear ingredients grow with ``factor ** 0.7`` (doubling the servings: about x1.6).
 SUBLINEAR_EXPONENT = 0.7
-#: Bounds of ``?servings=N`` (``GET /api/recipes/{id}``, T10) and of a recipe's servings.
-SERVINGS_MIN, SERVINGS_MAX = 1, 100
+# The maximum of ``?servings=N`` (T10) and of a recipe's servings is ``MAX_SERVINGS``
+# of ``app.domain.limits``: the only one, shared with the UI steppers.
 #: Float noise tolerance: 0.1 * 3 must not jump a rounding step (Lezioni §6.2).
 EPSILON = 1e-6
 
