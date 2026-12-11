@@ -52,7 +52,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 |---|---|---|---|---|
 | 1 | `81f6529` | `5a20ea1` | superata, nessun FIX | `make lint test` verde (pytest 13, Vitest 37); CA di T01 tutti con prova; proxy `/api` riverificato dal verificatore. Da coprire con T03: E2E della pagina iniziale contro il backend vero |
 | 2 | `5c8c221` | `22f07e0` | 1 problema → FIX-1 | `make lint test` (pytest 210→211, Vitest 46), `make e2e` 16, `flow-check` contro `make dev` 1 ok / 13 saltati; CA di T03, T05, T06 con prova; test del verificatore `02e886d` mergiato (reparti catalogo = reparti DB)
-| 3 | `4546eec` | (vedi sotto) | in corso | |
+| 3 | `4546eec` | `57b5948` | in corso | |
 
 ## Da fare scoperti
 
