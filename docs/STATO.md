@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 4 verificata: FIX-6…FIX-9 in corso; poi ondata 5
+Ultimo aggiornamento: 2026-12-11 · FIX-6…FIX-9 mergiati (D10 aggiunta); ondata 5 in corso (T11, T20)
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
