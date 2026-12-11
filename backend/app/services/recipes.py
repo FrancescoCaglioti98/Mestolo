@@ -10,6 +10,8 @@ is ``app.api.recipes``; the contract is in ``docs/API.md`` ("Ricette").
 - Every line is saved with ``mapping_source = parser``: a correction is an **alias**
   (``save_alias``) that applies to every line with the same name, in every recipe,
   and survives a later save or re-parse (docs/DECISIONI.md, T10).
+- Changing the dose of a recipe (lines, servings, an alias) keeps the old version for
+  the meals already cooked (``meal_dose``, D11): the pantry counts them as they were.
 - "Done" meals and their statistics are derived from ``meal_slot`` with the client's
   ``today`` (``app.domain.recipes.is_done``); nothing is stored.
 - Deleting a recipe hides it (``recipe.deleted_at``) and empties only its upcoming
@@ -51,12 +53,17 @@ from app.domain.recipes import (
     tag_suggestions,
     title_sort_key,
 )
-from app.domain.types import IngredientId, ParsedLine
+from app.domain.types import IngredientId
 from app.models.base import utcnow
 from app.models.enums import MappingSource, SlotKind
 from app.models.plan import MealSlot
 from app.models.recipes import IngredientAlias, Rating, Recipe, RecipeIngredient, RecipeStep
-from app.services.recipe_lines import load_aliases, reanalyze_lines
+from app.services.recipe_lines import (
+    keep_past_doses,
+    load_aliases,
+    reanalyze_lines,
+    recipe_dose,
+)
 from app.services.recipe_photos import photo_version, remove_photo_file
 from app.services.settings import read_settings
 
@@ -114,19 +121,6 @@ def step_rows(session: Session, recipe_id: int) -> list[RecipeStep]:
         .order_by(col(RecipeStep.position))
     )
     return list(session.exec(statement).all())
-
-
-def parsed_line(row: RecipeIngredient) -> ParsedLine:
-    """A saved line in the shape of the domain (scaling, shopping list, pantry)."""
-    return ParsedLine(
-        raw_text=row.raw_text,
-        quantity=row.quantity,
-        unit=row.unit,
-        ingredient_id=row.ingredient_id,
-        note=row.note,
-        optional=row.optional,
-        group=row.group,
-    )
 
 
 def _meal_record(slot: MealSlot) -> MealRecord:
@@ -283,12 +277,20 @@ def create_recipe(session: Session, catalog: Catalog, data: RecipeInput) -> Reci
     return recipe
 
 
-def update_recipe(session: Session, catalog: Catalog, recipe: Recipe, data: RecipeInput) -> Recipe:
+def update_recipe(
+    session: Session, catalog: Catalog, recipe: Recipe, data: RecipeInput, today: dt.date
+) -> Recipe:
+    """Save the edited recipe. If its dose (lines or servings) changes, the meals already
+    cooked keep the old one (D11, ``keep_past_doses`` with the client's ``today``)."""
     assert recipe.id is not None
+    before = recipe_dose(session, recipe.id)
     _apply(session, recipe, data)
     recipe.updated_at = utcnow()
     session.add(recipe)
     _write_lines(session, catalog, recipe.id, data.ingredients_text, data.steps_text)
+    session.flush()
+    if recipe_dose(session, recipe.id) != before:
+        keep_past_doses(session, {recipe.id: before}, today)
     session.commit()
     session.refresh(recipe)
     return recipe
@@ -390,12 +392,17 @@ class AliasSaved:
 
 
 def save_alias(
-    session: Session, catalog: Catalog, line: str, ingredient_id: IngredientId | None
+    session: Session,
+    catalog: Catalog,
+    line: str,
+    ingredient_id: IngredientId | None,
+    today: dt.date,
 ) -> AliasSaved:
     """Correct the recognition of a line: an alias on its name, then re-parse every line.
 
     ``ingredient_id`` must be in the catalog (checked by the caller) or ``None``
-    ("nessuno"). Every saved line with the same name, in every recipe, follows.
+    ("nessuno"). Every saved line with the same name, in every recipe, follows; the
+    meals already cooked keep the old dose (D11, ``today`` = the client's day).
     """
     name = parse_line(line, catalog).name
     if not name:
@@ -407,5 +414,5 @@ def save_alias(
         alias.ingredient_id = ingredient_id
     session.add(alias)
     session.commit()
-    updated = reanalyze_lines(session, catalog)
+    updated = reanalyze_lines(session, catalog, change_day=today)
     return AliasSaved(name=name, ingredient_id=ingredient_id, lines_updated=updated)

@@ -37,6 +37,7 @@ from app.models.recipes import Recipe
 from app.services import recipe_photos as photos
 from app.services import recipes as service
 from app.services.catalog import get_catalog
+from app.services.recipe_lines import parsed_line
 from app.services.recipe_photos import PhotoError, PhotoErrorKind
 
 router = APIRouter(tags=["recipes"])
@@ -261,9 +262,7 @@ def _recipe_out(
     rows = service.ingredient_rows(session, recipe.id)
     steps = service.step_rows(session, recipe.id)
     shown = servings or recipe.servings
-    scaled = scale_lines(
-        [service.parsed_line(row) for row in rows], catalog, recipe.servings, shown
-    )
+    scaled = scale_lines([parsed_line(row) for row in rows], catalog, recipe.servings, shown)
     meals = service.meals_by_recipe(session, recipe.id).get(recipe.id, [])
     stats = recipe_stats(meals, service.rating_records(session, recipe.id), today)
     lines = []
@@ -373,7 +372,9 @@ def update_recipe(
     recipe_id: RecipeIdPath, body: RecipeIn, session: SessionDep, today: Today
 ) -> RecipeOut:
     catalog = get_catalog()
-    recipe = service.update_recipe(session, catalog, _load(session, recipe_id), body.to_input())
+    recipe = service.update_recipe(
+        session, catalog, _load(session, recipe_id), body.to_input(), today
+    )
     return _recipe_out(session, catalog, recipe, today, None)
 
 

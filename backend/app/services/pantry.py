@@ -12,6 +12,10 @@ contract is in ``docs/API.md`` ("Dispensa").
 - The uses are derived from the plan at every read: marking a meal "saltato" restores
   the estimate by itself, removing it lowers it again (no event to undo). Past meals of
   a deleted recipe keep counting (FIX-8: ``session.get(Recipe, …)``).
+- A done meal counts with its recipe as it was when it was cooked (D11, FIX-12): the
+  versions kept in ``meal_dose`` before a change (``recipe_lines.past_doses``) go to
+  ``pantry_uses.meal_uses``, which decides which one counts. The need until Sunday
+  always uses the current recipe.
 - Other tasks use ``pantry_states`` (T41, T50, T51), ``record_event`` and
   ``ensure_product`` (T41, T50, T51), ``needs_until_sunday`` (T41, T51).
 """
@@ -38,7 +42,8 @@ from app.models.plan import MealSlot
 from app.models.recipes import Recipe
 from app.models.settings import Setting
 from app.services.catalog import get_catalog
-from app.services.recipes import ingredient_rows, parsed_line
+from app.services.recipe_lines import parsed_line, past_doses
+from app.services.recipes import ingredient_rows
 
 #: ``setting`` row that remembers the stock proposal was closed ("Fatto").
 PROPOSAL_CLOSED_KEY = "internal.pantry_stock_proposal_closed"
@@ -225,6 +230,19 @@ def _cooking_meals(session: Session, start: dt.date, today: dt.date) -> list[Pla
     return []
 
 
+def _recipe_of(session: Session, meals: Sequence[PlannedMeal]) -> dict[int, int]:
+    """Slot id → its current recipe id, for ``meals`` (to match the kept versions)."""
+    ids = [meal.slot_id for meal in meals]
+    if not ids:
+        return {}
+    statement = select(MealSlot.id, MealSlot.recipe_id).where(col(MealSlot.id).in_(ids))
+    return {
+        slot_id: recipe_id
+        for slot_id, recipe_id in session.exec(statement)
+        if slot_id is not None and recipe_id is not None
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class _Reading:
     """Everything the estimate of some products needs, read once."""
@@ -241,9 +259,10 @@ def _read(session: Session, today: dt.date, keys: Iterable[str] | None = None) -
     sunday = horizon(today)[1]
     meals = _planned_meals(session, min(first_day, today), sunday)
     cooking = _cooking_meals(session, first_day, today)
+    kept = past_doses(session, _recipe_of(session, meals))
     return _Reading(
         events=events,
-        uses=uses_domain.meal_uses(meals, today, catalog, cooking=cooking),
+        uses=uses_domain.meal_uses(meals, today, catalog, cooking=cooking, past_doses=kept),
         needs=uses_domain.horizon_needs(meals, today, catalog),
     )
 

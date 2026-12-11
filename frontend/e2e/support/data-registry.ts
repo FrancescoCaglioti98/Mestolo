@@ -67,6 +67,8 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
   },
   // Wave-6 verifier: plan "Saltato" -> pantry with client-side navigation.
   'verify-ondata6.spec.ts': { weeks: ['2027-06-07'], names: ['E2E V6 Focaccia della verifica', 'flour'] },
+  // FIX-12 (D11): a recipe edited after its meal does not raise the pantry estimate.
+  'pantry-dose.spec.ts': { weeks: ['2027-07-05'], names: ['E2E FIX-12 Insalata di quinoa', 'quinoa'] },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;

@@ -13,18 +13,26 @@ catalog; here we decide which meals consume what. The estimate itself is
   part that cannot be converted into the product unit gives a use without quantity
   (rule 2); a "q.b." or pinch line a use without quantity with ``to_taste`` (D9).
   Off-plan cooking (the cooking mode, T52) comes in ``cooking`` with ``source="cooking"``.
+- D11 (``DONE_MEAL_DOSE_RULE``): a done meal whose recipe changed afterwards counts
+  with the recipe **as it was when it was cooked**. The service keeps the old versions
+  (``PastDose``, written before every change for the meals ``past_dose_certainty``
+  names) and passes them in ``past_doses``; ``dose_versions`` says which versions the
+  meal may have used and ``meal_uses`` counts, product by product, the one that uses
+  the most (``join_uses``): when the day of the change does not tell (a change on the
+  day of the meal, or the re-analysis at startup), the estimate stays the lower one.
 - ``horizon_needs``: the need of the meals from ``today`` to Sunday (the list's horizon)
   in the product unit, ``None`` when no line quantifies it: the amount of a
   "ce l'ho" / "abbastanza" answer and the ``need`` of ``pantry.calibrate`` (rule 5).
 - ``catalog_product``, ``text_product``: the ``pantry.Product`` of a stored product.
 """
 
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import date
 
 from app.domain.catalog import Ingredient
 from app.domain.pantry import (
+    DONE_MEAL_DOSE_RULE,
     TEXT_PRODUCT_SHELF_LIFE_DAYS,
     Kind,
     Product,
@@ -41,6 +49,7 @@ from app.domain.shopping import (
     meals_in_horizon,
     plan_need,
 )
+from app.domain.types import ParsedLine, SlotId
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,16 +76,99 @@ def _entry_uses(entry: NeedEntry, ingredient: Ingredient, on: date, source: UseS
     return uses
 
 
+@dataclass(frozen=True, slots=True)
+class PastDose:
+    """A version of the recipe of a meal kept before a change of its lines or servings.
+
+    ``certain``: the meal surely used this version (the change came on a later day, or
+    after the meal was cooked); otherwise it may also have used a later one.
+    """
+
+    recipe_servings: int
+    lines: tuple[ParsedLine, ...]
+    certain: bool
+
+
+def past_dose_certainty(on: date, cooked: bool, change_day: date | None) -> bool | None:
+    """Whether a meal of a recipe keeps the version before a change made on ``change_day``
+    (the client's day; ``None`` = unknown, the re-analysis at startup).
+
+    ``True``: the meal surely used it (cooked already, or a day before the change);
+    ``False``: it may have (the day of the change, not cooked yet; or the day is
+    unknown: in doubt every meal keeps it); ``None``: the change applies to the meal (a
+    later day). Skipped meals keep it too: "saltato" can be undone.
+    """
+    if cooked:
+        return True
+    if change_day is None or on == change_day:
+        return False
+    return True if on < change_day else None
+
+
+def dose_versions(meal: PlannedMeal, doses: Sequence[PastDose]) -> tuple[PlannedMeal, ...]:
+    """The versions of the recipe a done meal may have used (D11, ``DONE_MEAL_DOSE_RULE``).
+
+    (a) "as_cooked": the kept versions, plus the current recipe unless one of them is
+    certain; (b) "lowest_estimate": the kept versions and the current recipe;
+    (c) "current": the current recipe only. Each version is scaled to the meal's own
+    ``servings`` (changing the servings of a past meal stays valid).
+    """
+    if DONE_MEAL_DOSE_RULE == "current" or not doses:
+        return (meal,)
+    kept = tuple(
+        replace(meal, recipe_servings=max(1, dose.recipe_servings), lines=dose.lines)
+        for dose in doses
+    )
+    if DONE_MEAL_DOSE_RULE == "as_cooked" and any(dose.certain for dose in doses):
+        return kept
+    return (*kept, meal)
+
+
+def join_uses(versions: Sequence[Sequence[Use]], on: date, source: UseSource) -> list[Use]:
+    """The uses of one product by one meal when it may have used several versions: the
+    largest known amount, plus a use without quantity and a "q.b." use if any version
+    has one (in doubt the estimate is lower and the confidence too)."""
+    if len(versions) == 1:
+        return list(versions[0])
+    known = [
+        max((use.amount for use in uses if use.amount is not None), default=0.0)
+        for uses in versions
+        if any(use.amount is not None for use in uses)
+    ]
+    found = [u for uses in versions for u in uses]
+    joined = [Use(on, max(known), source)] if known else []
+    if any(u.amount is None and not u.to_taste for u in found):
+        joined.append(Use(on, None, source))
+    if any(u.to_taste for u in found):
+        joined.append(Use(on, None, source, to_taste=True))
+    return joined
+
+
 def _uses_of(
-    meal: PlannedMeal, catalog: ShoppingCatalog, source: UseSource, into: dict[str, list[Use]]
-) -> None:
+    meal: PlannedMeal, catalog: ShoppingCatalog, source: UseSource
+) -> dict[str, list[Use]]:
+    found: dict[str, list[Use]] = {}
     for entry in plan_need((meal,), catalog):
         if entry.ingredient_id is None or entry.ingredient_id in NEVER_SHOPPED:
             continue
         ingredient = catalog.get(entry.ingredient_id)
         if ingredient is None:
             continue
-        into.setdefault(entry.key, []).extend(_entry_uses(entry, ingredient, meal.on, source))
+        found.setdefault(entry.key, []).extend(_entry_uses(entry, ingredient, meal.on, source))
+    return found
+
+
+def _done_meal_uses(
+    meal: PlannedMeal,
+    doses: Sequence[PastDose],
+    catalog: ShoppingCatalog,
+    source: UseSource,
+    into: dict[str, list[Use]],
+) -> None:
+    by_version = [_uses_of(version, catalog, source) for version in dose_versions(meal, doses)]
+    for key in dict.fromkeys(k for uses in by_version for k in uses):
+        versions = [uses.get(key, []) for uses in by_version]
+        into.setdefault(key, []).extend(join_uses(versions, meal.on, source))
 
 
 def meal_uses(
@@ -85,15 +177,20 @@ def meal_uses(
     catalog: ShoppingCatalog,
     *,
     cooking: Iterable[PlannedMeal] = (),
+    past_doses: Mapping[SlotId, Sequence[PastDose]] | None = None,
 ) -> dict[str, tuple[Use, ...]]:
-    """``item_key`` → the uses of the done meals (and of the off-plan cooking), by day."""
+    """``item_key`` → the uses of the done meals (and of the off-plan cooking), by day.
+
+    ``past_doses``: the versions of the recipe kept for a meal before a change (D11).
+    """
+    doses = past_doses or {}
     found: dict[str, list[Use]] = {}
     for meal in meals:
         if is_done(MealRecord(meal.on, meal.kind, meal.skipped, meal.cooked), today):
-            _uses_of(meal, catalog, "plan", found)
+            _done_meal_uses(meal, doses.get(meal.slot_id, ()), catalog, "plan", found)
     for meal in cooking:
         if meal.on <= today:
-            _uses_of(meal, catalog, "cooking", found)
+            _done_meal_uses(meal, (), catalog, "cooking", found)
     return {key: tuple(sorted(uses, key=lambda u: u.on)) for key, uses in found.items()}
 
 

@@ -3,14 +3,19 @@
 import datetime as dt
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from app.domain.pantry import TEXT_PRODUCT_SHELF_LIFE_DAYS, Use
 from app.domain.pantry_uses import (
+    PastDose,
     StoredProduct,
     amount_level,
     catalog_product,
     horizon_needs,
+    join_uses,
     meal_uses,
+    past_dose_certainty,
     tab_of,
     text_product,
 )
@@ -147,3 +152,113 @@ def test_tabs() -> None:
         "fresh",
         "long_life",
     ]
+
+
+# --- D11: the recipe of a done meal as it was when it was cooked (FIX-12) -------------
+
+LESS_RICE = ParsedLine("100 g di riso", 100, "g", "rice")
+MORE_RICE = ParsedLine("300 g di riso", 300, "g", "rice")
+PASTA = ParsedLine("200 g di pasta", 200, "g", "pasta")
+
+
+def _kept(*lines: ParsedLine, certain: bool, servings: int = 2) -> PastDose:
+    return PastDose(recipe_servings=servings, lines=lines, certain=certain)
+
+
+@pytest.mark.parametrize(
+    ("on", "cooked", "change_day", "expected"),
+    [
+        (MON, False, TUE, True),  # the meal came before the change
+        (TUE, True, TUE, True),  # cooked already (cooking mode) when the change came
+        (TUE, False, TUE, False),  # same day, not cooked: either version
+        (MON, False, None, False),  # startup re-analysis: the day is unknown
+        (WED, False, None, False),
+        (WED, False, TUE, None),  # a later meal: the change applies
+    ],
+)
+def test_which_meals_keep_the_dose_before_a_change(
+    on: dt.date, cooked: bool, change_day: dt.date | None, expected: bool | None
+) -> None:
+    assert past_dose_certainty(on, cooked, change_day) is expected
+
+
+def test_a_done_meal_counts_with_the_version_it_surely_used() -> None:
+    # Current recipe: 100 g for 2; the meal was cooked with 200 g for 2 (kept, certain).
+    uses = meal_uses(
+        [meal(MON, LESS_RICE)], TUE, get_catalog(), past_doses={1: (_kept(RICE, certain=True),)}
+    )
+    assert uses == {"rice": (Use(MON, 400.0, "plan"),)}
+
+
+def test_kept_versions_scale_to_the_servings_of_the_meal() -> None:
+    # The recipe was for 2 (200 g), now it is for 4; the meal is for 6.
+    uses = meal_uses(
+        [meal(MON, servings=6)], TUE, get_catalog(), past_doses={1: (_kept(RICE, certain=True),)}
+    )
+    assert uses == {"rice": (Use(MON, 600.0, "plan"),)}
+
+
+@pytest.mark.parametrize("current", [LESS_RICE, MORE_RICE], ids=["smaller", "larger"])
+def test_when_the_version_is_uncertain_the_meal_counts_the_larger_dose(
+    current: ParsedLine,
+) -> None:
+    uses = meal_uses(
+        [meal(MON, current)], TUE, get_catalog(), past_doses={1: (_kept(RICE, certain=False),)}
+    )
+    assert uses == {"rice": (Use(MON, max(400.0, 2 * (current.quantity or 0)), "plan"),)}
+
+
+def test_an_uncertain_change_of_ingredient_counts_both_products() -> None:
+    uses = meal_uses(
+        [meal(MON, PASTA)], TUE, get_catalog(), past_doses={1: (_kept(RICE, certain=False),)}
+    )
+    assert uses == {"rice": (Use(MON, 400.0, "plan"),), "pasta": (Use(MON, 400.0, "plan"),)}
+
+
+def test_kept_versions_do_not_touch_meals_that_are_not_done_nor_the_need() -> None:
+    kept = {1: (_kept(MORE_RICE, certain=True),)}
+    assert meal_uses([meal(WED)], TUE, get_catalog(), past_doses=kept) == {}
+    assert horizon_needs([meal(WED)], TUE, get_catalog()) == {"rice": 400.0}
+
+
+@pytest.mark.parametrize(
+    ("rule", "expected"),
+    [("as_cooked", 400.0), ("lowest_estimate", 600.0), ("current", 600.0)],
+)
+def test_the_d11_rule_is_one_constant(
+    monkeypatch: pytest.MonkeyPatch, rule: str, expected: float
+) -> None:
+    """D11 (a) by default; (b) and (c) only change ``DONE_MEAL_DOSE_RULE``."""
+    monkeypatch.setattr("app.domain.pantry_uses.DONE_MEAL_DOSE_RULE", rule)
+    uses = meal_uses(
+        [meal(MON, MORE_RICE)], TUE, get_catalog(), past_doses={1: (_kept(RICE, certain=True),)}
+    )
+    assert uses == {"rice": (Use(MON, expected, "plan"),)}
+
+
+_one_version = st.tuples(
+    st.none() | st.floats(min_value=0, max_value=5000, allow_nan=False),
+    st.booleans(),
+    st.booleans(),
+).map(
+    lambda v: [
+        *([Use(MON, v[0])] if v[0] is not None else []),
+        *([Use(MON, None)] if v[1] else []),
+        *([Use(MON, None, to_taste=True)] if v[2] else []),
+    ]
+)
+
+
+@given(st.lists(_one_version, min_size=1, max_size=4))
+def test_joined_uses_never_use_less_than_any_version(versions: list[list[Use]]) -> None:
+    joined = join_uses(versions, MON, "plan")
+    known = [u.amount for u in joined if u.amount is not None]
+    assert len(known) <= 1
+    for uses in versions:
+        for use in uses:
+            if use.amount is not None:
+                assert known and known[0] >= use.amount
+            elif use.to_taste:
+                assert any(u.to_taste for u in joined)
+            else:
+                assert any(u.amount is None and not u.to_taste for u in joined)

@@ -196,6 +196,8 @@ EXPECTED_COLUMNS: dict[str, set[str]] = {
     },
     "week_wishes": {"id", "week_start", "tags", "words", "ingredients_to_use"},
     "meal_card": {"id", "slot_id", "answered_at", "dismissed_at"},
+    # FIX-12 (D11): the recipe of a done meal as it was before a change.
+    "meal_dose": {"id", "slot_id", "recipe_id", "recipe_servings", "lines", "certain"},
     "shopping_manual_item": {"id", "label", "ingredient_id", "aisle", "created_at", "done_at"},
     "shopping_cart": {"id", "item_key", "date", "pantry_event_id"},
     "aisle": {"key", "position"},
