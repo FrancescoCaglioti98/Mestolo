@@ -438,7 +438,7 @@ Non è un'API HTTP: è il contratto di `backend/app/domain/proposals.py` per **T
 
 **Seed**: per "Proponimi" il servizio usa un seed nuovo a ogni pressione (es. `secrets.randbits(32)`), così una nuova pressione può dare una settimana diversa; per "cambia" qualunque seed va bene (le scartate si accumulano, niente alternanza).
 
-**Ricerca delle voglie**: testo normalizzato (minuscole, senza accenti), ogni parola della voglia deve essere l'**inizio** di una parola del testo (`zucchin` trova "zucchine"; "pesce" non trova "pesca"; "al forno" vuole entrambe le parole), come la ricerca a prefisso di §4.1.
+**Ricerca delle voglie**: la **stessa** della ricerca delle ricette di §4.1 (`search_prefixes`): testo normalizzato (minuscole, senza accenti), le parole di almeno 4 lettere perdono una `s` e poi una vocale finali, e ogni parola della voglia deve essere l'**inizio** di una parola del testo ("zucchine" → `zucchin` trova "zucchina"; "polpette" trova "Polpetta"; "al forno" vuole entrambe le parole). Come nel ricettario, "pesce" → `pesc` trova anche "pesche".
 
 Pesi e soglie: costanti in testa al modulo (`FAVORITE`, `TO_TRY`, `WISH`/`WISH_MAX`, `INGREDIENT_TO_USE`/`INGREDIENT_TO_USE_MAX`, `LONG_WEEKDAY`/`WEEKDAY_MAX_MINUTES`, `SAME_RECIPE_IN_WEEK`, `SAME_CATEGORY_AS_PREVIOUS`, `NOISE_MAX`, `MAX_REASONS`…), definite una sola volta.
 ## Lista della spesa: dominio (contratto interno, T40)
