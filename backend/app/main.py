@@ -4,8 +4,8 @@
 - every module of ``app.hooks`` is imported so its startup hooks are registered;
 - startup hooks run in priority order in the lifespan (see ``app.lifecycle``).
 
-The compiled SPA is served by FastAPI too (T02 adds ``app.spa`` and mounts it here,
-after the API routers). Nothing feature-specific belongs in this file.
+The compiled SPA is served by FastAPI too (``app.spa``, mounted **after** the API routers
+so that they take precedence). Nothing feature-specific belongs in this file.
 """
 
 import importlib
@@ -18,8 +18,10 @@ from fastapi import APIRouter, FastAPI
 
 from app import api as api_package
 from app import hooks as hooks_package
+from app.config import get_settings
 from app.lifecycle import HookRegistry
 from app.lifecycle import registry as default_registry
+from app.spa import mount_spa
 
 API_PREFIX = "/api"
 
@@ -62,6 +64,8 @@ def create_app(
     app = FastAPI(title="Mestolo", lifespan=lifespan)
     for _name, router in routers:
         app.include_router(router, prefix=API_PREFIX)
+    # Last: the SPA catch-all never claims /api paths (app/spa.py).
+    mount_spa(app, get_settings().static_dir)
     return app
 
 

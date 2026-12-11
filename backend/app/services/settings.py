@@ -2,6 +2,8 @@
 
 ``AppSettings`` lists every key with its type and default; nothing else is read
 or written. A key never written has its default (no row is created for it).
+Rows whose key starts with ``internal.`` are internal state of other services
+(e.g. ``app.services.recipe_lines``): they are not settings and are ignored here.
 
     from app.services.settings import read_settings, update_settings
 

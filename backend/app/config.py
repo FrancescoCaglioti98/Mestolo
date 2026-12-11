@@ -4,8 +4,8 @@ Only non-secret configuration lives here as plain values; secrets (e.g. the Brin
 credentials, PIANO.md §4.12) are read from the environment by the tasks that need
 them and must never be written to the database, logs or API responses.
 
-Tasks add their own ``MESTOLO_*`` settings here (e.g. the static folder of the SPA
-with T02, the hosts allowed for the import from a URL with T12).
+Tasks add their own ``MESTOLO_*`` settings here (e.g. the hosts allowed for the import
+from a URL with T12).
 """
 
 import os
@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     # Port of the development API server (``make dev``); scripts/dev.py and Vite read
     # the same variable from the environment.
     dev_api_port: int = 8000
+    # Compiled SPA (``frontend/dist``) served by FastAPI (``app.spa``); ``/app/static`` in the
+    # container. Relative to ``backend/`` (the working directory), ignored by git. Without an
+    # ``index.html`` there only ``/api`` is served (in development Vite serves the SPA).
+    static_dir: Path = Path("static")
 
 
 @lru_cache

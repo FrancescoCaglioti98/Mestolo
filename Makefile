@@ -18,7 +18,8 @@ BACKEND := backend
 FRONTEND := frontend
 
 .PHONY: help install dev lint lint-backend lint-frontend test test-backend test-frontend \
-	format e2e e2e-install build build-multiarch ci flow-check seed-demo precommit hooks
+	format e2e e2e-install build build-multiarch ci ci-container flow-check seed-demo precommit \
+	hooks
 
 help: ## List the available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -90,17 +91,62 @@ precommit: $(BACKEND)/.venv ## Run the pre-commit hooks on every file
 hooks: $(BACKEND)/.venv ## Install the git pre-commit hook
 	$(BACKEND)/.venv/bin/pre-commit install
 
+# --- docker -------------------------------------------------------------------
+# Image name and buildx builder from variables, so that parallel agents do not collide
+# (e.g. MESTOLO_IMAGE=mestolo-t02:latest make build).
+
+MESTOLO_IMAGE ?= mestolo:latest
+MESTOLO_BUILDER ?= mestolo
+MESTOLO_PLATFORMS ?= linux/amd64,linux/arm64
+MESTOLO_OCI_DEST ?= $(CURDIR)/.cache/docker/mestolo-multiarch.oci.tar
+
+build: ## Docker image for this machine's platform (MESTOLO_IMAGE, default mestolo:latest)
+	docker build --tag $(MESTOLO_IMAGE) .
+
+# The builder is a buildx "docker-container" builder named MESTOLO_BUILDER (created once,
+# remove it with `docker buildx rm <name>`); the image is exported as an OCI archive, no push.
+build-multiarch: ## amd64 + arm64 image with buildx, exported as an OCI archive (no push)
+	docker buildx inspect $(MESTOLO_BUILDER) >/dev/null 2>&1 \
+		|| docker buildx create --name $(MESTOLO_BUILDER) --driver docker-container
+	mkdir -p $(dir $(MESTOLO_OCI_DEST))
+	docker buildx build --builder $(MESTOLO_BUILDER) --platform $(MESTOLO_PLATFORMS) \
+		--output type=oci,dest=$(MESTOLO_OCI_DEST) .
+
+# --- local CI -------------------------------------------------------------------
+# `make ci`: lint, test, e2e, image build, flow_check against the container just built.
+# Ports from the environment (8080 is often busy), e.g.:
+#   MESTOLO_E2E_PORT=18100 MESTOLO_E2E_FIXTURE_PORT=18101 MESTOLO_HOST_PORT=18104 make ci
+# The container is started under the Compose project MESTOLO_CI_PROJECT (must start with
+# "mestolo") and removed at the end (also on failure or Ctrl-C), together with its volume
+# and, unless MESTOLO_CI_KEEP_IMAGE=1, the image MESTOLO_CI_IMAGE. On Linux the fixture
+# server must listen on the Docker bridge too: MESTOLO_CI_FIXTURE_BIND=0.0.0.0.
+
+MESTOLO_HOST_PORT ?= 8080
+MESTOLO_CI_IMAGE ?= mestolo-ci:latest
+MESTOLO_CI_PROJECT ?= mestolo-ci
+MESTOLO_CI_FIXTURE_BIND ?= 127.0.0.1
+MESTOLO_CI_KEEP_IMAGE ?=
+
+ci: ## lint, test, e2e, build, flow_check against the container just built
+	@echo "==> [ci 1/5] lint (ruff, mypy, eslint, tsc)"
+	@$(MAKE) --no-print-directory lint
+	@echo "==> [ci 2/5] test (pytest, vitest)"
+	@$(MAKE) --no-print-directory test
+	@echo "==> [ci 3/5] e2e (Playwright, mobile + desktop)"
+	@$(MAKE) --no-print-directory e2e
+	@echo "==> [ci 4/5] build of the image $(MESTOLO_CI_IMAGE)"
+	@$(MAKE) --no-print-directory build MESTOLO_IMAGE=$(MESTOLO_CI_IMAGE)
+	@echo "==> [ci 5/5] flow_check against the container"
+	@$(MAKE) --no-print-directory ci-container
+	@echo "==> [ci] all green"
+
+ci-container: ## flow_check against a container of the already built MESTOLO_CI_IMAGE (then removed)
+	python3 scripts/ci_container.py --image $(MESTOLO_CI_IMAGE) --project $(MESTOLO_CI_PROJECT) \
+		--port $(MESTOLO_HOST_PORT) --fixture-bind $(MESTOLO_CI_FIXTURE_BIND) \
+		$(if $(MESTOLO_CI_KEEP_IMAGE),--keep-image)
+
 # --- not available yet: these fail on purpose until their task is merged ------
 # Nothing here pretends to pass: each target prints which task brings it and exits 1.
-
-build: ## Docker image (arrives with T02)
-	@echo "make build: not available yet, the Docker image arrives with T02." >&2; exit 1
-
-build-multiarch: ## amd64 + arm64 image with buildx (arrives with T02)
-	@echo "make build-multiarch: not available yet, it arrives with T02." >&2; exit 1
-
-ci: ## lint, test, e2e, build, flow_check against the container (arrives with T02)
-	@echo "make ci: not available yet, local CI arrives with T02 (it needs T03 too)." >&2; exit 1
 
 seed-demo: ## Demo data (arrives with T53)
 	@echo "make seed-demo: not available yet, demo data arrive with T53." >&2; exit 1
