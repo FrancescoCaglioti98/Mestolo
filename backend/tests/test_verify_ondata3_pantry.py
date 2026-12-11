@@ -3,9 +3,8 @@ fine ondata", point 7; PIANO.md §4.8 and §1: "in doubt the estimate is lower, 
 higher"; a product never becomes "finished" without an explicit answer).
 
 Each test tries to make the estimate claim more than is safe, or to reach "finished" /
-"to buy" without an explicit answer. The tests marked ``xfail(strict=True)`` reproduce
-problems reported in the wave-3 verdict: they fail today; once the problem is fixed they
-pass, ``strict`` turns that into a failure and the marker must be removed.
+"to buy" without an explicit answer. Tests 3 and 4 reproduced the problems of the wave-3
+verdict (FIX-2, FIX-3) as ``xfail(strict=True)``; the marker was removed with the fix.
 """
 
 from datetime import date, timedelta
@@ -133,11 +132,6 @@ def test_fresh_past_its_shelf_life_or_with_an_ignored_card_is_not_carried_over()
 # --- 3. D9: a "q.b." use must not make the estimate higher than option (a) -----------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="wave-3 verdict: with D9 (b) a 'q.b.' use keeps the confidence high, so the next "
-    "purchase carries the whole previous amount although an unknown quantity was used",
-)
 def test_to_taste_uses_never_make_the_estimate_higher_than_option_a() -> None:
     """D9 (PIANO.md §0) says option (b) "non alza mai la stima". Salt: 1 kg bought, two
     dinners with "sale q.b.", 1 kg bought again. Under (a) the estimate is 1 kg (the
@@ -159,11 +153,6 @@ def test_to_taste_uses_never_make_the_estimate_higher_than_option_a() -> None:
 # --- 4. "sta finendo" gives an upper bound, not a quantity to carry -------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="wave-3 verdict: after 'running_low' the cap (LOW_FRACTION x usual_package, an "
-    "upper bound) is carried into the next purchase with high confidence",
-)
 def test_running_low_then_purchase_does_not_carry_the_upper_bound() -> None:
     """Rule 5 caps the estimate at ``LOW_FRACTION * usual_package`` after "Sta finendo":
     the code itself calls it "an upper bound, not a quantity". The usual flow is "Sta
