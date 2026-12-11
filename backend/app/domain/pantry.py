@@ -1,0 +1,654 @@
+"""Pantry estimate (PIANO.md §4.8): pure functions, no I/O, no clock.
+
+The state of a pantry product is computed from its events (purchases, answers) and
+from the uses derived from the plan and from the cooking mode. Nothing here reads
+the database, the catalog file or the system clock: ``today`` is always an argument.
+
+Guiding rule (PIANO.md §1, LEZIONI.md §8): **in doubt the estimate is lower, never
+higher**, and a product never becomes "finished" without an explicit answer.
+
+Inputs
+    ``Product`` (the ``pantry_product`` row plus ``shelf_life_days`` and
+    ``usual_package`` from the catalog), ``Event`` (the ``pantry_event`` rows, in time
+    order, with their local day), ``Use`` (one per done meal or off-plan cooking that
+    uses the product, in the product's unit) and ``today`` (from the client).
+
+Output
+    ``PantryState`` with ``amount`` (``None`` = unknown), ``confidence``, ``status``
+    and ``reasons`` (codes for the "why" in the UI), plus the derived fields the
+    shopping list, the cards and the home need.
+
+Functions
+    ``estimate``, ``calibrate``, ``purchase_rhythm``, ``confidence``, ``needs_check``,
+    ``counts_as_to_buy``, ``shows_on_card``, ``is_expiring_soon``, ``urgent_questions``.
+"""
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from enum import StrEnum
+from itertools import pairwise
+from statistics import median
+from typing import Literal
+
+from app.domain.catalog import UsualPackage
+
+# --- constants (PIANO.md §4.8 and §0): each one is defined here and only here ------
+
+INITIAL_MARGIN = 1.15
+MARGIN_MIN = 1.0
+MARGIN_MAX = 2.0
+MARGIN_UP = 1.10
+MARGIN_DOWN = 0.95
+LOW_FRACTION = 0.2
+RHYTHM_WINDOW = 5
+RHYTHM_DUE_FACTOR = 0.9
+HIGH_DAYS = 14
+HIGH_USES = 4
+MEDIUM_DAYS = 35
+NEAR_ZERO_FRACTION = 0.25
+MAX_URGENT = 2
+EXPIRY_SOON_DAYS = 5
+TO_TASTE_USE_LOWERS_CONFIDENCE = False
+
+# --- closed sets of values ---------------------------------------------------------
+# The strings are the ones stored in the tables (``app.models.enums``, checked by a
+# test); the domain does not import the models package.
+
+Kind = Literal["fresh", "long_life"]
+Unit = Literal["g", "ml", "piece"]
+EventType = Literal[
+    "purchase",
+    "have",
+    "to_buy",
+    "finished",
+    "running_low",
+    "enough",
+    "manual_set",
+    "fresh_finished",
+    "fresh_uncertain",
+]
+EventSource = Literal["list", "bulk", "barcode", "manual", "card", "check", "question"]
+#: ``plan``: a done meal of the plan; ``cooking``: the cooking mode outside the plan.
+UseSource = Literal["plan", "cooking"]
+Confidence = Literal["high", "medium", "low"]
+#: Fresh products: ``in_casa|incerto|finito|sconosciuto``; long-life products:
+#: ``ok|basso|finito|sconosciuto`` (codes of PIANO.md §4.8, translated by the UI).
+Status = Literal["in_casa", "incerto", "finito", "sconosciuto", "ok", "basso"]
+StockState = Literal["ok", "running_low", "finished"]
+#: ``none``: enough; ``check``: "Controlla prima di uscire"; ``buy``: to buy.
+CheckDecision = Literal["none", "check", "buy"]
+#: Explicit answer still in force since the last alignment.
+ExplicitAnswer = Literal["to_buy", "finished"]
+
+
+class Reason(StrEnum):
+    """Codes that explain a state or a question (the UI translates them)."""
+
+    NEVER_SEEN = "never_seen"
+    PURCHASED = "purchased"
+    PURCHASED_USUAL_PACKAGE = "purchased_usual_package"
+    PURCHASED_UNKNOWN_AMOUNT = "purchased_unknown_amount"
+    CARRIED_OVER = "carried_over"
+    ANSWERED_HAVE = "answered_have"
+    ANSWERED_ENOUGH = "answered_enough"
+    ANSWERED_TO_BUY = "answered_to_buy"
+    ANSWERED_FINISHED = "answered_finished"
+    MANUAL_SET = "manual_set"
+    RUNNING_LOW = "running_low"
+    CARD_IGNORED = "card_ignored"
+    UNKNOWN_USE = "unknown_use"
+    ESTIMATE_ZERO = "estimate_zero"
+    MANY_USES = "many_uses"
+    NOT_RECENT = "not_recent"
+    STALE = "stale"
+    RHYTHM_DUE = "rhythm_due"
+    SHELF_LIFE_PASSED = "shelf_life_passed"
+    EXPIRED = "expired"
+    NEEDED_SOON = "needed_soon"
+
+
+_CONFIDENCE_RANK: dict[Confidence, int] = {"low": 0, "medium": 1, "high": 2}
+
+# Events that fix a quantity (rule 1): after one of them the uses start again.
+_ALIGNING: frozenset[EventType] = frozenset(
+    {"purchase", "have", "enough", "manual_set", "to_buy", "finished", "fresh_finished"}
+)
+
+
+# --- inputs and outputs ------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Product:
+    """A pantry product: the ``pantry_product`` row plus catalog data.
+
+    ``margin`` is the stored per-product margin (``INITIAL_MARGIN`` for a new
+    product, then changed only by ``calibrate``). ``usual_package`` is used only if
+    its unit is the product's unit.
+    """
+
+    item_key: str
+    kind: Kind
+    is_stock: bool
+    unit: Unit
+    margin: float
+    shelf_life_days: int
+    usual_package: UsualPackage | None = None
+    expires_on: date | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Event:
+    """A ``pantry_event``. ``on`` is its **local** day (the service converts ``at``).
+
+    ``amount`` is in the product's unit. For ``have``/``enough`` it is the quantity
+    needed until Sunday when the answer was given (``None`` if nothing quantified).
+    """
+
+    type: EventType
+    on: date
+    amount: float | None = None
+    source: EventSource = "manual"
+
+
+@dataclass(frozen=True, slots=True)
+class Use:
+    """One done meal (or off-plan cooking) that uses the product.
+
+    ``amount`` is the recipe dose scaled to the meal's servings, in the product's
+    unit; ``None`` when the line does not convert (incompatible unit) or is "q.b."
+    (then ``to_taste`` is true).
+    """
+
+    on: date
+    amount: float | None
+    source: UseSource = "plan"
+    to_taste: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class PantryState:
+    """Estimated state of one product on ``today`` (PIANO.md §4.8, "Uscita")."""
+
+    item_key: str
+    kind: Kind
+    is_stock: bool
+    amount: float | None
+    confidence: Confidence
+    status: Status
+    reasons: tuple[Reason, ...] = ()
+    stock_state: StockState = "ok"
+    #: Explicit "to buy" / "finished" answer still in force (only these lead to ``buy``).
+    answer: ExplicitAnswer | None = None
+    rhythm_due: bool = False
+    #: Amount fixed by the last alignment (``A + carried`` after a purchase).
+    reference_amount: float | None = None
+    aligned_on: date | None = None
+    last_purchase_on: date | None = None
+    #: Last day an urgent question about the product was answered.
+    last_question_on: date | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class UrgentQuestion:
+    """A question for the home (answers: Abbastanza / Sta finendo / Finito)."""
+
+    item_key: str
+    reason: Reason
+
+
+# --- small pure helpers --------------------------------------------------------------
+
+
+def clamp_margin(margin: float) -> float:
+    """The margin always stays in ``[MARGIN_MIN, MARGIN_MAX]`` (rule 3)."""
+    return min(MARGIN_MAX, max(MARGIN_MIN, margin))
+
+
+def min_confidence(*levels: Confidence) -> Confidence:
+    """The lowest of the given confidence levels."""
+    return min(levels, key=lambda level: _CONFIDENCE_RANK[level])
+
+
+def confidence_rank(level: Confidence) -> int:
+    """``low`` < ``medium`` < ``high`` as 0, 1, 2 (for comparisons)."""
+    return _CONFIDENCE_RANK[level]
+
+
+def purchase_rhythm(purchases: Iterable[date]) -> float | None:
+    """Median of the days between the last ``RHYTHM_WINDOW`` purchases (rule 6).
+
+    Purchases on the same day count once (one shopping trip). ``None`` with fewer
+    than two purchase days.
+    """
+    days = sorted(set(purchases))[-RHYTHM_WINDOW:]
+    if len(days) < 2:
+        return None
+    return float(median((later - earlier).days for earlier, later in pairwise(days)))
+
+
+def is_rhythm_due(purchases: Iterable[date], today: date) -> bool:
+    """Days since the last purchase ≥ ``RHYTHM_DUE_FACTOR`` * rhythm (rule 6)."""
+    days = sorted(set(purchases))
+    rhythm = purchase_rhythm(days)
+    if rhythm is None:
+        return False
+    return (today - days[-1]).days >= RHYTHM_DUE_FACTOR * rhythm
+
+
+def confidence(
+    days_since_alignment: int, uses_since: int, unknown_uses: int, rhythm_due: bool
+) -> Confidence:
+    """Confidence over time (rule 7).
+
+    ``high`` within ``HIGH_DAYS`` days and ``HIGH_USES`` uses of the alignment, with no
+    unknown use and the purchase rhythm not due; ``medium`` up to ``MEDIUM_DAYS``
+    days; otherwise ``low``. An unknown use always gives ``low`` (rule 2: better to
+    ask than to invent).
+    """
+    if unknown_uses > 0:
+        return "low"
+    if days_since_alignment <= HIGH_DAYS and uses_since <= HIGH_USES and not rhythm_due:
+        return "high"
+    if days_since_alignment <= MEDIUM_DAYS:
+        return "medium"
+    return "low"
+
+
+def calibrate(
+    margin: float, estimate_before: float | None, answer: EventType, need: float | None = None
+) -> float:
+    """New margin after an answer (rule 4).
+
+    ``finished``/``fresh_finished``/``to_buy`` while the estimate said there was at
+    least what was needed (and more than nothing) → ``* MARGIN_UP``; ``have``/``enough``
+    while the estimate was zero or below the need → ``* MARGIN_DOWN``; otherwise
+    unchanged. An unknown estimate teaches nothing. Always within the bounds.
+    """
+    current = clamp_margin(margin)
+    if estimate_before is None:
+        return current
+    required = need if need is not None and need > 0 else 0.0
+    if answer in ("finished", "fresh_finished", "to_buy"):
+        if estimate_before > 0 and estimate_before >= required:
+            return clamp_margin(current * MARGIN_UP)
+    elif answer in ("have", "enough") and (estimate_before <= 0 or estimate_before < required):
+        return clamp_margin(current * MARGIN_DOWN)
+    return current
+
+
+def is_expiring_soon(product: Product, today: date) -> bool:
+    """The product expires within ``EXPIRY_SOON_DAYS`` (D4), or has expired."""
+    if product.expires_on is None:
+        return False
+    return (product.expires_on - today).days <= EXPIRY_SOON_DAYS
+
+
+# --- the estimate ----------------------------------------------------------------------
+
+
+class _Fold:
+    """Running state while the timeline is replayed (private, mutable on purpose)."""
+
+    __slots__ = (
+        "aligned_on",
+        "amount",
+        "answer",
+        "base",
+        "present",
+        "reasons",
+        "reference",
+        "running_low",
+        "uncertain",
+        "unknown_uses",
+        "uses",
+    )
+
+    def __init__(self) -> None:
+        self.aligned_on: date | None = None
+        self.amount: float | None = None
+        self.reference: float | None = None
+        self.base: Confidence = "low"
+        self.answer: ExplicitAnswer | None = None
+        self.uses = 0
+        self.unknown_uses = 0
+        self.running_low = False
+        self.uncertain = False
+        # "I have it" said on a zero estimate without a quantity: present until a use.
+        self.present = False
+        self.reasons: list[Reason] = []
+
+    def align(
+        self,
+        on: date,
+        amount: float | None,
+        base: Confidence,
+        reason: Reason,
+        answer: ExplicitAnswer | None = None,
+    ) -> None:
+        self.aligned_on = on
+        self.amount = amount
+        self.reference = amount
+        self.base = base
+        self.answer = answer
+        self.uses = 0
+        self.unknown_uses = 0
+        self.running_low = False
+        self.uncertain = False
+        self.present = False
+        self.reasons = [reason]
+
+    def zero_estimate(self) -> bool:
+        """The estimate reached zero without an explicit answer (rule 10)."""
+        return (
+            self.answer is None
+            and not self.present
+            and self.amount is not None
+            and self.amount <= 0
+        )
+
+
+def _usual_amount(product: Product) -> float | None:
+    package = product.usual_package
+    if package is None or package.unit != product.unit or package.amount <= 0:
+        return None
+    return package.amount
+
+
+def _shelf_life_passed(product: Product, fold: _Fold, day: date) -> bool:
+    if product.kind != "fresh" or fold.aligned_on is None or fold.answer is not None:
+        return False
+    return (day - fold.aligned_on).days >= product.shelf_life_days
+
+
+def _is_expired(product: Product, day: date) -> bool:
+    return product.expires_on is not None and product.expires_on < day
+
+
+def _confidence_on(
+    product: Product, fold: _Fold, purchases: Sequence[date], day: date
+) -> Confidence:
+    """Confidence of the running state on ``day`` (also used for ``carried``, rule 1)."""
+    if fold.aligned_on is None:
+        return "low"
+    days = max(0, (day - fold.aligned_on).days)
+    level = min_confidence(
+        fold.base,
+        confidence(days, fold.uses, fold.unknown_uses, is_rhythm_due(purchases, day)),
+    )
+    if (
+        fold.uncertain
+        or fold.zero_estimate()
+        or _is_expired(product, day)
+        or _shelf_life_passed(product, fold, day)
+    ):
+        return "low"
+    return level
+
+
+def _apply_event(product: Product, fold: _Fold, event: Event, purchases: list[date]) -> None:
+    amount = None if event.amount is None else max(0.0, event.amount)
+    kind = event.type
+    if kind == "purchase":
+        before = _confidence_on(product, fold, purchases, event.on)
+        if amount is not None:
+            carried = fold.amount if before == "high" and fold.amount is not None else 0.0
+            fold.align(event.on, amount + carried, "high", Reason.PURCHASED)
+            if carried > 0:
+                fold.reasons.append(Reason.CARRIED_OVER)
+        elif product.kind == "fresh":
+            fold.align(event.on, None, "high", Reason.PURCHASED)
+        elif (package := _usual_amount(product)) is not None:
+            fold.align(event.on, package, "medium", Reason.PURCHASED_USUAL_PACKAGE)
+        else:
+            fold.align(event.on, None, "medium", Reason.PURCHASED_UNKNOWN_AMOUNT)
+        purchases.append(event.on)
+    elif kind in ("have", "enough"):
+        # "I have it": at least what was needed (rule 5). On a zero estimate with no
+        # quantity it stays zero but "present" (not "low") until the next use, so
+        # the uses after the answer can still bring it back to "low".
+        known = [value for value in (fold.amount, amount) if value is not None]
+        reason = Reason.ANSWERED_HAVE if kind == "have" else Reason.ANSWERED_ENOUGH
+        fold.align(event.on, max(known) if known else None, "medium", reason)
+        fold.present = fold.amount is not None and fold.amount <= 0
+    elif kind == "manual_set":
+        fold.align(
+            event.on, amount if amount is not None else fold.amount, "medium", Reason.MANUAL_SET
+        )
+    elif kind == "to_buy":
+        fold.align(event.on, 0.0, "high", Reason.ANSWERED_TO_BUY, answer="to_buy")
+    elif kind in ("finished", "fresh_finished"):
+        fold.align(event.on, 0.0, "high", Reason.ANSWERED_FINISHED, answer="finished")
+    elif kind == "running_low":
+        package = _usual_amount(product)
+        base = package if package is not None else fold.reference
+        cap = LOW_FRACTION * base if base is not None else None
+        # min(unknown, cap) stays unknown: the cap is an upper bound, not a quantity.
+        if fold.amount is not None and cap is not None:
+            fold.amount = min(fold.amount, cap)
+        fold.running_low = True
+        fold.reasons.append(Reason.RUNNING_LOW)
+    else:  # fresh_uncertain: a card ignored (or the user is unsure)
+        fold.uncertain = True
+        fold.reasons.append(Reason.CARD_IGNORED)
+
+
+def _apply_use(fold: _Fold, use: Use, margin: float) -> None:
+    if fold.aligned_on is None:
+        return  # nothing to scale before the first alignment
+    fold.uses += 1
+    if use.amount is None:
+        if TO_TASTE_USE_LOWERS_CONFIDENCE or not use.to_taste:
+            fold.unknown_uses += 1
+        return
+    if use.amount > 0:
+        fold.present = False
+    if fold.amount is not None:
+        fold.amount = max(0.0, fold.amount - max(0.0, use.amount) * margin)
+
+
+def _status(product: Product, fold: _Fold, today: date) -> Status:
+    fresh = product.kind == "fresh"
+    if fold.answer == "finished":
+        return "finito"
+    if fold.aligned_on is None:
+        if fold.running_low:
+            return "incerto" if fresh else "basso"
+        if fold.uncertain and fresh:
+            return "incerto"
+        return "sconosciuto"
+    zero = fold.zero_estimate()
+    if fresh:
+        uncertain = (
+            fold.answer is not None
+            or fold.uncertain
+            or fold.running_low
+            or zero
+            or _shelf_life_passed(product, fold, today)
+            or _is_expired(product, today)
+        )
+        return "incerto" if uncertain else "in_casa"
+    if fold.answer is not None or fold.running_low or zero:
+        return "basso"
+    return "ok"
+
+
+def _degradation_reasons(
+    product: Product, fold: _Fold, purchases: Sequence[date], today: date
+) -> list[Reason]:
+    reasons: list[Reason] = []
+    if fold.aligned_on is None:
+        return [Reason.NEVER_SEEN]
+    days = (today - fold.aligned_on).days
+    if fold.unknown_uses > 0:
+        reasons.append(Reason.UNKNOWN_USE)
+    if fold.zero_estimate():
+        reasons.append(Reason.ESTIMATE_ZERO)
+    if fold.uses > HIGH_USES:
+        reasons.append(Reason.MANY_USES)
+    if days > MEDIUM_DAYS:
+        reasons.append(Reason.STALE)
+    elif days > HIGH_DAYS:
+        reasons.append(Reason.NOT_RECENT)
+    if is_rhythm_due(purchases, today):
+        reasons.append(Reason.RHYTHM_DUE)
+    if _shelf_life_passed(product, fold, today):
+        reasons.append(Reason.SHELF_LIFE_PASSED)
+    if _is_expired(product, today):
+        reasons.append(Reason.EXPIRED)
+    return reasons
+
+
+def _stock_state(fold: _Fold) -> StockState:
+    if fold.answer == "finished":
+        return "finished"
+    if fold.answer == "to_buy" or fold.running_low:
+        return "running_low"
+    return "ok"
+
+
+def estimate(
+    product: Product, events: Sequence[Event], uses: Sequence[Use], today: date
+) -> PantryState:
+    """State of ``product`` on ``today`` from its events and uses (PIANO.md §4.8).
+
+    The timeline is replayed by day; on the same day the events come first (in the
+    given order) and the uses after them, so a use is never lost before a purchase
+    of the same day (the lower estimate). Each use after the alignment removes
+    ``amount * margin`` (rule 2); the amount never goes below zero and never becomes
+    "finished" without an explicit answer (rule 10).
+    """
+    margin = clamp_margin(product.margin)
+    timeline: list[tuple[date, int, int, Event | Use]] = [
+        (event.on, 0, index, event) for index, event in enumerate(events)
+    ]
+    timeline += [(use.on, 1, index, use) for index, use in enumerate(uses)]
+    timeline.sort(key=lambda entry: (entry[0], entry[1], entry[2]))
+
+    fold = _Fold()
+    purchases: list[date] = []
+    last_question_on: date | None = None
+    for _, _, _, entry in timeline:
+        if isinstance(entry, Event):
+            _apply_event(product, fold, entry, purchases)
+            if entry.source == "question":
+                last_question_on = entry.on
+        else:
+            _apply_use(fold, entry, margin)
+
+    reasons = list(
+        dict.fromkeys(fold.reasons + _degradation_reasons(product, fold, purchases, today))
+    )
+    return PantryState(
+        item_key=product.item_key,
+        kind=product.kind,
+        is_stock=product.is_stock,
+        amount=fold.amount,
+        confidence=_confidence_on(product, fold, purchases, today),
+        status=_status(product, fold, today),
+        reasons=tuple(reasons),
+        stock_state=_stock_state(fold),
+        answer=fold.answer,
+        rhythm_due=is_rhythm_due(purchases, today),
+        reference_amount=fold.reference,
+        aligned_on=fold.aligned_on,
+        last_purchase_on=max(purchases) if purchases else None,
+        last_question_on=last_question_on,
+    )
+
+
+# --- decisions for the list, the cards and the home -------------------------------------
+
+
+def needs_check(state: PantryState, need: float | None) -> CheckDecision:
+    """What the shopping list does with a product (rule 11, PIANO.md §4.6, §4.7).
+
+    ``need`` is the quantity needed until Sunday in the product's unit; ``None``
+    means "needed without a quantity" (q.b., unconvertible line) and ``0`` "not
+    needed by any meal" (stocks are still checked: rhythm, "sta finendo", finished).
+
+    In doubt the more prudent answer wins: between ``none`` and ``check`` it is
+    ``check``; ``buy`` only after an explicit answer (finished, to buy, running low).
+    A never-seen product gives ``check``: D3 (``UNSEEN_RULE``) is applied by the list.
+    """
+    needed = need is None or need > 0
+    if not needed and not state.is_stock:
+        return "none"
+    if state.answer is not None or state.status == "finito":
+        return "buy"
+    if state.is_stock and state.stock_state != "ok":
+        return "buy"
+    if state.is_stock and state.rhythm_due:
+        return "check"
+    if not needed:
+        return "none"
+    if state.status in ("sconosciuto", "incerto", "basso") or state.confidence == "low":
+        return "check"
+    if state.amount is None:
+        # Present with an unknown quantity: enough for a fresh product (rule 8) or for
+        # a line without quantity; a quantity can't be promised.
+        return "none" if state.kind == "fresh" or need is None else "check"
+    if need is not None and state.amount < need:
+        return "check"
+    return "none"
+
+
+def counts_as_to_buy(decision: CheckDecision) -> bool:
+    """A ``check`` item without an answer is bought: in doubt, buy (PIANO.md §4.7)."""
+    return decision != "none"
+
+
+def shows_on_card(state: PantryState) -> bool:
+    """A fresh product appears as a chip on the meal card (PIANO.md §4.9, rule 9).
+
+    Fresh products without a quantity always; with a quantity only when the estimate
+    is at most ``NEAR_ZERO_FRACTION`` of the amount fixed by the last alignment.
+    Never once "finished".
+    """
+    if state.kind != "fresh" or state.status == "finito":
+        return False
+    if state.amount is None:
+        return True
+    reference = state.reference_amount
+    return reference is None or state.amount <= NEAR_ZERO_FRACTION * reference
+
+
+def urgent_questions(
+    states: Mapping[str, PantryState],
+    needs_next_day: Mapping[str, float | None],
+    stock: Mapping[str, PantryState],
+    today: date,
+) -> tuple[UrgentQuestion, ...]:
+    """At most ``MAX_URGENT`` questions for the home (rule 12).
+
+    First the products needed by today's or tomorrow's meals (``needs_next_day``:
+    item → quantity, ``None`` = without a quantity) that ``needs_check`` would send
+    to "Controlla"; then the stock products whose purchase rhythm is due or whose
+    estimate is ``basso``. Products already answered today (an event with source
+    ``question``) and products with an explicit answer are skipped; each group is in
+    ``item_key`` order. Ignoring the questions changes nothing.
+    """
+
+    def askable(state: PantryState) -> bool:
+        return state.last_question_on != today and state.answer is None
+
+    questions: list[UrgentQuestion] = []
+    for key in sorted(needs_next_day):
+        state = states.get(key)
+        if state is None or not askable(state):
+            continue
+        if needs_check(state, needs_next_day[key]) == "check":
+            questions.append(UrgentQuestion(key, Reason.NEEDED_SOON))
+    chosen = {question.item_key for question in questions}
+    for key in sorted(stock):
+        state = stock[key]
+        if key in chosen or not state.is_stock or not askable(state):
+            continue
+        if state.stock_state != "ok":
+            continue
+        if state.rhythm_due:
+            questions.append(UrgentQuestion(key, Reason.RHYTHM_DUE))
+        elif state.status == "basso":
+            questions.append(UrgentQuestion(key, Reason.ESTIMATE_ZERO))
+    return tuple(questions[:MAX_URGENT])
