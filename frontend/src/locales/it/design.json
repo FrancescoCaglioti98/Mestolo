@@ -1,0 +1,63 @@
+{
+  "title": "Design system",
+  "description": "Pagina interna di riferimento: componenti e colori di Mestolo. Le regole sono in docs/design.md.",
+  "colors": { "title": "Colori", "sample": "Aa" },
+  "buttons": {
+    "title": "Pulsanti",
+    "primary": "Principale",
+    "secondary": "Secondario",
+    "ghost": "Discreto",
+    "danger": "Elimina",
+    "loading": "Salvataggio",
+    "icon": "Aggiungi"
+  },
+  "chips": {
+    "title": "Chip",
+    "neutral": "Primo",
+    "accent": "Da provare",
+    "success": "In casa",
+    "warning": "Controlla",
+    "danger": "Finito",
+    "info": "Veloce",
+    "filter": "Preferite"
+  },
+  "card": {
+    "title": "Card",
+    "recipe": "Pasta alla norma",
+    "meta": "Primo · 40 minuti"
+  },
+  "input": {
+    "title": "Campi di testo",
+    "label": "Nome della ricetta",
+    "hint": "Come comparirà nel ricettario.",
+    "errorLabel": "Porzioni",
+    "error": "Scrivi un numero maggiore di zero."
+  },
+  "tabs": {
+    "title": "Schede",
+    "ingredients": "Ingredienti",
+    "steps": "Procedimento",
+    "ingredientsText": "Melanzane, pomodoro, ricotta salata.",
+    "stepsText": "Friggi le melanzane e condisci la pasta."
+  },
+  "stepper": { "title": "Stepper" },
+  "overlays": {
+    "title": "Fogli, dialoghi e notifiche",
+    "openSheet": "Apri un foglio",
+    "sheetTitle": "Aggiungi al piano",
+    "sheetDescription": "Su telefono sale dal basso, su computer è un pannello a destra.",
+    "sheetBody": "Il contenuto scorre; le azioni restano in fondo.",
+    "confirm": "Conferma",
+    "openDialog": "Apri un dialogo",
+    "dialogTitle": "Eliminare la ricetta?",
+    "dialogDescription": "Una decisione breve, con le azioni in fondo.",
+    "showToast": "Mostra una notifica",
+    "toastTitle": "Ricetta salvata",
+    "toastUndone": "Annullato"
+  },
+  "empty": {
+    "title": "Stato vuoto e caricamento",
+    "emptyTitle": "Nessuna ricetta",
+    "emptyDescription": "Uno stato vuoto dice perché la lista è vuota e propone il passo successivo."
+  }
+}

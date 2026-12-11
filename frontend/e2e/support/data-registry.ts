@@ -31,6 +31,7 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
   'smoke.spec.ts': { weeks: [], names: [] },
   'network-isolation.spec.ts': { weeks: [], names: [] },
   'harness.spec.ts': { weeks: ['2027-01-04'], names: [] },
+  'shell.spec.ts': { weeks: [], names: [] },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;

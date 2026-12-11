@@ -5,29 +5,34 @@ import type { ReactElement } from 'react';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 
 import { buildRoutes } from '../app/router';
+import { ToastProvider } from '../components/ui';
 
 function testQueryClient(): QueryClient {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
 
-/** Render a component with the app providers (query client, router). */
+/** Render a component with the app providers (query client, toasts, router). */
 export function renderUi(ui: ReactElement): RenderResult & { user: ReturnType<typeof userEvent.setup> } {
   const user = userEvent.setup();
   const result = render(
     <QueryClientProvider client={testQueryClient()}>
-      <MemoryRouter>{ui}</MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter>{ui}</MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   );
   return { ...result, user };
 }
 
-/** Render the whole app (layout + feature routes) at `path`. */
+/** Render the whole app (shell + feature routes) at `path`. */
 export function renderApp(path: string) {
   const user = userEvent.setup();
   const router = createMemoryRouter(buildRoutes(), { initialEntries: [path] });
   const result = render(
     <QueryClientProvider client={testQueryClient()}>
-      <RouterProvider router={router} />
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
   return { ...result, user, router };

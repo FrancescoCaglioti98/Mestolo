@@ -101,6 +101,43 @@ Risposta `200`: un `Ingredient`. Id sconosciuto → `404`:
 { "detail": { "code": "ingredient_not_found", "params": { "id": "unicorn_meat" } } }
 ```
 
+## Impostazioni (T04)
+
+Le tre impostazioni di `PIANO.md` §3 ("Impostazioni"), lette e cambiate dal **menu impostazioni** della barra di navigazione (non è una voce, `PIANO.md` §5.1). Tipi e default stanno solo in `AppSettings` di `app/services/settings.py` (T05). Non dipendono da "oggi".
+
+### Oggetto `Settings`
+
+```json
+{ "household_size": 2, "language": "it", "bring_list": null, "bring_available": false }
+```
+
+- `household_size`: persone di casa, intero da 1 a `MAX_SERVINGS` (99, `app/domain/limits.py`; lo stesso massimo dello stepper delle porzioni nel frontend, `src/lib/limits.ts`). Default 1. È il default di `meal_slot.people` (T20).
+- `language`: `it|en`, lingua della UI. Default `it`. Il client la applica all'avvio (la copia in `localStorage` serve solo a disegnare la prima schermata già nella lingua giusta).
+- `bring_list`: nome della lista di Bring! a cui inviare la spesa (T43), oppure `null` (non scelta).
+- `bring_available`: **sola lettura**, vero se sul server sono impostate entrambe le variabili d'ambiente `BRING_EMAIL` e `BRING_PASSWORD` (non vuote). Senza credenziali la riga della lista nel menu e il pulsante "Invia a Bring!" (T43) non si vedono. Le credenziali non compaiono mai nella risposta.
+
+### `GET /api/settings`
+
+Risposta `200`: un `Settings` (i default se nessuna impostazione è mai stata scritta).
+
+### `PATCH /api/settings`
+
+Cambia solo le chiavi presenti nel corpo (una o più tra `household_size`, `language`, `bring_list`); le altre restano come sono. Risposta `200`: il `Settings` aggiornato.
+
+```json
+{ "household_size": 3 }
+```
+
+- `bring_list`: il testo viene ripulito dagli spazi ai lati; `""` o `null` = nessuna lista.
+- Corpo con una chiave sconosciuta (anche `bring_available`) o un valore del tipo sbagliato (es. `"household_size": "tre"`) → `422` nel formato standard di FastAPI.
+- Valore fuori dal dominio (`household_size` < 1 o > 99, `language` diversa da `it`/`en`) → `400`, nulla viene salvato:
+
+  ```json
+  { "detail": { "code": "invalid_setting", "params": { "key": "household_size" } } }
+  ```
+
+- Il client, dopo la risposta, chiama `invalidateKitchen` (le persone di casa sono il default dei pasti; piano, spesa e home dipendono dal piano).
+
 ## Tipi di dominio condivisi (contratto interno, orchestratore, prima dell'ondata 3)
 
 Non è un'API HTTP: è il contratto tra i moduli puri di `backend/app/domain/` che partono in parallelo (T07 parser, T08 porzioni e quantità, poi T10, T40). Definito in `backend/app/domain/types.py`; i campi si aggiungono **solo in modo additivo**, con un default.

@@ -1,0 +1,63 @@
+{
+  "title": "Design system",
+  "description": "Internal reference page: components and colours of Mestolo. The rules are in docs/design.md.",
+  "colors": { "title": "Colours", "sample": "Aa" },
+  "buttons": {
+    "title": "Buttons",
+    "primary": "Primary",
+    "secondary": "Secondary",
+    "ghost": "Ghost",
+    "danger": "Delete",
+    "loading": "Saving",
+    "icon": "Add"
+  },
+  "chips": {
+    "title": "Chips",
+    "neutral": "First course",
+    "accent": "To try",
+    "success": "At home",
+    "warning": "Check",
+    "danger": "Finished",
+    "info": "Quick",
+    "filter": "Favourites"
+  },
+  "card": {
+    "title": "Card",
+    "recipe": "Pasta alla norma",
+    "meta": "First course · 40 minutes"
+  },
+  "input": {
+    "title": "Text fields",
+    "label": "Recipe name",
+    "hint": "How it will appear in the recipe book.",
+    "errorLabel": "Servings",
+    "error": "Enter a number greater than zero."
+  },
+  "tabs": {
+    "title": "Tabs",
+    "ingredients": "Ingredients",
+    "steps": "Method",
+    "ingredientsText": "Aubergines, tomato, ricotta salata.",
+    "stepsText": "Fry the aubergines and dress the pasta."
+  },
+  "stepper": { "title": "Stepper" },
+  "overlays": {
+    "title": "Sheets, dialogs and notifications",
+    "openSheet": "Open a sheet",
+    "sheetTitle": "Add to the plan",
+    "sheetDescription": "On a phone it slides up from the bottom, on a computer it is a panel on the right.",
+    "sheetBody": "The content scrolls; the actions stay at the bottom.",
+    "confirm": "Confirm",
+    "openDialog": "Open a dialog",
+    "dialogTitle": "Delete the recipe?",
+    "dialogDescription": "A short decision, with the actions at the bottom.",
+    "showToast": "Show a notification",
+    "toastTitle": "Recipe saved",
+    "toastUndone": "Undone"
+  },
+  "empty": {
+    "title": "Empty state and loading",
+    "emptyTitle": "No recipes",
+    "emptyDescription": "An empty state says why the list is empty and offers the next step."
+  }
+}
