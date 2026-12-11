@@ -1,0 +1,132 @@
+{
+  "meal": {
+    "lunch": "Pranzo",
+    "dinner": "Cena"
+  },
+  "mealRef": "{{day}} · {{meal}}",
+  "kind": {
+    "empty": "Da decidere",
+    "recipe": "Ricetta",
+    "leftover": "Avanzi",
+    "free": "Libero",
+    "out": "Fuori casa"
+  },
+  "week": {
+    "days": "Giorni della settimana",
+    "previous": "Settimana precedente",
+    "next": "Settimana successiva",
+    "current": "Questa settimana",
+    "today": "Oggi",
+    "updating": "Aggiornamento…",
+    "loadError": "Non è stato possibile caricare il piano.",
+    "retry": "Riprova"
+  },
+  "slot": {
+    "leftoverOf": "Avanzi: {{title}}",
+    "people_one": "{{count}} persona",
+    "people_other": "{{count}} persone"
+  },
+  "people": {
+    "label": "Persone a tavola",
+    "decrease": "Una persona in meno",
+    "increase": "Una persona in più"
+  },
+  "servings": {
+    "label": "Porzioni da cucinare"
+  },
+  "guests": {
+    "label": "Ospiti (facoltativo)",
+    "list": "Nomi degli ospiti",
+    "add": "Nome di un ospite",
+    "placeholder": "Aggiungi un nome",
+    "addButton": "Aggiungi il nome",
+    "remove": "Togli {{name}}",
+    "suggestions": "Nomi già usati",
+    "suggest": "Aggiungi {{name}}"
+  },
+  "picker": {
+    "search": "Cerca una ricetta",
+    "results": "Ricette",
+    "noResults": "Nessuna ricetta trovata.",
+    "empty": "Il ricettario è vuoto.",
+    "error": "Non è stato possibile caricare le ricette.",
+    "more": "Cerca per vedere le altre ricette."
+  },
+  "sheet": {
+    "openRecipe": "Apri",
+    "changeRecipe": "Cambia",
+    "leftoverFrom": "Dal pasto di {{meal}}",
+    "leftoversFrom": "Oppure mangia gli avanzi di",
+    "leftoverOption": "{{title}} ({{meal}})",
+    "kinds": "Nessun pasto da cucinare",
+    "kindsHint": "Libero: niente da cucinare. Fuori casa: mangi fuori.",
+    "clear": "Togli dal piano"
+  },
+  "leftovers": {
+    "spare_one": "Avanza {{count}} porzione",
+    "spare_other": "Avanzano {{count}} porzioni",
+    "put": "Metti negli avanzi",
+    "putTo": "Metti negli avanzi: {{meal}}",
+    "putHint": "Un tocco: {{meal}}. Tieni premuto per scegliere un altro pasto.",
+    "done": "Avanzi messi a {{meal}}",
+    "chooseTitle": "Dove metti gli avanzi?",
+    "noTarget": "Nessun pasto libero dove metterli prima che scadano."
+  },
+  "skip": {
+    "mark": "Saltato",
+    "markFor": "Saltato: {{meal}}",
+    "skipped": "Saltato",
+    "undo": "Annulla",
+    "undoFor": "Annulla saltato: {{meal}}",
+    "hint": "Un pasto saltato non conta per la dispensa né per le statistiche.",
+    "skippedHint": "Saltato: non conta per la dispensa né per le statistiche. Tocca di nuovo per annullare."
+  },
+  "issue": {
+    "origin_changed": "Avanzi da sistemare: il pasto d'origine è cambiato.",
+    "origin_skipped": "Avanzi da sistemare: il pasto d'origine è stato saltato.",
+    "not_enough_servings": "Avanzi da sistemare: le porzioni avanzate non bastano più.",
+    "help": "Scegli una ricetta per questo pasto oppure togli gli avanzi.",
+    "clear": "Togli gli avanzi",
+    "flagged_one": "{{count}} pasto di avanzi da sistemare",
+    "flagged_other": "{{count}} pasti di avanzi da sistemare"
+  },
+  "repeat": {
+    "open": "Ripeti una settimana",
+    "title": "Ripeti una settimana passata",
+    "description": "I pasti vanno negli spazi vuoti della settimana {{week}}, stesso giorno e pasto.",
+    "weeks": "Settimane passate",
+    "empty": "Nessuna settimana passata da ripetere.",
+    "meals_one": "{{count}} pasto",
+    "meals_other": "{{count}} pasti",
+    "others_one": " e un'altra",
+    "others_other": " e altre {{count}}",
+    "done_one": "Copiato {{count}} pasto",
+    "done_other": "Copiati {{count}} pasti",
+    "none": "Nessuno spazio vuoto da riempire"
+  },
+  "move": {
+    "done": "Pasto spostato a {{meal}}"
+  },
+  "add": {
+    "open": "Aggiungi al piano",
+    "title": "Aggiungi al piano",
+    "description": "Scegli il pasto: i prossimi 14.",
+    "done": "Aggiunta al piano: {{meal}}"
+  },
+  "errors": {
+    "generic": "Non è stato possibile salvare. Riprova.",
+    "recipe_not_found": "La ricetta non esiste più.",
+    "slot_not_found": "Il pasto non esiste più: ricarica il piano.",
+    "slot_not_skippable": "Solo un pasto con una ricetta può essere saltato.",
+    "skip_out_of_range": "Si può segnare saltato solo un pasto di oggi o dei 7 giorni prima.",
+    "leftovers_need_recipe": "Gli avanzi vengono solo da un pasto con una ricetta.",
+    "no_leftovers_of_leftovers": "Niente avanzi di avanzi.",
+    "origin_skipped": "Il pasto è saltato: non ci sono avanzi.",
+    "target_not_empty": "Quel pasto non è più vuoto.",
+    "target_out_of_range": "Gli avanzi si possono mangiare fino a {{until}}.",
+    "not_enough_servings": "Avanzano {{spare}} porzioni, ne servono {{people}}.",
+    "no_slot_for_leftovers": "Nessun pasto vuoto prima di {{until}}.",
+    "same_week": "Scegli un'altra settimana.",
+    "week_not_monday": "Settimana non valida."
+  }
+}

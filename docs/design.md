@@ -24,6 +24,7 @@ Riferimento per chi costruisce le schermate di Mestolo. Le regole di prodotto so
 | Menu impostazioni | `frontend/src/features/settings/` (`SettingsMenu`, `SavedLanguage`, `api.ts`), namespace `settings` |
 | Limiti condivisi con l'API | `frontend/src/lib/limits.ts` (`MAX_SERVINGS`, uguale a `backend/app/domain/limits.py`) |
 | Ricettario (T11) | `frontend/src/features/recipes/` (lista, scheda, editor `RecipeForm`), namespace `recipes`; `src/lib/recipeText.ts` (durate e temperature nei passaggi), `src/lib/today.ts` (`localToday()` per `?today=`), `src/lib/useDebouncedValue.ts` |
+| Piano (T21) | `frontend/src/features/plan/` (`PlanPage` con settimana e griglia, `SlotCard`, `SlotSheet`, `RecipePicker`, `RepeatWeekSheet`, `AddToPlanSheet` usato dalla scheda ricetta), namespace `plan`; dati e cache in `api.ts` (`planKeys`, `applySlots`, mutazioni con `planMutationKey`), messaggi d'errore dai codici dell'API in `format.ts` |
 | Pagine segnaposto | `frontend/src/app/PlaceholderPage.tsx`, usata da `features/<sezione>/routes.tsx` |
 | Pagina di riferimento | `frontend/src/features/design/` → `/design` |
 | Helper di test | `frontend/src/test/render.tsx` (`renderUi`, `renderApp`); E2E: `e2e/support/toast.ts` |
