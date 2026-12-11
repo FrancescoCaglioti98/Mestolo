@@ -32,7 +32,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}', 'eslint-rules/**/*.test.js'],
+    // e2e/support/*.test.ts: unit tests of the pure E2E helpers (data registry, tap log).
+    include: ['src/**/*.test.{ts,tsx}', 'eslint-rules/**/*.test.js', 'e2e/support/**/*.test.ts'],
     restoreMocks: true,
   },
 });

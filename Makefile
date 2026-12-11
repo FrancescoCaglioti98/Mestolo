@@ -18,7 +18,7 @@ BACKEND := backend
 FRONTEND := frontend
 
 .PHONY: help install dev lint lint-backend lint-frontend test test-backend test-frontend \
-	format e2e build build-multiarch ci flow-check seed-demo precommit hooks
+	format e2e e2e-install build build-multiarch ci flow-check seed-demo precommit hooks
 
 help: ## List the available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -65,6 +65,21 @@ test-backend: $(BACKEND)/.venv
 test-frontend: $(FRONTEND)/node_modules
 	cd $(FRONTEND) && npm run --silent test
 
+# E2E: Playwright builds the SPA and starts its own servers (scripts/e2e_server.py and a
+# static server for the fixture pages) on MESTOLO_E2E_PORT / MESTOLO_E2E_FIXTURE_PORT
+# (defaults 8765 / 8766). Example: MESTOLO_E2E_PORT=18100 MESTOLO_E2E_FIXTURE_PORT=18101 make e2e
+e2e: install e2e-install ## Playwright, mobile + desktop (dedicated server, temporary data dir)
+	cd $(FRONTEND) && npm run --silent e2e
+
+e2e-install: $(FRONTEND)/node_modules ## Download Playwright's Chromium into the user cache (once)
+	cd $(FRONTEND) && npm run --silent e2e:install
+
+# Acceptance test via API against a live instance (make dev, the container, ...).
+# Example: MESTOLO_FLOW_BASE_URL=http://127.0.0.1:18101 make flow-check
+# Extra options: FLOW_CHECK_ARGS="--wait 30 --fixture-host host.docker.internal"
+flow-check: ## Acceptance test via API (scripts/flow_check) against MESTOLO_FLOW_BASE_URL
+	python3 scripts/flow_check $(FLOW_CHECK_ARGS)
+
 format: $(BACKEND)/.venv ## Apply ruff fixes and formatting (backend and scripts)
 	cd $(BACKEND) && uv run --locked ruff check --fix . ../scripts
 	cd $(BACKEND) && uv run --locked ruff format . ../scripts
@@ -77,12 +92,6 @@ hooks: $(BACKEND)/.venv ## Install the git pre-commit hook
 
 # --- not available yet: these fail on purpose until their task is merged ------
 # Nothing here pretends to pass: each target prints which task brings it and exits 1.
-
-e2e: ## Playwright, mobile + desktop (arrives with T03)
-	@echo "make e2e: not available yet, the Playwright harness arrives with T03." >&2; exit 1
-
-flow-check: ## Acceptance test via API against a live instance (arrives with T03)
-	@echo "make flow-check: not available yet, scripts/flow_check arrives with T03." >&2; exit 1
 
 build: ## Docker image (arrives with T02)
 	@echo "make build: not available yet, the Docker image arrives with T02." >&2; exit 1
