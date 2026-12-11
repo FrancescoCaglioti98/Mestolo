@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · FIX-2…FIX-5 mergiati; ondata 4 in corso (T10, T24, T40)
+Ultimo aggiornamento: 2026-12-11 · ondata 4: T40 mergiato; T10, T24 in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -23,7 +23,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T30 | Stima della dispensa: dominio | 3 | T06 | mergiato | `task/T30-dispensa-dominio` | merge `2be0eeb`: `make lint test` verdi sul branch e su `main` (pytest 618, Vitest 128); copertura `pantry.py` 100%. Nuova decisione di prodotto **D9** (q.b. non abbassa la fiducia) in `PIANO.md` §0. Vedi `docs/pr/T30.md` |
 | T10 | API ricette | 4 | T05, T07, T08 | in corso | `task/T10-api-ricette` | |
 | T24 | Proponimi: dominio | 4 | T01 | in corso | `task/T24-proponimi-dominio` | |
-| T40 | Lista della spesa: dominio | 4 | T30, T08, T07 | consegnato | `task/T40-spesa-dominio` | `build_list` in `app/domain/shopping.py` (contratto in `docs/API.md`, "Lista della spesa: dominio"); `make lint test` verde (pytest 672, Vitest 128); copertura `shopping.py` 100%. Nessuna nuova decisione in §0. Vedi `docs/pr/T40.md` |
+| T40 | Lista della spesa: dominio | 4 | T30, T08, T07 | mergiato | `task/T40-spesa-dominio` | merge `98b318b`: `make lint test` verdi sul branch e su `main` (pytest 672, Vitest 128); copertura `shopping.py` 100%. Vedi `docs/pr/T40.md` |
 | T11 | UI ricettario | 5 | T10, T04 | da fare | | |
 | T20 | API del piano e avanzi | 5 | T10, T05 | da fare | | |
 | T12 | Import da link | 6 | T10, T11 | da fare | | |
