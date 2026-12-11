@@ -31,7 +31,9 @@
     "label": "Nome della ricetta",
     "hint": "Come comparirà nel ricettario.",
     "errorLabel": "Porzioni",
-    "error": "Scrivi un numero maggiore di zero."
+    "error": "Scrivi un numero maggiore di zero.",
+    "textareaLabel": "Ingredienti",
+    "textareaHint": "Incolla un ingrediente per riga."
   },
   "tabs": {
     "title": "Schede",

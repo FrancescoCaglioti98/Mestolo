@@ -1,0 +1,158 @@
+{
+  "title": "Recipes",
+  "new": "New recipe",
+  "search": {
+    "label": "Search by name or ingredient",
+    "placeholder": "Search: lasagna, courgettes…"
+  },
+  "filters": {
+    "label": "Quick filters",
+    "favorite": "Favourites",
+    "to_try": "To try",
+    "quick": "Quick",
+    "never_cooked": "Never cooked",
+    "clear": "Clear filters"
+  },
+  "categories": {
+    "appetizer": "Starter",
+    "first_course": "First course",
+    "main_course": "Main course",
+    "single_course": "One-dish meal",
+    "side_dish": "Side dish",
+    "dessert": "Dessert",
+    "other": "Other"
+  },
+  "difficulty": {
+    "easy": "Easy",
+    "medium": "Medium",
+    "hard": "Hard"
+  },
+  "time": {
+    "minutes": "{{minutes}} min",
+    "hours": "{{hours}} h",
+    "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "total": "Total time",
+    "split": "Prep {{prep}} · cooking {{cook}}"
+  },
+  "list": {
+    "updating": "Updating…",
+    "loadError": "The recipes could not be loaded.",
+    "retry": "Try again",
+    "results": "Recipes found"
+  },
+  "empty": {
+    "title": "Your recipe book is empty",
+    "description": "Write your first recipe: paste ingredients and steps, Mestolo recognises the rest.",
+    "write": "Write a recipe"
+  },
+  "noResults": {
+    "title": "No recipes found",
+    "description": "Try another word or clear some filters."
+  },
+  "badges": {
+    "favorite": "Favourite",
+    "to_try": "To try"
+  },
+  "detail": {
+    "back": "All recipes",
+    "actions": "Quick actions",
+    "favorite": "Favourite",
+    "edit": "Edit",
+    "more": "More actions",
+    "markToTry": "Mark as to try",
+    "unmarkToTry": "No longer to try",
+    "toTryHint": "Recipes to try come first in the proposals until you cook them.",
+    "delete": "Delete recipe",
+    "photoAlt": "Photo of {{title}}",
+    "ingredients": "Ingredients",
+    "steps": "Method",
+    "stepsServingsNote_one": "The quantities in the steps are for {{count}} serving.",
+    "stepsServingsNote_other": "The quantities in the steps are for {{count}} servings.",
+    "optional": "optional",
+    "noIngredients": "No ingredients.",
+    "noSteps": "No steps.",
+    "notes": "Notes",
+    "history": "History",
+    "timesCooked_one": "Cooked {{count}} time",
+    "timesCooked_other": "Cooked {{count}} times",
+    "neverCooked": "Never cooked",
+    "lastCooked": "Last time: {{date}}",
+    "liked": "Liked: {{count}}",
+    "disliked": "Disliked: {{count}}",
+    "stars_one": "{{avg}} stars out of 5 ({{count}} vote)",
+    "stars_other": "{{avg}} stars out of 5 ({{count}} votes)",
+    "updating": "Updating…",
+    "flagError": "Change not saved. Try again.",
+    "notFound": "Recipe not found",
+    "notFoundDescription": "Maybe it was deleted.",
+    "loadError": "The recipe could not be loaded."
+  },
+  "delete": {
+    "title": "Delete “{{title}}”?",
+    "futureMeals_one": "{{count}} planned meal will become empty.",
+    "futureMeals_other": "{{count}} planned meals will become empty.",
+    "noFutureMeals": "It is not in any planned meal.",
+    "confirm": "Delete",
+    "done": "Recipe deleted",
+    "error": "The recipe could not be deleted. Try again."
+  },
+  "editor": {
+    "newTitle": "New recipe",
+    "editTitle": "Edit recipe",
+    "title": "Title",
+    "titleRequired": "Write a title.",
+    "category": "Category",
+    "categoryRequired": "Choose a category.",
+    "tags": "Tags",
+    "tagInput": "New tag",
+    "tagHint": "Type and press Enter. Tap a tag to remove it.",
+    "addTag": "Add tag",
+    "removeTag": "Remove the tag {{tag}}",
+    "suggestedTags": "Tags already used",
+    "servings": "Servings",
+    "prep": "Preparation (minutes)",
+    "cook": "Cooking (minutes)",
+    "minutesInvalid": "A number of minutes from 0 to 1440.",
+    "difficulty": "Difficulty",
+    "photo": "Photo",
+    "choosePhoto": "Choose a photo",
+    "changePhoto": "Change photo",
+    "removePhoto": "Remove the photo",
+    "photoPreview": "Photo preview",
+    "ingredients": "Ingredients",
+    "ingredientsHint": "One ingredient per line. Sections: “## Name” or “For the filling:”.",
+    "steps": "Method",
+    "stepsHint": "One step per line. Sections: “## Name” or a line ending with “:”.",
+    "notes": "Notes",
+    "preview": "What Mestolo recognises",
+    "previewEmpty": "Paste the ingredients: here you see quantity and recognised ingredient line by line.",
+    "previewHint": "Tap the ingredient of a line to correct it.",
+    "previewUpdating": "Updating…",
+    "previewError": "Preview not available.",
+    "unrecognized": "not recognised",
+    "correct": "Correct the ingredient of “{{line}}”",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Recipe saved",
+    "saveError": "The recipe could not be saved: check the fields and try again.",
+    "loadError": "The recipe could not be loaded."
+  },
+  "correct": {
+    "title": "Ingredient of “{{line}}”",
+    "description": "The choice applies to every recipe with this line.",
+    "search": "Search the catalog",
+    "none": "None (stays not recognised)",
+    "current": "current",
+    "noResults": "No catalog entry with this name.",
+    "saved": "Correction saved for every recipe",
+    "error": "Correction not saved. Try again.",
+    "line_without_name": "This line has no name to correct."
+  },
+  "photoErrors": {
+    "photo_too_large": "The photo is too large (10 MB at most).",
+    "unsupported_photo_type": "Format not supported: use JPEG, PNG, WebP or GIF.",
+    "invalid_photo": "The photo file is damaged.",
+    "photo_failed": "The photo could not be uploaded.",
+    "savedWithout": "Recipe saved, but without the new photo."
+  }
+}

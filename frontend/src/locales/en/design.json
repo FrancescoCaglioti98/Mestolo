@@ -31,7 +31,9 @@
     "label": "Recipe name",
     "hint": "How it will appear in the recipe book.",
     "errorLabel": "Servings",
-    "error": "Enter a number greater than zero."
+    "error": "Enter a number greater than zero.",
+    "textareaLabel": "Ingredients",
+    "textareaHint": "Paste one ingredient per line."
   },
   "tabs": {
     "title": "Tabs",
