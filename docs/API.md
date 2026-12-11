@@ -111,7 +111,7 @@ Le tre impostazioni di `PIANO.md` §3 ("Impostazioni"), lette e cambiate dal **m
 { "household_size": 2, "language": "it", "bring_list": null, "bring_available": false }
 ```
 
-- `household_size`: persone di casa, intero da 1 a `MAX_SERVINGS` (99, `app/domain/limits.py`; lo stesso massimo dello stepper delle porzioni nel frontend, `src/lib/limits.ts`). Default 1. È il default di `meal_slot.people` (T20).
+- `household_size`: persone di casa, intero da 1 a `MAX_SERVINGS` (99, `app/domain/limits.py`; lo stesso massimo dello stepper delle porzioni nel frontend, `src/lib/limits.ts`). Default 1. È il default di `meal_slot.people` (T20): cambiandolo, gli slot vuoti che avevano ancora il vecchio default lo seguono (sezione "Piano").
 - `language`: `it|en`, lingua della UI. Default `it`. Il client la applica all'avvio (la copia in `localStorage` serve solo a disegnare la prima schermata già nella lingua giusta).
 - `bring_list`: nome della lista di Bring! a cui inviare la spesa (T43), oppure `null` (non scelta).
 - `bring_available`: **sola lettura**, vero se sul server sono impostate entrambe le variabili d'ambiente `BRING_EMAIL` e `BRING_PASSWORD` (non vuote). Senza credenziali la riga della lista nel menu e il pulsante "Invia a Bring!" (T43) non si vedono. Le credenziali non compaiono mai nella risposta.
