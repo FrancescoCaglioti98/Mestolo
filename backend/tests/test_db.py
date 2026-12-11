@@ -123,11 +123,12 @@ def test_session_dep_gives_one_session_per_request(
         from app.models.shopping import Aisle
 
         router = APIRouter()
-        SEEN: list[int] = []
+        # Strong references, not id(): a freed session's address can be reused.
+        SEEN: list[object] = []
 
         @router.get("/aisles")
         def aisles(session: SessionDep) -> list[str]:
-            SEEN.append(id(session))
+            SEEN.append(session)
             return [a.key for a in session.exec(select(Aisle).order_by(Aisle.position)).all()]
         """,
     )
@@ -137,7 +138,7 @@ def test_session_dep_gives_one_session_per_request(
     assert first.status_code == 200
     assert first.json()[:3] == ["produce", "bakery", "meat"]
     seen = importlib.import_module(f"{api_pkg.__name__}.aisles").SEEN
-    assert len(seen) == 2 and seen[0] != seen[1]
+    assert len(seen) == 2 and seen[0] is not seen[1]
 
 
 # --- datetimes -------------------------------------------------------------------------
