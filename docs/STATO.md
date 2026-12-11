@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 5: T11 mergiato; T20 in corso. Dopo l'ondata 5 (verifica inclusa) pausa su richiesta del proprietario
+Ultimo aggiornamento: 2026-12-11 · ondata 5 mergiata (T11, T20); verifica dell'ondata 5 in corso, poi pausa su richiesta del proprietario
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -25,7 +25,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T24 | Proponimi: dominio | 4 | T01 | mergiato | `task/T24-proponimi-dominio` | merge `ed5b633`: `make lint test` verdi sul branch e su `main`; copertura `proposals.py` 100%. Vedi `docs/pr/T24.md` |
 | T40 | Lista della spesa: dominio | 4 | T30, T08, T07 | mergiato | `task/T40-spesa-dominio` | merge `98b318b`: `make lint test` verdi sul branch e su `main` (pytest 672, Vitest 128); copertura `shopping.py` 100%. Vedi `docs/pr/T40.md` |
 | T11 | UI ricettario | 5 | T10, T04 | mergiato | `task/T11-ui-ricettario` | merge `096b122`: `make lint test e2e` verdi sul branch e su `main` (pytest 865, Vitest 165, E2E 26); E2E passi 1–2 (UI). Vedi `docs/pr/T11.md` |
-| T20 | API del piano e avanzi | 5 | T10, T05 | consegnato | `task/T20-api-piano` | dopo `git merge main` (con T11): `make lint test` verde (pytest 961, Vitest 165), `make e2e` 26; nessuna migrazione; flow_check passi 4, 8, 9 (API). Vedi `docs/pr/T20.md` |
+| T20 | API del piano e avanzi | 5 | T10, T05 | mergiato | `task/T20-api-piano` | merge `2a2b784`: `make lint test e2e` verdi sul branch e su `main` (pytest 961, Vitest 165, E2E 26); flow_check: parte API dei passi 4, 8, 9. Vedi `docs/pr/T20.md` |
 | T12 | Import da link | 6 | T10, T11 | da fare | | |
 | T21 | UI del piano | 6 | T20, T11, T04 | da fare | | |
 | T31 | Dispensa: API e pagina | 6 | T30, T20, T05, T04 | da fare | | |
