@@ -1,9 +1,10 @@
-"""Quantities of the shopping list (T08, PIANO.md §4.6): how much is needed, and how to say it.
+"""The shopping list (PIANO.md §4.6, §4.7): quantities (T08) and the list itself (T40).
 
-Pure functions, no I/O. This module knows **how much** of each ingredient the planned
-meals need and how to express it; **what** enters the list (pantry states, D3
-``UNSEEN_RULE``, "Controlla prima di uscire", stock items, manual items, ``build_list``)
-is built on top of it by T40.
+Pure functions, no I/O, no clock: "today" is always an argument. Points 1 to 4 (T08) know
+**how much** of each ingredient the planned meals need and how to express it; point 5
+(T40, ``build_list``) decides **what** enters the list from the plan, the pantry states
+(``app.domain.pantry``), D3 (``UNSEEN_RULE``), stock products, manual items, the cart
+of the day and the aisles. The list is never stored: it is built at every read.
 
 1. ``shopping_lines``: each line of a planned recipe scaled to the meal's servings with
    **the** scaling function of the project (``app.domain.scaling``), keeping the
@@ -25,17 +26,24 @@ is built on top of it by T40.
 4. ``prefill_quantity``: the quantity proposed when an item is checked off (§4.6,
    "Spunta"): the need rounded up to whole pieces, purchase units or packages
    ("4 zucchine", "1 kg"), with the same amount in the product unit for the pantry.
+5. ``build_list``: the horizon (``today`` → Sunday, ``meals_in_horizon``), the need of
+   those meals, the decision of each item (``decide``: pantry state through
+   ``pantry.needs_check``, D3, unrecognized lines, "q.b."), stock products, manual
+   items, the cart, the quantity to buy (``to_buy_amounts``: the difference when the
+   pantry holds a trusted part), "a cosa serve" and the grouping by aisle.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date, timedelta
 from enum import StrEnum
-from typing import Protocol
+from typing import Literal, Protocol
 
 from app.domain.catalog import Ingredient, normalize
+from app.domain.pantry import CheckDecision, Kind, PantryState, needs_check
 from app.domain.scaling import (
     EPSILON,
     MASS_VOLUME_UNITS,
@@ -574,4 +582,430 @@ def prefill_quantity(ingredient: Ingredient, amounts: Sequence[Amount]) -> Prefi
     total = round_up_total(need, unit)
     return Prefill(
         IndicativeQuantity(QuantityKind.AMOUNT, round_quantity(total, unit)), total, unit
+    )
+
+
+# --- 5. the list (T40) ------------------------------------------------------------------
+
+#: D3 (PIANO.md §0): a product **never seen** by the pantry and needed by a planned
+#: recipe. Fresh → to buy; long-life → "Controlla prima di uscire". The one place to
+#: change the decision.
+UNSEEN_RULE: Mapping[Kind, CheckDecision] = {"fresh": "buy", "long_life": "check"}
+
+#: Never in the list from the plan or the pantry: tap water is recognized in recipes but
+#: never bought (T06). A manual item still enters (the user asked for it).
+NEVER_SHOPPED: frozenset[IngredientId] = frozenset({"water"})
+
+#: The only kind of slot whose recipe adds to the list (leftovers, free, out add nothing).
+RECIPE_SLOT = "recipe"
+
+#: Order of the two meals of a day in "a cosa serve".
+_MEAL_ORDER: Mapping[str, int] = {"lunch": 0, "dinner": 1}
+
+#: Where an item is shown: ``buy`` (to buy, by aisle), ``check`` ("Controlla prima di
+#: uscire", on top), ``cart`` ("Nel carrello": ticked today, struck through at the end).
+Section = Literal["buy", "check", "cart"]
+
+
+@dataclass(frozen=True, slots=True)
+class PlannedMeal:
+    """One slot of the plan, as the service reads it (T41).
+
+    ``kind`` is the ``meal_slot.kind`` code; only ``recipe`` slots add to the list.
+    ``cooked`` is true when the slot has ``cooked_at`` (cooked with the cooking mode):
+    such a meal is done even on the day itself. ``lines`` are the recipe lines as
+    saved (``ParsedLine``); optional lines are left out by ``aggregate``.
+    """
+
+    slot_id: SlotId
+    on: date
+    meal: str
+    kind: str
+    recipe_title: str = ""
+    recipe_servings: int = 1
+    servings: int = 1
+    lines: tuple[ParsedLine, ...] = ()
+    skipped: bool = False
+    cooked: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ManualItem:
+    """A ``shopping_manual_item`` still open (or ticked today, then also in the cart)."""
+
+    id: int
+    label: str
+    ingredient_id: IngredientId | None = None
+    aisle: str = FALLBACK_AISLE
+
+    @property
+    def key(self) -> str:
+        return item_key(self.ingredient_id, self.label)
+
+
+@dataclass(frozen=True, slots=True)
+class ItemUse:
+    """ "A cosa serve": one meal that uses the item and how much ("risotto (mar) 400 g").
+
+    ``amounts`` are the meal's quantities rounded **up** for display (none if "q.b.");
+    ``to_taste`` is true when the meal uses the item without a quantity.
+    """
+
+    slot_id: SlotId
+    on: date
+    meal: str
+    recipe_title: str
+    amounts: tuple[DisplayQuantity, ...]
+    to_taste: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ListItem:
+    """One item of the list, identified by ``key`` (``item_key``: tick, cart, aisle).
+
+    - ``quantity``: what to buy, indicative and rounded up; when the pantry holds a
+      trusted part of the need, the difference (PIANO.md §4.6);
+    - ``needed``: what the meals need until Sunday (shown in "Controlla", §4.7);
+    - ``prefill``: the quantity proposed when the item is ticked (``None``: no amount,
+      the purchase is recorded without a quantity);
+    - ``uses``: "a cosa serve", by date and meal;
+    - ``manual_ids``: the manual items behind this item (empty if none);
+    - ``need_amount``: the exact need until Sunday in the product unit (``None``: not
+      quantified), the ``amount`` of a "ce l'ho" event and the ``need`` of
+      ``pantry.calibrate`` when "Controlla" is answered.
+    """
+
+    key: str
+    label: str
+    ingredient_id: IngredientId | None
+    aisle: str
+    section: Section
+    quantity: tuple[IndicativeQuantity, ...] = ()
+    needed: tuple[IndicativeQuantity, ...] = ()
+    prefill: Prefill | None = None
+    uses: tuple[ItemUse, ...] = ()
+    manual_ids: tuple[int, ...] = ()
+    need_amount: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class AisleGroup:
+    """The items to buy of one aisle, by label."""
+
+    aisle: str
+    items: tuple[ListItem, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ShoppingList:
+    """The list of one day (always derived: ``build_list`` at every read).
+
+    ``check`` is "Controlla prima di uscire" (on top, in aisle order); ``aisles`` the
+    items to buy grouped by aisle in the user's order; ``cart`` the items ticked today.
+    """
+
+    check: tuple[ListItem, ...]
+    aisles: tuple[AisleGroup, ...]
+    cart: tuple[ListItem, ...]
+
+    @property
+    def to_buy(self) -> tuple[ListItem, ...]:
+        """The items to buy, in aisle order (without "Controlla")."""
+        return tuple(item for group in self.aisles for item in group.items)
+
+    @property
+    def items_to_buy(self) -> tuple[ListItem, ...]:
+        """Items to buy **including** "Controlla" items without an answer (PIANO.md §4.7:
+        in doubt, buy): what "Invia a Bring!" sends and "Ho fatto la spesa" proposes.
+
+        An answered item is no longer in ``check``: "ce l'ho" removes it, "da comprare"
+        moves it to ``to_buy``; so every item still in ``check`` is unanswered.
+        """
+        return self.check + self.to_buy
+
+
+def week_bounds(day: date) -> tuple[date, date]:
+    """Monday and Sunday of the week of ``day`` (week = Monday to Sunday)."""
+    monday = day - timedelta(days=day.weekday())
+    return monday, monday + timedelta(days=6)
+
+
+def horizon(today: date) -> tuple[date, date]:
+    """First and last day of the list: ``today`` → Sunday of the week of ``today``.
+
+    On Monday the horizon is the whole new week (PIANO.md §4.6, "Orizzonte").
+    """
+    return today, week_bounds(today)[1]
+
+
+def meals_in_horizon(meals: Iterable[PlannedMeal], today: date) -> tuple[PlannedMeal, ...]:
+    """The meals whose recipe the list must buy for: ``recipe`` slots from ``today`` to
+    Sunday, not skipped and not done yet (a meal of today is done only if cooked)."""
+    first, last = horizon(today)
+    return tuple(
+        meal
+        for meal in meals
+        if meal.kind == RECIPE_SLOT
+        and not meal.skipped
+        and not meal.cooked
+        and first <= meal.on <= last
+    )
+
+
+def plan_need(meals: Iterable[PlannedMeal], catalog: ShoppingCatalog) -> tuple[NeedEntry, ...]:
+    """The need of ``meals`` (all of them: filter with ``meals_in_horizon`` first)."""
+    lines: list[ShoppingLine] = []
+    for meal in meals:
+        lines.extend(
+            shopping_lines(meal.slot_id, meal.lines, catalog, meal.recipe_servings, meal.servings)
+        )
+    return aggregate(lines, catalog)
+
+
+def _product_need(entry: NeedEntry, ingredient: Ingredient | None) -> float | None:
+    """The need in the product unit, or ``None`` (only "q.b." or unconvertible lines)."""
+    if ingredient is None or not entry.amounts:
+        return None
+    first = entry.amounts[0]
+    return first.quantity if first.unit == ingredient.default_unit else None
+
+
+def _unconverted(entry: NeedEntry, ingredient: Ingredient | None) -> tuple[Amount, ...]:
+    """The amounts of the entry that are not in the product unit."""
+    if _product_need(entry, ingredient) is None:
+        return entry.amounts
+    return entry.amounts[1:]
+
+
+def is_never_seen(state: PantryState | None) -> bool:
+    """No state, or a state never aligned by a purchase or an answer (D3)."""
+    return state is None or state.status == "sconosciuto"
+
+
+def decide(
+    entry: NeedEntry, ingredient: Ingredient | None, state: PantryState | None
+) -> CheckDecision:
+    """What the list does with an item needed by the planned meals (PIANO.md §4.6).
+
+    - not recognized and unknown to the pantry → ``buy`` (with its original text);
+    - never seen by the pantry → D3 (``UNSEEN_RULE``), by the pantry's or the
+      catalog's kind;
+    - otherwise ``pantry.needs_check`` with the need in the product unit (``None`` for
+      "q.b." lines: they enter only according to the pantry state). When part of the
+      need cannot be converted and the pantry has a quantity, "enough" is not certain:
+      ``check``.
+    """
+    if state is None and ingredient is None:
+        return "buy"
+    if is_never_seen(state):
+        kind: Kind = state.kind if state is not None else _kind(ingredient)
+        return UNSEEN_RULE[kind]
+    assert state is not None
+    decision = needs_check(state, _product_need(entry, ingredient))
+    if decision == "none" and state.amount is not None and _unconverted(entry, ingredient):
+        return "check"
+    return decision
+
+
+def _kind(ingredient: Ingredient | None) -> Kind:
+    """The catalog's kind (validated at startup: ``fresh`` or ``long_life``)."""
+    assert ingredient is not None
+    return "fresh" if ingredient.kind == "fresh" else "long_life"
+
+
+def _trusted_amount(state: PantryState | None) -> float | None:
+    """What the pantry surely holds, or ``None`` when its estimate cannot be used to
+    buy less: unknown, uncertain, low, finished, answered, or low confidence."""
+    if (
+        state is None
+        or state.amount is None
+        or state.amount <= EPSILON
+        or state.answer is not None
+        or state.status not in ("in_casa", "ok")
+        or state.confidence == "low"
+    ):
+        return None
+    return state.amount
+
+
+def to_buy_amounts(
+    entry: NeedEntry, ingredient: Ingredient | None, state: PantryState | None
+) -> tuple[Amount, ...]:
+    """The exact amounts to buy: the need, minus what the pantry trustedly holds.
+
+    Only the amount in the product unit is reduced. If the pantry seems to hold all of
+    it (the item is in the list only because the estimate is not sure), the whole
+    need is bought: in doubt, buy (PIANO.md §4.7).
+    """
+    need = _product_need(entry, ingredient)
+    held = _trusted_amount(state)
+    if need is None or held is None or ingredient is None:
+        return entry.amounts
+    rest = need - held
+    if rest <= EPSILON:
+        return entry.amounts
+    return (Amount(rest, ingredient.default_unit), *entry.amounts[1:])
+
+
+def _uses(entry: NeedEntry, meals: Mapping[SlotId, PlannedMeal]) -> tuple[ItemUse, ...]:
+    uses = [
+        ItemUse(
+            slot_id=origin.slot_id,
+            on=meals[origin.slot_id].on,
+            meal=meals[origin.slot_id].meal,
+            recipe_title=meals[origin.slot_id].recipe_title,
+            amounts=tuple(display_total(a.quantity, a.unit) for a in origin.amounts),
+            to_taste=origin.to_taste,
+        )
+        for origin in entry.origins
+        if origin.slot_id in meals
+    ]
+    return tuple(sorted(uses, key=lambda use: (use.on, _MEAL_ORDER.get(use.meal, 2), use.slot_id)))
+
+
+@dataclass(slots=True)
+class _Draft:
+    """An item while the list is built (private, mutable on purpose)."""
+
+    key: str
+    label: str
+    ingredient_id: IngredientId | None
+    aisle: str
+    decision: CheckDecision
+    quantity: tuple[IndicativeQuantity, ...] = ()
+    needed: tuple[IndicativeQuantity, ...] = ()
+    prefill: Prefill | None = None
+    uses: tuple[ItemUse, ...] = ()
+    manual_ids: tuple[int, ...] = ()
+    need_amount: float | None = None
+
+
+def _need_draft(
+    entry: NeedEntry,
+    catalog: ShoppingCatalog,
+    state: PantryState | None,
+    meals: Mapping[SlotId, PlannedMeal],
+) -> _Draft:
+    ingredient = catalog.get(entry.ingredient_id) if entry.ingredient_id else None
+    amounts = to_buy_amounts(entry, ingredient, state)
+    return _Draft(
+        key=entry.key,
+        label=entry.label,
+        ingredient_id=entry.ingredient_id,
+        aisle=entry.aisle,
+        decision=decide(entry, ingredient, state),
+        quantity=indicative_quantity(ingredient, amounts),
+        needed=indicative_quantity(ingredient, entry.amounts),
+        prefill=prefill_quantity(ingredient, amounts) if ingredient is not None else None,
+        uses=_uses(entry, meals),
+        need_amount=_product_need(entry, ingredient),
+    )
+
+
+def _bare_draft(key: str, catalog: ShoppingCatalog, decision: CheckDecision) -> _Draft:
+    """An item known only by its key (a stock product, a ticked item no longer needed)."""
+    ingredient = catalog.get(key)
+    if ingredient is None:
+        return _Draft(key, key, None, FALLBACK_AISLE, decision)
+    return _Draft(key, ingredient.name_it, ingredient.id, ingredient.aisle, decision)
+
+
+def _section(draft: _Draft, cart: Collection[str]) -> Section | None:
+    if draft.key in cart:
+        return "cart"
+    if draft.manual_ids or draft.decision == "buy":
+        return "buy"
+    if draft.decision == "check":
+        return "check"
+    return None
+
+
+def build_list(
+    plan_needs: Iterable[PlannedMeal],
+    pantry_states: Mapping[str, PantryState],
+    manual_items: Iterable[ManualItem],
+    today: date,
+    *,
+    catalog: ShoppingCatalog,
+    aisle_order: Sequence[str],
+    aisle_overrides: Mapping[str, str] | None = None,
+    cart: Collection[str] = frozenset(),
+) -> ShoppingList:
+    """The shopping list of ``today`` (PIANO.md §4.6 and §4.7), always derived.
+
+    - ``plan_needs``: the slots of the plan around ``today`` (at least the week of
+      ``today``); only the meals of ``meals_in_horizon`` count;
+    - ``pantry_states``: ``pantry.estimate`` of every pantry product, by ``item_key``
+      (a missing key = never seen by the pantry);
+    - ``manual_items``: the open manual items (always to buy);
+    - ``aisle_order``: the aisles in the user's order; ``aisle_overrides``:
+      ``item_key → aisle`` for the items moved by the user;
+    - ``cart``: the ``item_key`` ticked today ("Nel carrello"): shown in ``cart``
+      whatever the plan says, so a ticked item never disappears the same day.
+
+    An item enters when the planned meals need it and the pantry says ``buy`` or
+    ``check`` (``decide``); stock products "sta finendo"/finished (``buy``) or with
+    their purchase rhythm due (``check``) enter even with no meal; manual items always.
+    """
+    overrides = aisle_overrides or {}
+    meals = meals_in_horizon(plan_needs, today)
+    by_slot = {meal.slot_id: meal for meal in meals}
+
+    drafts: dict[str, _Draft] = {}
+    for entry in plan_need(meals, catalog):
+        if entry.ingredient_id in NEVER_SHOPPED:
+            continue
+        drafts[entry.key] = _need_draft(entry, catalog, pantry_states.get(entry.key), by_slot)
+
+    for key, state in sorted(pantry_states.items()):
+        if key in drafts or key in NEVER_SHOPPED or not state.is_stock:
+            continue
+        decision = needs_check(state, 0.0)
+        if decision != "none":
+            drafts[key] = _bare_draft(key, catalog, decision)
+
+    for manual in manual_items:
+        key = manual.key
+        draft = drafts.get(key)
+        if draft is None:
+            draft = _Draft(key, manual.label, manual.ingredient_id, manual.aisle, "buy")
+            drafts[key] = draft
+        draft.manual_ids = (*draft.manual_ids, manual.id)
+
+    for key in sorted(set(cart) - drafts.keys()):
+        drafts[key] = _bare_draft(key, catalog, "none")
+
+    rank = {aisle: position for position, aisle in enumerate(aisle_order)}
+
+    def order(item: ListItem) -> tuple[int, str, str, str]:
+        return (rank.get(item.aisle, len(rank)), item.aisle, item.label.casefold(), item.key)
+
+    sections: dict[Section, list[ListItem]] = {"buy": [], "check": [], "cart": []}
+    for draft in drafts.values():
+        section = _section(draft, cart)
+        if section is None:
+            continue
+        sections[section].append(
+            ListItem(
+                key=draft.key,
+                label=draft.label,
+                ingredient_id=draft.ingredient_id,
+                aisle=overrides.get(draft.key, draft.aisle),
+                section=section,
+                quantity=draft.quantity,
+                needed=draft.needed,
+                prefill=draft.prefill,
+                uses=draft.uses,
+                manual_ids=tuple(sorted(draft.manual_ids)),
+                need_amount=draft.need_amount,
+            )
+        )
+
+    groups: dict[str, list[ListItem]] = {}
+    for item in sorted(sections["buy"], key=order):
+        groups.setdefault(item.aisle, []).append(item)
+    return ShoppingList(
+        check=tuple(sorted(sections["check"], key=order)),
+        aisles=tuple(AisleGroup(aisle, tuple(items)) for aisle, items in groups.items()),
+        cart=tuple(sorted(sections["cart"], key=lambda i: (i.label.casefold(), i.key))),
     )

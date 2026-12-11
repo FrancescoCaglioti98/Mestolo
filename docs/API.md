@@ -231,3 +231,50 @@ Non è un'API HTTP: è il contratto di `backend/app/domain/proposals.py` per **T
 **Ricerca delle voglie**: testo normalizzato (minuscole, senza accenti), ogni parola della voglia deve essere l'**inizio** di una parola del testo (`zucchin` trova "zucchine"; "pesce" non trova "pesca"; "al forno" vuole entrambe le parole), come la ricerca a prefisso di §4.1.
 
 Pesi e soglie: costanti in testa al modulo (`FAVORITE`, `TO_TRY`, `WISH`/`WISH_MAX`, `INGREDIENT_TO_USE`/`INGREDIENT_TO_USE_MAX`, `LONG_WEEKDAY`/`WEEKDAY_MAX_MINUTES`, `SAME_RECIPE_IN_WEEK`, `SAME_CATEGORY_AS_PREVIOUS`, `NOISE_MAX`, `MAX_REASONS`…), definite una sola volta.
+## Lista della spesa: dominio (contratto interno, T40)
+Non è un'API HTTP: è il contratto di `build_list` in `backend/app/domain/shopping.py` per **T41** (servizio, API e UI della lista), **T43** (Bring!) e **T51** (home). Funzione pura, chiamata **a ogni lettura** della lista (niente "genera/rigenera"): T41 costruisce gli ingressi dal DB e serializza l'uscita, senza toccare il dominio.
+```python
+build_list(plan_needs, pantry_states, manual_items, today, *,
+           catalog, aisle_order, aisle_overrides=None, cart=frozenset()) -> ShoppingList
+```
+### Ingressi
+- `plan_needs: Iterable[PlannedMeal]` — gli slot del piano attorno a `today` (almeno quelli della settimana di `today`; quelli fuori orizzonte sono ignorati). `PlannedMeal(slot_id, on, meal, kind, recipe_title="", recipe_servings=1, servings=1, lines=(), skipped=False, cooked=False)`:
+  - `on` = `meal_slot.date`, `meal` = `lunch|dinner`, `kind` = `meal_slot.kind` (solo `recipe` aggiunge qualcosa);
+  - `recipe_title`, `recipe_servings` (≥ 1) e `lines` (`ParsedLine` delle righe salvate, facoltative comprese: le esclude il dominio) della ricetta; `servings` = `meal_slot.servings` (≥ 1);
+  - `cooked` = `meal_slot.cooked_at` non nullo (un pasto di oggi cucinato con la modalità cottura è "fatto").
+  - **Orizzonte** (`meals_in_horizon(meals, today)`): slot `recipe`, non `skipped`, non `cooked`, con `today ≤ on ≤ domenica` della settimana di `today` (`horizon(today)`, `week_bounds(day)`). Il lunedì entra la nuova settimana. Gli slot di avanzi, liberi, fuori e vuoti non aggiungono nulla; una bozza di Proponimi non accettata non è un pasto (`kind` resta `empty`).
+- `pantry_states: Mapping[item_key, PantryState]` — `pantry.estimate(...)` di **ogni** `pantry_product` (stessi ingressi di T31: "Stima della dispensa"), per `item_key`. Una chiave assente = mai visto dalla dispensa (D3). Le risposte di "Controlla" (`have`/`to_buy`, `source="check"`) arrivano qui come eventi: "ce l'ho" toglie la voce, "da comprare" la sposta tra quelle da comprare.
+- `manual_items: Iterable[ManualItem]` — `ManualItem(id, label, ingredient_id=None, aisle="other")` dalle righe aperte di `shopping_manual_item` (più quelle spuntate oggi, che finiscono nel carrello). Chiave = `item_key(ingredient_id, label)`.
+- `today: date` — dal client (`?today=`).
+- `catalog` — `get_catalog()`.
+- `aisle_order: Sequence[str]` — chiavi della tabella `aisle` ordinate per `position`.
+- `aisle_overrides: Mapping[item_key, aisle]` — tabella `aisle_override`.
+- `cart: Collection[item_key]` — `shopping_cart.item_key` con `date == today`.
+### Regole (PIANO.md §4.6, §4.7)
+Per ogni voce con un fabbisogno nell'orizzonte (`plan_need`: righe scalate e sommate con T08, facoltative escluse):
+| Caso | Sezione |
+|---|---|
+| `water` (`NEVER_SHOPPED`) | mai, salvo voce a mano |
+| riga non riconosciuta, senza stato di dispensa | `buy`, con il testo della riga senza quantità e unità (`label`) |
+| mai vista (`pantry_states` senza la chiave o `status == "sconosciuto"`) | **D3** `UNSEEN_RULE` per `kind` (dello stato, se c'è, altrimenti del catalogo): `fresh` → `buy`, `long_life` → `check` |
+| altrimenti | `pantry.needs_check(stato, fabbisogno nell'unità del prodotto)` (`None` per le sole righe "q.b."/pizzico): `none` → non in lista, `check`, `buy`; se una parte del fabbisogno non si converte e la dispensa ha una quantità, un `none` diventa `check` |
+Poi: le **scorte** (`is_stock`) senza fabbisogno con `needs_check(stato, 0)` ≠ `none` ("sta finendo"/finito → `buy`, ritmo superato → `check`); le **voci a mano** sempre in `buy` (una voce a mano con la stessa chiave di una voce del piano si unisce a lei e la porta in `buy`); ogni chiave di `cart` va in `cart` (anche se il piano non la chiede più: una voce spuntata non sparisce in giornata).
+### Uscita
+- `ShoppingList(check, aisles, cart)`:
+  - `check: tuple[ListItem]` — "Controlla prima di uscire", nell'ordine dei reparti;
+  - `aisles: tuple[AisleGroup(aisle, items)]` — voci da comprare raggruppate per reparto nell'ordine di `aisle_order` (reparti sconosciuti in fondo, mai persi), voci per `label`; solo reparti non vuoti;
+  - `cart: tuple[ListItem]` — "Nel carrello", per `label`;
+  - `to_buy` (proprietà): le voci di `aisles` in fila;
+  - **`items_to_buy`** (proprietà): `check + to_buy`, cioè le voci da comprare **più quelle di "Controlla" senza risposta** — è ciò che inviano "Invia a Bring!" (T43) e propone "Ho fatto la spesa" (D1).
+- `ListItem(key, label, ingredient_id, aisle, section, quantity, needed, prefill, uses, manual_ids, need_amount)`:
+  - `key`: `item_key` stabile (id del catalogo o testo normalizzato) per spunta, carrello e reparto spostato;
+  - `label`: `name_it` del catalogo (il client può usare `name_en` da `ingredient_id`), il testo della riga per le non riconosciute, il testo della voce a mano, la chiave per una scorta scritta a testo;
+  - `aisle`: override, altrimenti reparto del catalogo / della voce a mano, altrimenti `other`;
+  - `section`: `buy|check|cart`;
+  - `quantity: tuple[IndicativeQuantity]` — **da comprare**, indicativa e arrotondata per eccesso sul totale, nell'unità d'acquisto (forma JSON in "Quantità"); se la dispensa ne ha con certezza una parte (stato `in_casa`/`ok`, fiducia non `low`, nessuna risposta "finito/da comprare") la **differenza**; vuota per "q.b." e per le scorte senza fabbisogno;
+  - `needed: tuple[IndicativeQuantity]` — il fabbisogno fino a domenica (da mostrare in "Controlla", §4.7);
+  - `prefill: Prefill | None` — quantità precompilata della spunta (da `quantity`); `None` = acquisto senza quantità;
+  - `uses: tuple[ItemUse(slot_id, on, meal, recipe_title, amounts, to_taste)]` — "a cosa serve", per data e pasto; `amounts` = `DisplayQuantity` del pasto arrotondate per eccesso (vuote se "q.b.");
+  - `manual_ids`: id delle voci a mano dietro la voce (per toglierle).
+  - `need_amount: float | None` — fabbisogno esatto fino a domenica nell'unità del prodotto (`None` se non quantificato): è l'`amount` dell'evento `have` di "ce l'ho" e il `need` di `pantry.calibrate`.
+- Costanti: `UNSEEN_RULE` (D3) e `NEVER_SHOPPED` solo in `app/domain/shopping.py`.
