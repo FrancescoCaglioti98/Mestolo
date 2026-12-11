@@ -68,7 +68,7 @@ def test_brodo_vegetale_is_broth_not_stock_cube() -> None:
 
 def test_burro_di_arachidi_is_not_butter() -> None:
     assert mapped("2 cucchiai di burro di arachidi") == "peanut_butter"
-    assert mapped("burro d’arachidi") == "peanut_butter"
+    assert mapped("burro d\u2019arachidi") == "peanut_butter"
     assert mapped("burro") == "butter"
 
 
@@ -209,7 +209,7 @@ def test_alias_to_an_entry_no_longer_in_the_catalog_is_ignored() -> None:
 def test_alias_key_is_the_name_without_quantity_notes_and_markers() -> None:
     assert parse("200 g di Farina 00 (setacciata), per la base").name == "farina 00"
     assert parse("pinoli (facoltativi)").name == "pinoli"
-    assert name_key("  Burro  D’Arachidi ") == "burro d'arachidi"
+    assert name_key("  Burro  D\u2019Arachidi ") == "burro d'arachidi"
 
 
 # --- quantities and units (from the v2 parser, riuso/06) --------------------------------
@@ -230,7 +230,7 @@ def test_alias_key_is_the_name_without_quantity_notes_and_markers() -> None:
         ("1½ tazze di latte", 360, "ml", ""),
         ("¾ cup sugar", 180, "ml", ""),
         ("2-3 patate", 3, "piece", "2-3"),
-        ("2 – 3 patate", 3, "piece", "2-3"),
+        ("2 \u2013 3 patate", 3, "piece", "2-3"),
         ("1 or 2 lemons", 2, "piece", "1-2"),
         ("un paio di uova", 2, "piece", ""),
         ("mezza dozzina di uova", 6, "piece", ""),
@@ -490,7 +490,7 @@ def test_steps_round_trip_keeps_a_step_ending_with_a_colon() -> None:
 _LINE_TEXT = st.text(
     alphabet=st.characters(
         codec="utf-8",
-        exclude_characters="\n\r\x0b\x0c\x1c\x1d\x1e\x85  ",
+        exclude_characters="\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029",
     ),
     max_size=40,
 ).map(str.strip)
@@ -514,9 +514,9 @@ def test_sections_round_trip_text_structure_text(items: list[tuple[str, str]], k
 
 
 def test_clean_text_handles_fractions_dashes_and_spaces() -> None:
-    assert clean_text("1½ tazze") == "1 1/2 tazze"
-    assert clean_text("2–3 patate") == "2-3 patate"
-    assert clean_text("1⁄2 l") == "1/2 l"
+    assert clean_text("1½\xa0tazze") == "1 1/2 tazze"
+    assert clean_text("2\u20133 patate") == "2-3 patate"
+    assert clean_text("1\u20442 l") == "1/2 l"
 
 
 # --- helpers ---------------------------------------------------------------------------
