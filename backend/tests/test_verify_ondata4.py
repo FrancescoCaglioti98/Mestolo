@@ -332,12 +332,6 @@ def test_an_unrecognized_item_used_up_by_a_done_meal_is_not_trusted_as_at_home(
 # --- 5. Proponimi (T24): the wishes use the same search as the recipe book (§4.4) -----------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="wave-4 verdict: a word wish is matched as a plain prefix ('zucchine*'), while the "
-    "search of §4.1 (T10, search_prefixes) drops the final vowel ('zucchin*'): the wish "
-    "'zucchine' does not find 'Frittata di zucchina', the recipe search does",
-)
 @pytest.mark.parametrize(
     ("wish", "title"),
     [("zucchine", "Frittata di zucchina"), ("polpette", "Polpetta al sugo")],

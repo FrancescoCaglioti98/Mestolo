@@ -43,6 +43,10 @@ class Recipe(SQLModel, table=True):
     language: str
     created_at: dt.datetime = Field(default_factory=utcnow)
     updated_at: dt.datetime = Field(default_factory=utcnow, sa_column_kwargs={"onupdate": utcnow})
+    # Set when the user deletes the recipe (PIANO.md §4.1): the row, its lines and its
+    # ratings stay, so the past meals keep their recipe (statistics, pantry uses of
+    # §4.8), but the recipe is hidden everywhere (docs/DECISIONI.md, FIX-8).
+    deleted_at: dt.datetime | None = None
 
 
 class RecipeIngredient(SQLModel, table=True):

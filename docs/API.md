@@ -299,9 +299,9 @@ Preferita e da provare, le azioni rapide della scheda. Corpo con una o due chiav
 - `to_try: true` su una ricetta che non lo era imposta `to_try_since` all'ora del server; `to_try: false` lo azzera.
 - Risposta `200`: il `Recipe` aggiornato. Chiave sconosciuta o valore non booleano → `422`; ricetta inesistente → `404`.
 
-### `DELETE /api/recipes/{id}`
+### `DELETE /api/recipes/{id}?today=…`
 
-Elimina la ricetta con righe, passaggi, valutazioni e foto. **Ogni pasto del piano che la usava torna vuoto** (`kind = empty`, `recipe_id = null`, `cooked_at = null`, `skipped = false`; persone, porzioni e ospiti restano); le bozze di Proponimi che la proponevano spariscono (`draft_recipe_id = null`, `draft_reasons = []`) e il suo id esce da `draft_rejected`. Risposta `204`. Ricetta inesistente → `404`. Prima di chiedere conferma il client legge `future_meals` della ricetta.
+`today` obbligatorio (senza → `422`). Elimina la ricetta dal ricettario (FIX-8): da quel momento **non compare più** nella lista, nella ricerca, nei tag e ogni rotta su di lei (scheda, `PUT`, `PATCH`, foto, un secondo `DELETE`) risponde `404 recipe_not_found`; il file della foto si cancella. **Tornano vuoti solo i pasti annunciati dalla conferma**, cioè quelli contati da `future_meals` (slot `recipe` da `today` in avanti, non saltati e non cucinati): `kind = empty`, `recipe_id = null`, `cooked_at = null`, `skipped = false`; persone, porzioni e ospiti restano. I pasti passati, saltati o già cucinati (anche oggi) e gli slot di avanzi **conservano** la ricetta, con le sue righe e valutazioni: servono allo storico del piano e agli usi passati della dispensa (§4.8). Le bozze di Proponimi che la proponevano spariscono (`draft_recipe_id = null`, `draft_reasons = []`) e il suo id esce da `draft_rejected`. Risposta `204`. Prima di chiedere conferma il client legge `future_meals` della ricetta.
 
 ### Foto
 
@@ -438,7 +438,7 @@ Non è un'API HTTP: è il contratto di `backend/app/domain/proposals.py` per **T
 
 **Seed**: per "Proponimi" il servizio usa un seed nuovo a ogni pressione (es. `secrets.randbits(32)`), così una nuova pressione può dare una settimana diversa; per "cambia" qualunque seed va bene (le scartate si accumulano, niente alternanza).
 
-**Ricerca delle voglie**: testo normalizzato (minuscole, senza accenti), ogni parola della voglia deve essere l'**inizio** di una parola del testo (`zucchin` trova "zucchine"; "pesce" non trova "pesca"; "al forno" vuole entrambe le parole), come la ricerca a prefisso di §4.1.
+**Ricerca delle voglie**: la **stessa** della ricerca delle ricette di §4.1 (`search_prefixes`): testo normalizzato (minuscole, senza accenti), le parole di almeno 4 lettere perdono una `s` e poi una vocale finali, e ogni parola della voglia deve essere l'**inizio** di una parola del testo ("zucchine" → `zucchin` trova "zucchina"; "polpette" trova "Polpetta"; "al forno" vuole entrambe le parole). Come nel ricettario, "pesce" → `pesc` trova anche "pesche".
 
 Pesi e soglie: costanti in testa al modulo (`FAVORITE`, `TO_TRY`, `WISH`/`WISH_MAX`, `INGREDIENT_TO_USE`/`INGREDIENT_TO_USE_MAX`, `LONG_WEEKDAY`/`WEEKDAY_MAX_MINUTES`, `SAME_RECIPE_IN_WEEK`, `SAME_CATEGORY_AS_PREVIOUS`, `NOISE_MAX`, `MAX_REASONS`…), definite una sola volta.
 ## Lista della spesa: dominio (contratto interno, T40)

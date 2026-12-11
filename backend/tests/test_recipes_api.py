@@ -1,5 +1,6 @@
 """Recipe book API (T10, PIANO.md §4.1, §4.3): CRUD, servings, search, filters, stats, delete."""
 
+import datetime as dt
 from typing import Any
 
 import pytest
@@ -7,7 +8,9 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 from app.db import get_engine
+from app.domain.recipes import cooking_history
 from app.models.recipes import Rating, RecipeIngredient, RecipeStep
+from app.services import recipes as recipes_service
 from tests.recipes_helpers import (
     TODAY,
     Q,
@@ -205,7 +208,7 @@ def test_unknown_recipe_is_404_with_a_code(client: TestClient) -> None:
         response = client.request(method, f"/api/recipes/42?{Q}", **extra)
         assert response.status_code == 404
         assert response.json()["detail"] == expected
-    assert client.delete("/api/recipes/42").json()["detail"] == expected
+    assert client.delete(f"/api/recipes/42?{Q}").json()["detail"] == expected
 
 
 # --- servings ------------------------------------------------------------------------------
@@ -440,20 +443,24 @@ def test_statistics_from_done_meals_and_ratings(client: TestClient) -> None:
 # --- delete --------------------------------------------------------------------------------------
 
 
-def test_delete_empties_the_plan_meals_and_drafts(client: TestClient) -> None:
+def test_delete_empties_only_the_upcoming_meals_and_the_drafts(client: TestClient) -> None:
     rid = create_recipe(client)["id"]
     keep = create_recipe(client, title="Resta")["id"]
     past = add_slot(rid, -2)
-    future = add_slot(rid, 2)
+    past_skipped = add_slot(rid, -1, skipped=True)
     cooked_today = add_slot(rid, 0, cooked=True)
+    today_lunch = add_slot(rid, 0, meal="lunch")  # not cooked yet: upcoming
+    future = add_slot(rid, 2)
     other = add_slot(keep, 1)
     draft = add_slot(None, 3, kind="empty", draft_recipe_id=rid, draft_rejected=[keep, rid])
     add_rating(rid, "liked", 5)
-    assert client.get(f"/api/recipes/{rid}?{Q}").json()["future_meals"] == 1
+    assert client.get(f"/api/recipes/{rid}?{Q}").json()["future_meals"] == 2
 
-    assert client.delete(f"/api/recipes/{rid}").status_code == 204
+    assert client.delete(f"/api/recipes/{rid}").status_code == 422  # today is required
+    assert client.delete(f"/api/recipes/{rid}?{Q}").status_code == 204
     assert client.get(f"/api/recipes/{rid}?{Q}").status_code == 404
-    for slot_id in (past, future, cooked_today):
+    # Exactly the meals announced by the confirmation become empty.
+    for slot_id in (today_lunch, future):
         slot = get_slot(slot_id)
         assert (slot.kind, slot.recipe_id, slot.cooked_at, slot.skipped) == (
             "empty",
@@ -462,6 +469,15 @@ def test_delete_empties_the_plan_meals_and_drafts(client: TestClient) -> None:
             False,
         )
         assert (slot.people, slot.servings) == (2, 2)
+    # The history stays: past, skipped and cooked meals keep their recipe.
+    for slot_id, skipped, cooked in (
+        (past, False, False),
+        (past_skipped, True, False),
+        (cooked_today, False, True),
+    ):
+        slot = get_slot(slot_id)
+        assert (slot.kind, slot.recipe_id, slot.skipped) == ("recipe", rid, skipped)
+        assert (slot.cooked_at is not None) == cooked
     kept = get_slot(other)
     assert (kept.kind, kept.recipe_id) == ("recipe", keep)
     drafted = get_slot(draft)
@@ -470,8 +486,33 @@ def test_delete_empties_the_plan_meals_and_drafts(client: TestClient) -> None:
         [],
         [keep],
     )
-    assert _lines(rid) == []
-    with Session(get_engine()) as session:
-        assert list(session.exec(select(Rating).where(Rating.recipe_id == rid))) == []
+    assert client.delete(f"/api/recipes/{rid}?{Q}").status_code == 404  # already deleted
+
+
+def test_deleted_recipe_leaves_the_book_but_keeps_what_the_past_meals_need(
+    client: TestClient,
+) -> None:
+    rid = create_recipe(client, tags=["estate", "veloce"])["id"]
+    create_recipe(client, title="Resta", ingredients_text="2 zucchine\nsale q.b.")
+    past = add_slot(rid, -3)
+    add_rating(rid, "liked", 5)
+    assert _titles(client, "&q=pasta") == ["Pasta e zucchine"]
+
+    assert client.delete(f"/api/recipes/{rid}?{Q}").status_code == 204
+    # Gone from the list, the search (name and ingredient), the tags and every route.
     assert _titles(client) == ["Resta"]
-    assert _titles(client, "&q=zucchine") == ["Resta"]  # the search index follows
+    assert _titles(client, "&q=pasta") == []
+    assert _titles(client, "&q=zucchine") == ["Resta"]
+    assert "estate" not in client.get("/api/recipes/tags").json()["items"]
+    for method, extra in (("PUT", {"json": recipe_body()}), ("PATCH", {"json": {}})):
+        assert client.request(method, f"/api/recipes/{rid}?{Q}", **extra).status_code == 404
+    assert client.get(f"/api/recipes/{rid}/photo").status_code == 404
+    # The past meal keeps the recipe, its lines (pantry uses of §4.8) and its ratings.
+    assert get_slot(past).recipe_id == rid
+    assert [row.raw_text for row in _lines(rid)] == ["2 zucchine", "200 g di pasta", "sale q.b."]
+    with Session(get_engine()) as session:
+        ratings = list(session.exec(select(Rating).where(Rating.recipe_id == rid)))
+        assert [(r.verdict, r.stars) for r in ratings] == [("liked", 5)]
+        assert list(session.exec(select(RecipeStep).where(RecipeStep.recipe_id == rid)))
+        meals = recipes_service.meals_by_recipe(session, rid)[rid]
+    assert cooking_history(meals, TODAY) == (1, TODAY - dt.timedelta(days=3))

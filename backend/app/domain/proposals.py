@@ -32,6 +32,7 @@ from hashlib import blake2b
 from typing import Literal
 
 from app.domain.catalog import normalize
+from app.domain.recipes import search_prefixes
 from app.domain.types import IngredientId, RecipeId, SlotId
 
 # --- weights (LEZIONI.md §6.4, PIANO.md §4.5): each one is defined here and only here
@@ -269,7 +270,7 @@ class SlotNotProposableError(ValueError):
         self.slot_id = slot_id
 
 
-# --- text matching (same idea as the search of PIANO.md §4.1: words as prefixes) ----
+# --- text matching (the search of PIANO.md §4.1, ``recipes.search_prefixes``) --------
 
 _WORD = re.compile(r"[a-z0-9]+")
 
@@ -279,8 +280,9 @@ def _words(text: str) -> tuple[str, ...]:
 
 
 def _found(query: str, words: frozenset[str]) -> bool:
-    """Every word of ``query`` is the start of a word of the text (``zucchin*``)."""
-    wanted = _words(query)
+    """Every search prefix of ``query`` starts a word of the text, as in the recipe
+    search of §4.1: "zucchine" → ``zucchin*`` finds "zucchina" (§4.4)."""
+    wanted = search_prefixes(query)
     return bool(wanted) and all(any(w.startswith(q) for w in words) for q in wanted)
 
 

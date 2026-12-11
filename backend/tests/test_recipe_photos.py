@@ -126,8 +126,9 @@ def test_delete_photo_and_recipe_remove_the_files(client: TestClient, data_dir: 
 
     client.put(f"/api/recipes/{recipe['id']}/photo", content=_image("PNG"))
     assert len(_photos(data_dir)) == 1
-    assert client.delete(f"/api/recipes/{recipe['id']}").status_code == 204
+    assert client.delete(f"/api/recipes/{recipe['id']}?{Q}").status_code == 204
     assert _photos(data_dir) == []
+    assert client.get(f"/api/recipes/{recipe['id']}/photo").status_code == 404
 
 
 @pytest.mark.parametrize(

@@ -20,7 +20,7 @@ Nessuno.
 - Una scorta `sconosciuto` (confermata ma mai comprata) senza pasti va in "Controlla": è dubbia; la nota per T31 dice come evitarlo se serve (evento `have` alla conferma).
 
 ## Come testare (comandi ed esito)
-- `make lint test` → verde: pytest **861 passed, 2 xfailed** (i 2 xfail sono di FIX-9, prima del merge di `main`), Vitest 128. Dopo `git merge main`: vedi il commit di merge e l'esito riportato all'orchestratore.
+- Dopo `git merge main` (con FIX-8 e FIX-9): `make lint test` → verde: ruff, mypy, eslint, tsc ok; pytest **865 passed**, nessun xfail; Vitest **128 passed**. (Prima del merge: 861 passed + 2 xfail di FIX-9.)
 - Copertura: `cd backend && uv run --locked coverage run --branch -m pytest -q tests/test_shopping_list.py tests/test_shopping_quantities.py tests/test_pantry.py tests/test_pantry_properties.py tests/test_verify_ondata4.py tests/test_verify_ondata3_pantry.py && uv run --locked coverage report -m --include=app/domain/shopping.py,app/domain/pantry.py` → `pantry.py` **100%**, `shopping.py` **99%** (488 istruzioni, 0 mancanti; un solo ramo parziale `510->513` in `indicative_quantity` di T08, non toccato).
 
 ## Cosa NON ho verificato

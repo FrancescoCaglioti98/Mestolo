@@ -177,7 +177,7 @@ EXPECTED_COLUMNS: dict[str, set[str]] = {
     "recipe": {
         "id", "title", "category", "tags", "servings", "prep_min", "cook_min", "difficulty",
         "notes", "photo", "source_url", "source_url_normalized", "is_favorite", "to_try",
-        "to_try_since", "leftover_days", "language", "created_at", "updated_at",
+        "to_try_since", "leftover_days", "language", "created_at", "updated_at", "deleted_at",
     },
     "recipe_ingredient": {
         "id", "recipe_id", "position", "group", "raw_text", "quantity", "unit",
