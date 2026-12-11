@@ -47,7 +47,7 @@ def _list(ctx: FlowContext, **params: Any) -> list[dict[str, Any]]:
 def _remove_previous_runs(ctx: FlowContext) -> None:
     for item in _list(ctx, q=FLOW_TAG):
         if FLOW_TAG in item["tags"]:
-            resp = ctx.delete(f"/api/recipes/{item['id']}")
+            resp = ctx.delete(f"/api/recipes/{item['id']}?{_query()}")
             ctx.expect_status(resp, 204, "DELETE /api/recipes/{id}")
 
 

@@ -228,7 +228,7 @@ def _not_found(recipe_id: int) -> HTTPException:
 
 
 def _load(session: SessionDep, recipe_id: int) -> Recipe:
-    recipe = session.get(Recipe, recipe_id)
+    recipe = service.load_recipe(session, recipe_id)
     if recipe is None:
         raise _not_found(recipe_id)
     return recipe
@@ -388,8 +388,9 @@ def patch_recipe(
 
 
 @router.delete("/recipes/{recipe_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_recipe(recipe_id: RecipeIdPath, session: SessionDep) -> Response:
-    service.delete_recipe(session, _load(session, recipe_id))
+def delete_recipe(recipe_id: RecipeIdPath, session: SessionDep, today: Today) -> Response:
+    """Hide the recipe and empty its upcoming meals (``future_meals``); history stays."""
+    service.delete_recipe(session, _load(session, recipe_id), today)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
