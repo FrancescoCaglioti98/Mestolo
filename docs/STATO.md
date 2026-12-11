@@ -28,7 +28,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T20 | API del piano e avanzi | 5 | T10, T05 | mergiato | `task/T20-api-piano` | merge `2a2b784`: `make lint test e2e` verdi sul branch e su `main` (pytest 961, Vitest 165, E2E 26); flow_check: parte API dei passi 4, 8, 9. Vedi `docs/pr/T20.md` |
 | T12 | Import da link | 6 | T10, T11 | in corso | `task/T12-import-link` | |
 | T21 | UI del piano | 6 | T20, T11, T04 | in corso | `task/T21-ui-piano` | |
-| T31 | Dispensa: API e pagina | 6 | T30, T20, T05, T04 | in corso | `task/T31-dispensa` | |
+| T31 | Dispensa: API e pagina | 6 | T30, T20, T05, T04 | consegnato | `task/T31-dispensa` | `make lint test` verdi (pytest 1046, Vitest 177), `make e2e` 29 passed. Contratto in `docs/API.md` §"Dispensa (T31)"; flow_check passi 8, 9, 11 (3 controlli `[T31]`). Nessuna migrazione, nessuna decisione di prodotto nuova. Vedi `docs/pr/T31.md` |
 | T23 | Voglie | 7 | T20, T21, T10, T31 | da fare | | |
 | T41 | Lista della spesa: API e UI | 7 | T40, T31, T21 | da fare | | |
 | T50 | Card dei pasti e valutazioni | 7 | T20, T31, T21 | da fare | | |
@@ -85,6 +85,8 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 - (T11) **T21**: la conferma di eliminazione della scheda con `future_meals > 0` ("N pasti in programma torneranno vuoti") non ha un E2E: senza le API del piano non si creano pasti futuri. Con il piano, aggiungere a un E2E di T21 una ricetta pianificata ed eliminata dalla scheda (conferma con il numero, slot di nuovo vuoto nel piano, navigazione lato client).
 - (T20) La parte **T20** della voce FIX-8 qui sopra è fatta: un avanzo il cui pasto d'origine futuro torna vuoto per l'eliminazione della ricetta resta `leftover` con `leftover_issue = origin_changed` (`tests/test_plan_api.py::test_deleting_the_recipe_of_a_future_origin_flags_its_leftovers`). Resta a **T11/T21**: la conferma di eliminazione non dice che degli avanzi verranno segnalati.
 - (FIX-11) **Residuo, non bloccante**: una riga non riconosciuta con una **misura vaga** ("una manciata di erbette di campo", "un filo di …") tiene la misura nell'etichetta e quindi ha una chiave diversa da "200 g di erbette di campo" (due voci; il pasto con la misura vaga non conta come uso per D10). Il parser mette la misura nella nota: toglierla dall'etichetta richiede di esporre dal parser lo span della quantità letta sul testo originale. Da valutare solo se capita davvero (Lezioni §2).
+- (T31) **Dispensa, eliminare un prodotto**: non c'è un modo per togliere un prodotto (es. aggiunto per errore): "Finito" lo manda in fondo alla scheda ma resta. Se serve, una rotta `DELETE /api/pantry/product?key=` + una voce nel foglio del prodotto (decisione di prodotto: §0).
+- (T31) **Prestazioni della dispensa**: `services.pantry._read` legge tutti gli eventi ≤ oggi e i pasti dal primo evento a domenica a ogni richiesta; va bene per una casa, da rivedere solo se diventa lenta.
 
 ## Note per gli agenti
 
@@ -157,3 +159,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 - (orchestratore) **D9 (b) e D10 (c) confermate dal proprietario il 2026-12-11** (`PIANO.md` §0): non sono più provvisorie; le costanti `TO_TASTE_USE_LOWERS_CONFIDENCE` e `UNRECOGNIZED_RULE` restano come sono.
 - (orchestratore) **Ricerca "pesce" → "pesche"** (radice `pesc*` di `search_prefixes`): il proprietario, informato il 2026-12-11, ha scelto di lasciarla così per ora; non aprire FIX su questo.
 - (FIX-11) **T41/T43**: la chiave (e l'etichetta) di una riga non riconosciuta è ora il testo **senza** "q.b." e le sue varianti del parser (`shopping.line_label` → `ingredient_parser.strip_to_taste`): "erbette di campo q.b." e "200 g di erbette di campo" sono la voce `erbette di campo`. Per spunta, carrello, reparto e `pantry_product.item_key` usa sempre `ListItem.key`, mai il testo grezzo della riga.
+- (T31) **T41 (lista della spesa)**: leggi la dispensa con `services.pantry.pantry_states(session, today)` (tutti i prodotti, `item_key` → `PantryState` di T30) e il fabbisogno con `needs_until_sunday`; "Controlla prima di uscire" = `pantry.needs_check(state)`. Spuntare una voce comprata → `record_event(session, today, key, "purchase", amount=…)` (crea il prodotto del catalogo se manca); non scrivere mai `finished` da solo.
+- (T31) **T32 (codice a barre)**: aggiungi con `POST /api/pantry/products` e `source: "barcode"` (o `services.pantry.add_product`); la quantità del prodotto letto va in `quantity` (`g`/`ml`/`piece`/`pack`), un'unità non convertibile → 400 `quantity_not_convertible`.
+- (T31) **T50/T51 (card e home)**: "sta per scadere" = `PantryItem.expiring_soon` (`pantry.is_expiring_soon`); stato e fiducia da `GET /api/pantry` o da `pantry_states`. Gli eventi si leggono solo con giorno ≤ `today`: passa sempre il `today` del client. Ogni mutazione del frontend chiama già `invalidateKitchen`.
+- (T31) **T52 (modalità cottura)**: un pasto del piano cucinato con `cooked_at` è già un uso (è "fatto"). Per un "Cucina ora" fuori piano riempi `services.pantry._cooking_meals` (oggi `[]`) restituendo `PlannedMeal(kind="recipe", cooked=True, …)`: `pantry_uses.meal_uses` li conta con `source="cooking"`.
