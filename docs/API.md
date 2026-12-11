@@ -102,6 +102,21 @@ Non è un'API HTTP: è il contratto tra i moduli puri di `backend/app/domain/` c
   - `group`: nome della sezione (`""` = nessuna).
 - Produttore: `app.domain.ingredient_parser` (T07). Consumatori: `app.domain.scaling` e la parte di aggregazione di `app.domain.shopping` (T08), che **non** importano il parser.
 
+### Parser delle righe (T07, contratto interno per T10, T11, T12, T40)
+
+Funzioni pure di `app.domain.ingredient_parser` (ricevono il `Catalog` e gli alias come argomenti, niente DB):
+
+- `parse_line(text, catalog, *, aliases=None, group="") -> LineParse`: `LineParse(line: ParsedLine, name: str, match)`. `name` è la chiave dell'alias (`ingredient_alias.text`); `match` è `"alias" | "name" | "line" | "fuzzy" | None` (come è stato riconosciuto; `None` = non riconosciuto). Unità del vocabolario `UNITS`; `clove`/`stalk` diventano `piece` se la voce riconosciuta è a pezzi (aglio, sedano).
+- `aliases`: `Mapping[str, IngredientId | None]`, testo normalizzato → id, `None` = "nessuno". Un alias verso un id assente dal catalogo è ignorato.
+- `parse_ingredients(text, catalog, *, aliases=None) -> tuple[LineParse, ...]`: testo incollato con sezioni (`## Nome` sempre; `…:` se inizia con `Per `/`For ` o è una parola di sezione nota).
+- `parse_steps(text) -> tuple[TextLine, ...]` (`TextLine(group, text)`): passaggi con sezioni (basta il `:` finale).
+- `split_sections(text, kind)` / `sections_to_text(lines, kind)` con `kind = "ingredients" | "steps"`: round-trip testo ↔ struttura senza perdite (una riga che sembrerebbe un'intestazione si scrive con `\` davanti).
+- `catalog_terms(catalog, ingredient_id) -> str`: valore di `recipe_ingredient.catalog_terms` (nomi e sinonimi it/en, separati da spazi, senza doppioni; `""` se `None` o sconosciuto).
+- `name_key(text)`: forma normalizzata di un nome (la stessa di `LineParse.name`).
+- `PARSER_VERSION`: da cambiare quando una modifica può cambiare il risultato di una riga già salvata.
+
+Servizio `app.services.recipe_lines` (DB): `load_aliases(session)`, `reanalyze_lines(session, catalog, *, aliases=None)` (rianalizza le righe `parser`, aggiorna `catalog_terms` delle righe `user`; fa il commit), `reanalyze_if_needed(session, catalog)` (hook di avvio `recipes.reparse`, priorità 25, solo se catalogo o parser sono cambiati).
+
 ## Quantità (forma JSON condivisa, T08)
 
 Non è una rotta: è la forma in cui le API che mostrano quantità (scheda ricetta con `?servings=N`, T10; lista della spesa, T41; modalità cottura, T52) serializzano i tipi di `app/domain/scaling.py` e `app/domain/shopping.py`. Il client li formatta con `src/lib/quantity.ts` (namespace di traduzione `quantity`); il server non manda mai frasi.
