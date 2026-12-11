@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · T01 mergiato; verifica dell'ondata 1 in corso
+Ultimo aggiornamento: 2026-12-11 · ondata 1 verificata; ondata 2 in corso (T03, T05, T06)
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -13,9 +13,9 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | ID | Titolo | Ondata | Dipendenze | Stato | Branch | Note |
 |---|---|---|---|---|---|---|
 | T01 | Scaffold | 1 | — | mergiato | `task/T01-scaffold` | merge `07f6f75`: `make lint test` verde sul branch e su `main` (pytest 13, Vitest 37); `make lint test` verde; proxy `/api` di `make dev` verificato con una chiamata reale (porte 18100/18101). Vedi `docs/pr/T01.md` |
-| T03 | Harness E2E e flow_check | 2 | T01 | da fare | | |
-| T05 | Database e modello | 2 | T01 | da fare | | |
-| T06 | Catalogo ingredienti v3 | 2 | T01 | da fare | | |
+| T03 | Harness E2E e flow_check | 2 | T01 | in corso | `task/T03-e2e-harness` | |
+| T05 | Database e modello | 2 | T01 | in corso | `task/T05-database` | |
+| T06 | Catalogo ingredienti v3 | 2 | T01 | in corso | `task/T06-catalogo` | |
 | T02 | Docker e CI locale | 3 | T01, T03 | da fare | | |
 | T04 | Design system e shell | 3 | T01, T03 | da fare | | |
 | T07 | Parser tollerante e sezioni | 3 | T06 | da fare | | |
@@ -49,7 +49,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 
 | Ondata | Inizio | Fine | Esito | Note |
 |---|---|---|---|---|
-| 1 | `81f6529` | `07f6f75` | in corso | |
+| 1 | `81f6529` | `5a20ea1` | superata, nessun FIX | `make lint test` verde (pytest 13, Vitest 37); CA di T01 tutti con prova; proxy `/api` riverificato dal verificatore. Da coprire con T03: E2E della pagina iniziale contro il backend vero |
 
 ## Da fare scoperti
 
