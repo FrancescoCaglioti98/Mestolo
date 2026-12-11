@@ -32,6 +32,16 @@ Risposta `200`:
 
 Nessun parametro; non tocca il database.
 
+### Servizio della SPA compilata (T02)
+
+FastAPI serve anche la SPA compilata (`frontend/dist`), dalla cartella `MESTOLO_STATIC_DIR` (`/app/static` nell'immagine, `frontend/dist` nel server E2E; default `static`, relativo a `backend/`). Regole (`backend/app/spa.py`, test in `backend/tests/test_spa.py`):
+
+- `GET`/`HEAD` di un file esistente nella cartella → il file, con il suo `Content-Type`;
+- `GET`/`HEAD` di qualunque altro percorso **fuori da `/api`** (deep link: `/recipes/1`, `/plan`) → `index.html` (`200`, `text/html`, `Cache-Control: no-cache`, così una nuova immagine si vede subito);
+- un percorso sconosciuto sotto `/api` (`/api`, `/api/`, `/api/xyz`) → `404` JSON standard (`{"detail": "Not Found"}`), **mai** `index.html`; un metodo sbagliato su una rotta API esistente resta `405`;
+- nessun file fuori dalla cartella (né con `..` né con link simbolici);
+- se la cartella non esiste o non contiene `index.html` si serve solo `/api` (in sviluppo la SPA la serve Vite).
+
 ## Catalogo ingredienti (T06)
 
 Sola lettura: il catalogo è `backend/app/seed/ingredients.yaml`, caricato e validato all'avvio (hook `catalog.load`, priorità 20). Non dipende da "oggi" e non tocca il database. Lo usano le caselle di ricerca: correzione del riconoscimento di una riga nell'editor (T11), "Aggiungi" della dispensa (T31), ingredienti da usare nelle voglie (T23).

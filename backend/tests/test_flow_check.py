@@ -9,7 +9,6 @@ import json
 import re
 import threading
 import time
-import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,6 +19,7 @@ import flowlib
 import pytest
 import uvicorn
 
+from app.config import get_settings
 from app.main import create_app
 
 INDEX_HTML = '<!doctype html><html><body><div id="root"></div></body></html>'
@@ -216,40 +216,15 @@ def test_fixture_url_uses_the_host_seen_by_the_instance() -> None:
         fixtures.close()
 
 
-def _front_handler(backend_url: str) -> type[BaseHTTPRequestHandler]:
-    """What ``make dev`` puts in front of the backend (Vite): ``/api`` proxied, the rest SPA."""
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:
-            if self.path.startswith("/api/") or self.path == "/api":
-                try:
-                    with urllib.request.urlopen(backend_url + self.path, timeout=5) as resp:
-                        status, ctype, data = resp.status, resp.headers["content-type"], resp.read()
-                except urllib.error.HTTPError as err:
-                    with err:
-                        status, ctype, data = err.code, err.headers["content-type"], err.read()
-            else:
-                status, ctype, data = 200, "text/html; charset=utf-8", INDEX_HTML.encode()
-            self.send_response(status)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-
-        def log_message(self, format: str, *args: object) -> None:
-            pass
-
-    return Handler
-
-
 @pytest.fixture
-def live_backend(data_dir: Path) -> Iterator[str]:
-    """The real FastAPI app (startup hooks included) served by uvicorn on a free port,
-    behind a stand-in of the Vite server of ``make dev`` (SPA + ``/api`` proxy).
-
-    Until T02 the backend does not serve the SPA itself: with T02 the stand-in goes away
-    and the app gets ``MESTOLO_STATIC_DIR`` with ``index.html``.
-    """
+def live_backend(data_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    """The real FastAPI app (startup hooks included) served by uvicorn on a free port, with
+    a compiled SPA in ``MESTOLO_STATIC_DIR`` (as in the image and in the E2E server)."""
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "index.html").write_text(INDEX_HTML)
+    monkeypatch.setenv("MESTOLO_STATIC_DIR", str(static))
+    get_settings.cache_clear()
     app = create_app()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
@@ -259,11 +234,7 @@ def live_backend(data_dir: Path) -> Iterator[str]:
         assert time.monotonic() < deadline, "uvicorn did not start"
         time.sleep(0.05)
     port = server.servers[0].sockets[0].getsockname()[1]
-    front = ThreadingHTTPServer(("127.0.0.1", 0), _front_handler(f"http://127.0.0.1:{port}"))
-    threading.Thread(target=front.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{front.server_address[1]}"
-    front.shutdown()
-    front.server_close()
+    yield f"http://127.0.0.1:{port}"
     server.should_exit = True
     thread.join(timeout=10)
 
