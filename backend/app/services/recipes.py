@@ -12,7 +12,10 @@ is ``app.api.recipes``; the contract is in ``docs/API.md`` ("Ricette").
   and survives a later save or re-parse (docs/DECISIONI.md, T10).
 - "Done" meals and their statistics are derived from ``meal_slot`` with the client's
   ``today`` (``app.domain.recipes.is_done``); nothing is stored.
-- Deleting a recipe empties every plan slot that used it (``delete_recipe``).
+- Deleting a recipe hides it (``recipe.deleted_at``) and empties only its upcoming
+  plan meals; the past and cooked ones keep it, with its lines and ratings, for the
+  statistics and the pantry uses (``delete_recipe``, docs/DECISIONI.md, FIX-8). Every
+  reading of the recipe book goes through ``active_recipes``/``load_recipe``.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import text
 from sqlmodel import Session, col, select
+from sqlmodel.sql.expression import SelectOfScalar
 
 from app.domain.catalog import Catalog
 from app.domain.ingredient_parser import (
@@ -40,6 +44,7 @@ from app.domain.recipes import (
     clean_tags,
     cooking_history,
     fts_query,
+    is_upcoming,
     matches_filters,
     search_prefixes,
     tag_suggestions,
@@ -77,6 +82,19 @@ class RecipeInput:
 
 
 # --- reading ---------------------------------------------------------------------------
+
+
+def active_recipes() -> SelectOfScalar[Recipe]:
+    """The recipes of the recipe book: the deleted ones (``deleted_at``) are left out."""
+    return select(Recipe).where(col(Recipe.deleted_at).is_(None))
+
+
+def load_recipe(session: Session, recipe_id: int) -> Recipe | None:
+    """A recipe of the recipe book; ``None`` if it does not exist or was deleted."""
+    recipe = session.get(Recipe, recipe_id)
+    if recipe is None or recipe.deleted_at is not None:
+        return None
+    return recipe
 
 
 def ingredient_rows(session: Session, recipe_id: int) -> list[RecipeIngredient]:
@@ -135,7 +153,7 @@ def rating_records(session: Session, recipe_id: int) -> list[RatingRecord]:
 
 def tags_in_use(session: Session) -> tuple[str, ...]:
     """Every tag of the recipe book, the most used first."""
-    return tag_suggestions(recipe.tags for recipe in session.exec(select(Recipe)))
+    return tag_suggestions(recipe.tags for recipe in session.exec(active_recipes()))
 
 
 # --- search ----------------------------------------------------------------------------
@@ -171,7 +189,7 @@ def search_recipes(
 ) -> list[Found]:
     """The list of PIANO.md §4.1: search by name/ingredient and quick filters."""
     ranked = _search_ids(session, query)
-    recipes = {r.id: r for r in session.exec(select(Recipe))}
+    recipes = {r.id: r for r in session.exec(active_recipes())}
     history = meals_by_recipe(session)
     order = (
         ranked
@@ -287,15 +305,21 @@ def set_flags(
     return recipe
 
 
-def delete_recipe(session: Session, recipe: Recipe) -> None:
-    """Delete a recipe; every slot that used it becomes empty, its drafts disappear.
+def delete_recipe(session: Session, recipe: Recipe, today: dt.date) -> None:
+    """Delete a recipe (PIANO.md §4.1): hidden, its upcoming meals empty, its drafts gone.
 
-    Lines, steps and ratings go with the recipe (``ON DELETE CASCADE``); the photo
-    file is removed after the commit.
+    Only the meals announced by the confirmation (``future_meals``: from ``today``,
+    the client's, on, not skipped and not cooked, ``is_upcoming``) become empty. The
+    other slots keep the recipe: the past and cooked meals (statistics, pantry uses
+    of §4.8, which need its lines) and the leftovers, which T20 signals when their
+    origin changes (§4.5). So the recipe row, its lines, steps and ratings stay,
+    marked with ``deleted_at``; the photo file is removed after the commit.
     """
     recipe_id = recipe.id
     assert recipe_id is not None
     for slot in session.exec(select(MealSlot).where(MealSlot.recipe_id == recipe_id)):
+        if not is_upcoming(_meal_record(slot), today):
+            continue
         slot.kind = SlotKind.EMPTY
         slot.recipe_id = None
         slot.cooked_at = None
@@ -312,7 +336,9 @@ def delete_recipe(session: Session, recipe: Recipe) -> None:
         slot.draft_rejected = [rid for rid in slot.draft_rejected if rid != recipe_id]
         session.add(slot)
     photo = recipe.photo
-    session.delete(recipe)
+    recipe.photo = None
+    recipe.deleted_at = utcnow()
+    session.add(recipe)
     session.commit()
     remove_photo_file(photo)
 
