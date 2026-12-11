@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 6 mergiata (T12, T21, T31); verifica dell'ondata 6 in corso, poi pausa su richiesta del proprietario
+Ultimo aggiornamento: 2026-12-11 · ondata 6 verificata; FIX-12 e FIX-13 aperti, non avviati. **In pausa su richiesta del proprietario**: alla ripresa, prima FIX-12 (decisione D11 da chiedere/registrare) e FIX-13, poi l'ondata 7 (T23, T41, T50)
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -55,6 +55,8 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | FIX-9 | T24 | `proposals.py:281–284` `_found`: le voglie a parole e gli ingredienti da usare a testo non usano la stessa ricerca di §4.1 (`search_prefixes` di `app/domain/recipes.py`): "zucchine" non trova "Frittata di zucchina". Test `test_a_word_wish_finds_what_the_recipe_search_finds[…]` (xfail strict) | mergiato (`370ea53`, `make lint test` verde) | `task/FIX-9-voglie-ricerca` — `_found` usa `search_prefixes`; xfail tolti; "pesce" ora trova "pesche" come nel ricettario (DECISIONI, FIX-9)
 | FIX-10 | T11 | `frontend/src/features/recipes/RecipeListPage.tsx:119`: la casella di ricerca non segue l'URL (`useState(filters.q)` non si riallinea): dopo una ricerca, toccando "Ricette" nella barra l'URL torna `/recipes` ma la casella mostra ancora il testo, e riscrivere la stessa parola non rifà la ricerca | mergiato (`ec0c6d4`, `make lint test e2e` verdi: pytest 978, Vitest 169, E2E 27) — consegnato (`9b10593`, `task/FIX-10-ricerca-url`): Vitest `RecipeListPage.test.tsx` + E2E `recipes.spec.ts` "la casella di ricerca segue l'URL"; `make lint test e2e` verdi. Vedi `docs/pr/FIX-10.md` |
 | FIX-11 | T40 (effetto su D10) | `backend/app/domain/shopping.py:165-176` `line_label` lascia "q.b." nel testo delle righe non riconosciute: "erbette di campo q.b." e "200 g di erbette di campo" diventano due voci con chiavi diverse, e il pasto fatto con la riga q.b. non conta come uso per D10 (la voce comprata resta "in casa"). Test `test_d10_a_used_unrecognized_q_b_line_also_counts_as_a_use` (xfail strict) | mergiato (`7953188`, `make lint test` verdi) — consegnato (`9d30169`, `task/FIX-11-qb-non-riconosciute`; `make lint test` verdi: pytest 978, Vitest 165, nessun xfail; vedi `docs/pr/FIX-11.md`) |
+| FIX-12 | T31 | `backend/app/services/pantry.py:170` (`_planned_meals`, righe 192 e 206): gli usi dei pasti già fatti si ricalcolano a ogni lettura dalle righe e porzioni **attuali** della ricetta: modificare la ricetta dopo averla cucinata (dose minore o più porzioni) **alza** la stima (riso 540 g → 770 g). Viola §4.8 "mai di più". Probabile decisione di prodotto (D11: congelare la dose quando il pasto diventa fatto, oppure una modifica della ricetta non alza mai la stima); riguarda anche correzione di alias e ri-analisi all'avvio. Test `test_verify_ondata6.py::test_editing_the_recipe_of_a_done_meal_does_not_raise_the_estimate` [smaller-dose, more-servings] (xfail strict) | da fare (pausa del proprietario) |
+| FIX-13 | T31 | `scripts/flow_check/flow_steps/t31_pantry.py:29` ridefinisce `MARGIN_MAX = 2.0` fuori da `app/domain/pantry.py` (regola: ogni costante della stima una sola volta); importarla o leggerla dall'API | da fare (pausa del proprietario) |
 
 ## Verifiche di ondata
 
@@ -65,7 +67,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | 3 | `4546eec` | `3816a75` | 3 problemi → FIX-2, FIX-3, FIX-4 | `make ci` verde (pytest 618, Vitest 128, E2E 24, flow_check contro il container 1 ok / 13 saltati); `docker compose up` con deep link e riavvio provato; CA di T02, T04, T07, T08, T30 con prova; FIX-1 risolto; test del verificatore `2962e21` mergiati (2 xfail strict = FIX-2, FIX-3)
 | 4 | `b75f270` | `2cdfed4` | 4 problemi → FIX-6…FIX-9 | `make ci` verde (pytest 851, Vitest 128, E2E 24, flow_check contro il container 3 ok / 11 saltati); CA di T10, T24, T40 con prova; FIX-2, FIX-3, FIX-4, FIX-5 risolti; test del verificatore `3e90a76` mergiati (3 avversari sulla dispensa attraverso la lista + 5 xfail strict = FIX-6, FIX-7, FIX-9)
 | 5 | `c0cc14b` | `44983f2` | superata, 2 problemi minori → FIX-10, FIX-11 | `make ci` verde (pytest 961, Vitest 165, E2E 26, flow_check contro il container 6 ok / 8 saltati; i passi 8–9 "ok" coprono solo la parte di T20); CA di T11 e T20 con prova; FIX-6, FIX-7, FIX-8, FIX-9 risolti; test del verificatore `817a8f4` mergiati (3 verdi + 1 xfail strict = FIX-11)
-| 6 | `c8fada7` | `4094a5c` | in corso | |
+| 6 | `c8fada7` | `4094a5c` | superata, 1 problema → FIX-12 (+ FIX-13 minore) | `make ci` verde (pytest 1237, Vitest 191, E2E 33 + 1 saltato motivato, flow_check contro il container 7 ok / 7 saltati); CA di T12, T21, T31 con prova; FIX-10 e FIX-11 risolti; test del verificatore `31e3677` mergiati (`008a480`: 6 test avversari sulla dispensa verdi + 2 xfail strict = FIX-12, E2E piano → dispensa)
 
 ## Da fare scoperti
 
