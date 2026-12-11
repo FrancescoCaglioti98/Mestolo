@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · FIX-1 mergiato; ondata 3 in corso (T02, T04, T07, T08, T30)
+Ultimo aggiornamento: 2026-12-11 · ondata 3: T07 mergiato; T02, T04, T08, T30 in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -18,7 +18,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T06 | Catalogo ingredienti v3 | 2 | T01 | mergiato | `task/T06-catalogo` | merge `7aeb4a8`: `make lint test` verdi sul branch e su `main` (pytest 178, Vitest 46). Vedi `docs/pr/T06.md` |
 | T02 | Docker e CI locale | 3 | T01, T03 | consegnato | `task/T02-docker` | `make ci` verde sul branch (pytest 280, Vitest 46, E2E 16, `flow_check` contro il container); `docker compose up`, deep link e dati dopo il riavvio provati davvero; `make build-multiarch` verde. `.env.example` negato dall'ambiente: testo in `docs/pr/T02.md`, lo crea il proprietario. Vedi `docs/pr/T02.md` |
 | T04 | Design system e shell | 3 | T01, T03 | in corso | `task/T04-design-shell` | |
-| T07 | Parser tollerante e sezioni | 3 | T06 | in corso | `task/T07-parser` | |
+| T07 | Parser tollerante e sezioni | 3 | T06 | mergiato | `task/T07-parser` | merge `700a0bd`: `make lint test` verdi sul branch e su `main` (fixture parser 340/352 = 96,6%). Vedi `docs/pr/T07.md` |
 | T08 | Porzioni e quantità | 3 | T06 | in corso | `task/T08-porzioni` | |
 | T30 | Stima della dispensa: dominio | 3 | T06 | in corso | `task/T30-dispensa-dominio` | |
 | T10 | API ricette | 4 | T05, T07, T08 | da fare | | |
@@ -60,6 +60,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 - (T05) **T02**: l'immagine deve contenere `backend/alembic.ini` e `backend/alembic/` (`.dockerignore` a lista di permessi), altrimenti nel container il DB non si crea (Lezioni §4).
 - (T06) **Acqua** (`water`): le righe "acqua" delle ricette sono riconosciute ma l'acqua del rubinetto non si compra né si stima. T40 (lista) e T31 (dispensa) devono escluderla (es. una costante `NEVER_SHOPPED = {"water"}` in `app/domain/shopping.py`); nel catalogo non è più `stock_candidate` (lo era nella v2 come `staple_candidate`).
 - (T02) **Proprietario**: creare `.env.example` nella radice (PIANO.md §7) con il testo di `docs/pr/T02.md`: l'ambiente degli agenti nega la scrittura dei file `.env*`.
+- (T07) **Catalogo** (T06): sinonimi mancanti che il parser tollerante sbaglia (righe "known miss" di `tests/fixtures/parser_lines.yaml`): "pepperoni" → `salami`, "cannelloni" → `pasta`, "crema di latte" → `cream`, "salsa di pesce" → `fish_sauce`, "chili oil" → `chili_oil`, "cured ham" → `prosciutto_crudo`, "bologna" → `mortadella`; nessuna voce per polpette e pasta di curry. Cambiando il catalogo la ri-analisi parte da sola all'avvio; aggiornare le attese della fixture.
 
 ## Note per gli agenti
 
@@ -89,3 +90,6 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 - (T06) **T30/T31**: `kind` (`fresh|long_life`) e `shelf_life_days` ci sono su ogni voce; `usual_package` su 101 voci (tutte le lunga conservazione comuni e tutte le 29 `stock_candidate`, comprese le uova: 6 pezzi). `milk` ("latte") è UHT a lunga conservazione, `fresh_milk` ("latte fresco") è fresco; burro, parmigiano, grana e pecorino sono `long_life`; i surgelati sono `long_life`.
 - (T02) **Docker**: usa sempre tag e progetti tuoi, mai i default: `MESTOLO_IMAGE=mestolo-t0X:latest make build`; `make ci` con `MESTOLO_E2E_PORT=18s00 MESTOLO_E2E_FIXTURE_PORT=18s01 MESTOLO_HOST_PORT=18s04 MESTOLO_CI_IMAGE=mestolo-<id>-ci:latest MESTOLO_CI_PROJECT=mestolo-<id>-ci` (il progetto deve iniziare con `mestolo`; container, volume e immagine si rimuovono da soli). Sulla macchina ci sono `mestolo:latest` e il container `mestolo-mestolo-1` del proprietario: non toccarli. `make build-multiarch` lascia un builder buildx (`MESTOLO_BUILDER`): toglilo con `docker buildx rm <nome>`.
 - (T02) **SPA servita da FastAPI** (`app/spa.py`, `MESTOLO_STATIC_DIR`): E2E e immagine usano lo stesso servizio; `vite preview` non c'è più. Una nuova rotta API non serve registrarla da nessuna parte: tutto ciò che sta sotto `/api` non finisce mai nella SPA. **T12**: `docker-compose.yml` e `docker/compose.ci.yml` passano già `MESTOLO_IMPORT_ALLOWED_HOSTS` (in CI `host.docker.internal`); il container raggiunge le pagine fixture dell'host (provato da `scripts/ci_container.py`).
+- (T07) **Parser** (`app.domain.ingredient_parser`, contratto in `docs/API.md`, "Parser delle righe"): `parse_line(text, catalog, aliases=..., group=...)` → `LineParse(line: ParsedLine, name, match)`; `parse_ingredients(text, catalog, aliases=...)`; `parse_steps(text)`; `split_sections`/`sections_to_text` per salvare e rimostrare il testo con le sezioni senza perdite. Il dominio non legge il DB: gli alias si passano come `Mapping[str, id | None]` (`app.services.recipe_lines.load_aliases(session)`).
+- (T07) **T10**: salvando una riga scrivi `catalog_terms = catalog_terms(catalog, ingredient_id)` (`app.domain.ingredient_parser`); `mapping_source = user` solo per la riga corretta dall'utente. **Alias**: chiave = `LineParse.name` della riga (`ingredient_alias.text`), valore id o `None` ("nessuno"); dopo averne salvato uno chiama `reanalyze_lines(session, get_catalog())` (`app.services.recipe_lines`) e le altre righe `parser` con lo stesso nome si aggiornano (fa il commit). `LineParse.match` (`alias|name|line|fuzzy|None`) può servire all'anteprima di `POST /api/ingredients/parse`.
+- (T07) **T12/T40**: le righe non riconosciute hanno `ingredient_id = None` e quantità/unità se lette; aglio e sedano arrivano in `piece` (uno spicchio/una costa = un pezzo), le unità `clove`/`stalk` restano solo su righe non riconosciute o voci in g/ml. Chi cambia le regole del parser incrementa `PARSER_VERSION`: all'avvio l'hook `recipes.reparse` (25) rianalizza le righe `parser` (stato in `setting`, chiave interna `internal.lines_analyzed_with`, non un'impostazione).
