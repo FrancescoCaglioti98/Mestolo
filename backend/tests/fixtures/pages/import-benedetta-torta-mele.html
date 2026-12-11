@@ -1,0 +1,77 @@
+<!doctype html>
+<!--
+  Hand-written fixture page (never downloaded from a real site, see CLAUDE.md "Test").
+  It imitates the structure of a "Fatto in casa da Benedetta" recipe page (D8), as read
+  by the recipe-scrapers scraper of that host (which takes the steps from div.step):
+  - JSON-LD in a "@graph", the Recipe with the ingredients but **without**
+    "recipeInstructions": the steps exist only in the HTML, one div.step each;
+  - ingredient sections as <p><strong>…</strong></p> before the lists;
+  - "recipeYield": "8 porzioni", prepTime + cookTime, image as a list of URLs;
+  - keywords with the author's name.
+  Used by backend/tests/test_recipe_import*.py (T12).
+-->
+<html lang="it-IT">
+  <head>
+    <meta charset="utf-8" />
+    <title>TORTA DI MELE SOFFICE Ricetta Facile - Fatto in Casa da Benedetta</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {"@type": "Organization", "name": "Fatto in Casa da Benedetta"},
+          {
+            "@type": "Recipe",
+            "name": "Torta di mele soffice",
+            "author": {"@type": "Person", "name": "Benedetta Rossi"},
+            "image": ["https://www.fattoincasadabenedetta.it/wp-content/uploads/torta-mele.jpg"],
+            "recipeYield": "8 porzioni",
+            "prepTime": "PT20M",
+            "cookTime": "PT45M",
+            "recipeCategory": "Dolci",
+            "keywords": "torta di mele, Benedetta Rossi, dolci facili, merenda",
+            "recipeIngredient": [
+              "3 uova",
+              "150 g di zucchero",
+              "250 g di farina 00",
+              "100 ml di latte",
+              "80 ml di olio di semi",
+              "1 bustina di lievito per dolci",
+              "3 mele",
+              "zucchero a velo q.b."
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Torta di mele soffice</h1>
+      <div class="recipe-ingredients">
+        <h2>Ingredienti</h2>
+        <p><strong>Per l'impasto</strong></p>
+        <ul class="lista-ingredienti">
+          <li>3 uova</li>
+          <li>150 g di zucchero</li>
+          <li>250 g di farina 00</li>
+          <li>100 ml di latte</li>
+          <li>80 ml di olio di semi</li>
+          <li>1 bustina di lievito per dolci</li>
+        </ul>
+        <p><strong>Per la copertura</strong></p>
+        <ul class="lista-ingredienti">
+          <li>3 mele</li>
+          <li>zucchero a velo q.b.</li>
+        </ul>
+      </div>
+      <div class="recipe-steps">
+        <h2>Preparazione</h2>
+        <div class="step"><p>In una ciotola sbattete le uova con lo zucchero per 5 minuti.</p></div>
+        <div class="step"><p>Aggiungete il latte, l'olio, la farina e il lievito e mescolate.</p></div>
+        <div class="step"><p>Sbucciate le mele, tagliatele a fettine e unitene metà all'impasto.</p></div>
+        <div class="step"><p>Versate in uno stampo da 24 cm, coprite con le mele rimaste e cuocete a 180° per 45 minuti.</p></div>
+        <div class="step"><p>Lasciate raffreddare e spolverizzate con lo zucchero a velo.</p></div>
+      </div>
+    </main>
+  </body>
+</html>
