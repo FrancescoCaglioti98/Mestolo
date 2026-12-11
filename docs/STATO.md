@@ -62,6 +62,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | 2 | `5c8c221` | `22f07e0` | 1 problema → FIX-1 | `make lint test` (pytest 210→211, Vitest 46), `make e2e` 16, `flow-check` contro `make dev` 1 ok / 13 saltati; CA di T03, T05, T06 con prova; test del verificatore `02e886d` mergiato (reparti catalogo = reparti DB)
 | 3 | `4546eec` | `3816a75` | 3 problemi → FIX-2, FIX-3, FIX-4 | `make ci` verde (pytest 618, Vitest 128, E2E 24, flow_check contro il container 1 ok / 13 saltati); `docker compose up` con deep link e riavvio provato; CA di T02, T04, T07, T08, T30 con prova; FIX-1 risolto; test del verificatore `2962e21` mergiati (2 xfail strict = FIX-2, FIX-3)
 | 4 | `b75f270` | `2cdfed4` | 4 problemi → FIX-6…FIX-9 | `make ci` verde (pytest 851, Vitest 128, E2E 24, flow_check contro il container 3 ok / 11 saltati); CA di T10, T24, T40 con prova; FIX-2, FIX-3, FIX-4, FIX-5 risolti; test del verificatore `3e90a76` mergiati (3 avversari sulla dispensa attraverso la lista + 5 xfail strict = FIX-6, FIX-7, FIX-9)
+| 5 | `c0cc14b` | `3c64e08` | in corso | |
 
 ## Da fare scoperti
 
