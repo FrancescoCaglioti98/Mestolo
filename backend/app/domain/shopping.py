@@ -3,8 +3,9 @@
 Pure functions, no I/O, no clock: "today" is always an argument. Points 1 to 4 (T08) know
 **how much** of each ingredient the planned meals need and how to express it; point 5
 (T40, ``build_list``) decides **what** enters the list from the plan, the pantry states
-(``app.domain.pantry``), D3 (``UNSEEN_RULE``), stock products, manual items, the cart
-of the day and the aisles. The list is never stored: it is built at every read.
+(``app.domain.pantry``), D3 (``UNSEEN_RULE``), D10 (``UNRECOGNIZED_RULE``), stock
+products, manual items, the cart of the day and the aisles. The list is never stored: it
+is built at every read.
 
 1. ``shopping_lines``: each line of a planned recipe scaled to the meal's servings with
    **the** scaling function of the project (``app.domain.scaling``), keeping the
@@ -43,7 +44,8 @@ from enum import StrEnum
 from typing import Literal, Protocol
 
 from app.domain.catalog import Ingredient, normalize
-from app.domain.pantry import CheckDecision, Kind, PantryState, needs_check
+from app.domain.pantry import MEDIUM_DAYS, CheckDecision, Kind, PantryState, needs_check
+from app.domain.recipes import MealRecord, is_done
 from app.domain.scaling import (
     EPSILON,
     MASS_VOLUME_UNITS,
@@ -592,6 +594,22 @@ def prefill_quantity(ingredient: Ingredient, amounts: Sequence[Amount]) -> Prefi
 #: change the decision.
 UNSEEN_RULE: Mapping[Kind, CheckDecision] = {"fresh": "buy", "long_life": "check"}
 
+#: D10 options (PIANO.md §0) for an unrecognized line the pantry knows only by its text
+#: (ticked once): no use ever lowers it (§4.3, "in dispensa non si traccia").
+#: ``always_buy``: always to buy (except in today's cart); ``until_used_buy`` /
+#: ``until_used_check``: it follows the pantry state until a done meal that uses it falls
+#: on or after the last alignment (purchase or answer), then to buy / "Controlla".
+UnrecognizedRule = Literal["always_buy", "until_used_buy", "until_used_check"]
+
+#: D10 (PIANO.md §0): the one place to change the decision. "Controlla" is rule 11 of
+#: §4.8 (no "buy" without an explicit answer) and costs no tap: unanswered it is bought.
+UNRECOGNIZED_RULE: UnrecognizedRule = "until_used_check"
+
+#: How far back the plan is read to find the done meals that used an unrecognized item
+#: (``plan_window``): beyond ``MEDIUM_DAYS`` the pantry trusts no estimate anyway (rule 7),
+#: and an unrecognized item aligned before the window counts as used up (in doubt, check).
+UNRECOGNIZED_LOOKBACK_DAYS = MEDIUM_DAYS
+
 #: Never in the list from the plan or the pantry: tap water is recognized in recipes but
 #: never bought (T06). A manual item still enters (the user asked for it).
 NEVER_SHOPPED: frozenset[IngredientId] = frozenset({"water"})
@@ -738,6 +756,39 @@ def horizon(today: date) -> tuple[date, date]:
     return today, week_bounds(today)[1]
 
 
+def plan_window(today: date) -> tuple[date, date]:
+    """The slots ``build_list`` must receive: from ``UNRECOGNIZED_LOOKBACK_DAYS`` before
+    ``today`` (the done meals that used an unrecognized item, D10) to Sunday."""
+    return today - timedelta(days=UNRECOGNIZED_LOOKBACK_DAYS), horizon(today)[1]
+
+
+def last_unrecognized_uses(
+    meals: Iterable[PlannedMeal], today: date, catalog: ShoppingCatalog
+) -> dict[str, date]:
+    """``item_key`` → day of the last **done** meal that uses each unrecognized item (a
+    line with no ingredient, or with an id no longer in the catalog). Optional lines
+    are left out, as in the need."""
+    last: dict[str, date] = {}
+    for meal in meals:
+        if not is_done(MealRecord(meal.on, meal.kind, meal.skipped, meal.cooked), today):
+            continue
+        for entry in plan_need((meal,), catalog):
+            if entry.ingredient_id is None:
+                last[entry.key] = max(meal.on, last.get(entry.key, meal.on))
+    return last
+
+
+def is_used_up(state: PantryState, last_use: date | None, window_start: date) -> bool:
+    """D10: an unrecognized item known to the pantry is no longer trusted at home when a
+    done meal used it on or after the last alignment (same day included: the meal may
+    come after the purchase), or when the alignment is older than the plan read
+    (``window_start``: the uses since then are unknown)."""
+    aligned = state.aligned_on
+    if aligned is None or aligned < window_start:
+        return True
+    return last_use is not None and last_use >= aligned
+
+
 def meals_in_horizon(meals: Iterable[PlannedMeal], today: date) -> tuple[PlannedMeal, ...]:
     """The meals whose recipe the list must buy for: ``recipe`` slots from ``today`` to
     Sunday, not skipped and not done yet (a meal of today is done only if cooked)."""
@@ -783,11 +834,18 @@ def is_never_seen(state: PantryState | None) -> bool:
 
 
 def decide(
-    entry: NeedEntry, ingredient: Ingredient | None, state: PantryState | None
+    entry: NeedEntry,
+    ingredient: Ingredient | None,
+    state: PantryState | None,
+    *,
+    used_up: bool = False,
 ) -> CheckDecision:
     """What the list does with an item needed by the planned meals (PIANO.md §4.6).
 
     - not recognized and unknown to the pantry → ``buy`` (with its original text);
+    - not recognized and known to the pantry → D10 (``UNRECOGNIZED_RULE``): always
+      ``buy``, or the pantry state until ``used_up`` (``is_used_up``), then ``buy`` or
+      ``check``;
     - never seen by the pantry → D3 (``UNSEEN_RULE``), by the pantry's or the
       catalog's kind;
     - otherwise ``pantry.needs_check`` with the need in the product unit (``None`` for
@@ -795,7 +853,7 @@ def decide(
       need cannot be converted and the pantry has a quantity, "enough" is not certain:
       ``check``.
     """
-    if state is None and ingredient is None:
+    if ingredient is None and (state is None or UNRECOGNIZED_RULE == "always_buy"):
         return "buy"
     if is_never_seen(state):
         kind: Kind = state.kind if state is not None else _kind(ingredient)
@@ -804,6 +862,8 @@ def decide(
     decision = needs_check(state, _product_need(entry, ingredient))
     if decision == "none" and state.amount is not None and _unconverted(entry, ingredient):
         return "check"
+    if decision == "none" and ingredient is None and used_up:
+        return "buy" if UNRECOGNIZED_RULE == "until_used_buy" else "check"
     return decision
 
 
@@ -885,6 +945,7 @@ def _need_draft(
     catalog: ShoppingCatalog,
     state: PantryState | None,
     meals: Mapping[SlotId, PlannedMeal],
+    used_up: bool,
 ) -> _Draft:
     ingredient = catalog.get(entry.ingredient_id) if entry.ingredient_id else None
     amounts = to_buy_amounts(entry, ingredient, state)
@@ -893,7 +954,7 @@ def _need_draft(
         label=entry.label,
         ingredient_id=entry.ingredient_id,
         aisle=entry.aisle,
-        decision=decide(entry, ingredient, state),
+        decision=decide(entry, ingredient, state, used_up=used_up),
         quantity=indicative_quantity(ingredient, amounts),
         needed=indicative_quantity(ingredient, entry.amounts),
         prefill=prefill_quantity(ingredient, amounts) if ingredient is not None else None,
@@ -933,8 +994,9 @@ def build_list(
 ) -> ShoppingList:
     """The shopping list of ``today`` (PIANO.md §4.6 and §4.7), always derived.
 
-    - ``plan_needs``: the slots of the plan around ``today`` (at least the week of
-      ``today``); only the meals of ``meals_in_horizon`` count;
+    - ``plan_needs``: the slots of the plan of ``plan_window(today)``; only the meals
+      of ``meals_in_horizon`` add a need, the done ones tell when an unrecognized item
+      was used up (D10, ``last_unrecognized_uses``);
     - ``pantry_states``: ``pantry.estimate`` of every pantry product, by ``item_key``
       (a missing key = never seen by the pantry);
     - ``manual_items``: the open manual items (always to buy);
@@ -948,14 +1010,19 @@ def build_list(
     their purchase rhythm due (``check``) enter even with no meal; manual items always.
     """
     overrides = aisle_overrides or {}
-    meals = meals_in_horizon(plan_needs, today)
+    slots = tuple(plan_needs)
+    meals = meals_in_horizon(slots, today)
     by_slot = {meal.slot_id: meal for meal in meals}
+    last_uses = last_unrecognized_uses(slots, today, catalog)
+    window_start = plan_window(today)[0]
 
     drafts: dict[str, _Draft] = {}
     for entry in plan_need(meals, catalog):
         if entry.ingredient_id in NEVER_SHOPPED:
             continue
-        drafts[entry.key] = _need_draft(entry, catalog, pantry_states.get(entry.key), by_slot)
+        state = pantry_states.get(entry.key)
+        used_up = state is not None and is_used_up(state, last_uses.get(entry.key), window_start)
+        drafts[entry.key] = _need_draft(entry, catalog, state, by_slot, used_up)
 
     for key, state in sorted(pantry_states.items()):
         if key in drafts or key in NEVER_SHOPPED or not state.is_stock:

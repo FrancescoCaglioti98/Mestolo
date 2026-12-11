@@ -488,6 +488,71 @@ def test_an_unrecognized_item_known_to_the_pantry_follows_its_state() -> None:
     assert sections(build(meals, [bought])) == {}
 
 
+GREENS: Row = ("500 g di cime di rapa", 500, "g", None)
+GREENS_KEY = item_key(None, "cime di rapa")
+
+
+def greens(*events: Event, kind: Kind = "fresh", shelf_life: int = 7) -> PantryState:
+    """An unrecognized item known to the pantry only by its text (never any use, §4.3)."""
+    product = Product(GREENS_KEY, kind, False, "g", INITIAL_MARGIN, shelf_life)
+    return estimate(product, events, [], WED)
+
+
+def test_d10_an_unrecognized_item_goes_back_to_check_once_a_done_meal_used_it() -> None:
+    """D10 (PIANO.md §0): bought Monday, eaten at Tuesday's dinner, needed again Friday →
+    "Controlla" (rule 11: no "buy" without an answer; unanswered it is bought). A done meal
+    before the purchase, a skipped meal or a "ce l'ho" after the meal leave it at home."""
+    assert shopping.UNRECOGNIZED_RULE == "until_used_check"
+    friday = meal(FRI, "orecchiette", GREENS)
+    bought_mon = greens(ev("purchase", MON))
+    assert bought_mon.status == "in_casa"
+
+    used = build([meal(TUE, "orecchiette", GREENS), friday], [bought_mon])
+    assert sections(used) == {GREENS_KEY: "check"}
+    assert get(used, GREENS_KEY).label == "cime di rapa"
+
+    same_day = build([meal(MON, "orecchiette", GREENS), friday], [bought_mon])
+    assert sections(same_day) == {GREENS_KEY: "check"}  # the meal may follow the purchase
+
+    cooked_today = meal(WED, "orecchiette", GREENS, when="lunch", cooked=True)
+    assert sections(build([cooked_today, friday], [bought_mon])) == {GREENS_KEY: "check"}
+
+    before = build([meal(MON, "orecchiette", GREENS), friday], [greens(ev("purchase", TUE))])
+    skipped = build([meal(TUE, "orecchiette", GREENS, skipped=True), friday], [bought_mon])
+    not_yet = build([meal(WED, "orecchiette", GREENS), friday], [bought_mon])  # not cooked
+    answered = greens(ev("purchase", MON), ev("have", WED))
+    have = build([meal(TUE, "orecchiette", GREENS), friday], [answered])
+    for result in (before, skipped, not_yet, have):
+        assert sections(result) == {}
+
+
+def test_d10_an_unrecognized_item_aligned_before_the_plan_window_is_checked() -> None:
+    """The service reads the plan of ``plan_window`` only: an item bought before it may
+    have been used by meals the list never saw, so it is not trusted (in doubt, check)."""
+    first, last = shopping.plan_window(WED)
+    assert (first, last) == (WED - timedelta(days=shopping.UNRECOGNIZED_LOOKBACK_DAYS), SUN)
+    friday = [meal(FRI, "orecchiette", GREENS)]
+    inside = greens(ev("purchase", first), shelf_life=365)
+    outside = greens(ev("purchase", first - timedelta(days=1)), shelf_life=365)
+    assert (inside.status, outside.status) == ("in_casa", "in_casa")
+    assert sections(build(friday, [inside])) == {}
+    assert sections(build(friday, [outside])) == {GREENS_KEY: "check"}
+
+
+def test_d10_is_changed_in_one_place(monkeypatch: pytest.MonkeyPatch) -> None:
+    bought_tue = greens(ev("purchase", TUE), kind="long_life")
+    used = [meal(TUE, "orecchiette", GREENS), meal(FRI, "orecchiette", GREENS)]
+    unused = [meal(FRI, "orecchiette", GREENS)]
+
+    monkeypatch.setattr(shopping, "UNRECOGNIZED_RULE", "until_used_buy")
+    assert sections(build(used, [bought_tue])) == {GREENS_KEY: "buy"}
+    assert sections(build(unused, [bought_tue])) == {}
+
+    monkeypatch.setattr(shopping, "UNRECOGNIZED_RULE", "always_buy")  # PIANO.md §4.6 literally
+    assert sections(build(unused, [bought_tue])) == {GREENS_KEY: "buy"}
+    assert sections(build(unused, [bought_tue], cart=[GREENS_KEY])) == {GREENS_KEY: "cart"}
+
+
 def test_to_taste_lines_add_no_quantity_and_follow_the_pantry() -> None:
     salt_qb: Row = ("sale q.b.", None, None, "salt")
     oil_qb: Row = ("olio q.b.", None, None, "olive_oil")
@@ -570,6 +635,26 @@ def test_stock_with_its_purchase_rhythm_due_goes_to_check() -> None:
     due = state("olive_oil", *purchases, is_stock=True)
     assert due.rhythm_due
     assert sections(build([], [due])) == {"olive_oil": "check"}
+
+
+def test_a_doubtful_stock_goes_to_check_even_without_meals() -> None:
+    """FIX-6 (§4.7, §4.8 rules 7 and 10): a stock with low confidence because of time, or
+    never aligned, is checked even if no meal of the week uses it; a long-life product
+    that is not a stock is not in the list without a meal. A trusted stock stays out."""
+    old = [ev("purchase", WED - timedelta(days=40), 1000)]
+    stale_stock = state("olive_oil", *old, is_stock=True)
+    assert (stale_stock.status, stale_stock.confidence, stale_stock.rhythm_due) == (
+        "ok",
+        "low",
+        False,
+    )
+    never_aligned = state("coffee", is_stock=True)
+    assert never_aligned.status == "sconosciuto"
+    stale_not_stock = state("rice", *old)
+    recent = state("salt", ev("purchase", WED - timedelta(days=20), 1000), is_stock=True)
+    assert recent.confidence == "medium"
+    result = build([], [stale_stock, never_aligned, stale_not_stock, recent])
+    assert sections(result) == {"olive_oil": "check", "coffee": "check"}
 
 
 def test_a_stock_product_written_as_text_keeps_its_key() -> None:

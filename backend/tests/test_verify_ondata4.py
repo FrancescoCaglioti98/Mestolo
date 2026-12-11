@@ -289,12 +289,6 @@ def test_property_without_an_explicit_answer_the_list_never_buys_by_itself(
 # --- 3. rule 10: a stock estimated at zero goes to "Controlla", not out of the list ----------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="wave-4 verdict: needs_check(state, 0.0) returns 'none' for a stock product whose "
-    "estimate reached zero (status 'basso', confidence 'low') when no meal of the week uses "
-    "it, so build_list leaves it out of the list instead of 'Controlla' (rule 10)",
-)
 def test_a_stock_estimated_at_zero_goes_to_check_even_without_a_meal() -> None:
     """Olive oil is a stock: 1 l bought, then used by recipes until the estimate is zero.
     This week no meal uses oil. Rule 10 (§4.8): "Una stima arrivata a zero rende il prodotto
@@ -315,12 +309,6 @@ def test_a_stock_estimated_at_zero_goes_to_check_even_without_a_meal() -> None:
 # --- 4. an unrecognized item bought once is not "at home" for weeks -------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="wave-4 verdict: an unrecognized line known to the pantry follows the pantry state "
-    "(docs/DECISIONI.md, T40), but the pantry does not track unrecognized lines (§4.3): no use "
-    "ever lowers it, so after one tick the item stays out of the list while it is consumed",
-)
 @pytest.mark.parametrize("kind", ["fresh", "long_life"])
 def test_an_unrecognized_item_used_up_by_a_done_meal_is_not_trusted_as_at_home(
     kind: Kind,

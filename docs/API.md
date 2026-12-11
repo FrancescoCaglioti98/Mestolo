@@ -398,7 +398,7 @@ Non è un'API HTTP: è il contratto di `backend/app/domain/pantry.py` per T31 (s
 - `estimate(product, events, uses, today) -> PantryState(item_key, kind, is_stock, amount, confidence, status, reasons, stock_state, answer, rhythm_due, reference_amount, aligned_on, last_purchase_on, last_question_on)`.
   - `confidence`: `high|medium|low`; `status`: `in_casa|incerto|finito|sconosciuto` (freschi), `ok|basso|finito|sconosciuto` (lunga conservazione); `stock_state`: `ok|running_low|finished`; `answer`: `to_buy|finished|None`.
   - `reasons` (codici `Reason`, li traduce la UI): `never_seen`, `purchased`, `purchased_usual_package`, `purchased_unknown_amount`, `carried_over`, `answered_have`, `answered_enough`, `answered_to_buy`, `answered_finished`, `manual_set`, `running_low`, `card_ignored`, `unknown_use`, `estimate_zero`, `many_uses`, `not_recent`, `stale`, `rhythm_due`, `shelf_life_passed`, `expired` (+ `needed_soon` per le domande urgenti).
-- `needs_check(state, need) -> "none"|"check"|"buy"`: `need` = fabbisogno fino a domenica (`None` = senza quantità, `0` = nessun pasto lo usa). `counts_as_to_buy(decision)`: `check` senza risposta conta tra le voci da comprare.
+- `needs_check(state, need) -> "none"|"check"|"buy"`: `need` = fabbisogno fino a domenica (`None` = senza quantità, `0` = nessun pasto lo usa: `none` per un prodotto che non è una scorta; per una scorta `buy` con "sta finendo"/finito/da comprare, `check` con ritmo superato, stato `basso`/`incerto`/`sconosciuto` o fiducia `low`, FIX-6). `counts_as_to_buy(decision)`: `check` senza risposta conta tra le voci da comprare.
 - `calibrate(margin, estimate_before, answer, need=None) -> float`: nuovo margine da salvare in `pantry_product.margin` quando arriva una risposta.
 - `purchase_rhythm(dates) -> float|None`, `is_rhythm_due(dates, today)`, `confidence(days, uses, unknown_uses, rhythm_due)`.
 - `shows_on_card(state) -> bool` (chip dei freschi nella card), `is_expiring_soon(product, today)` (D4, `EXPIRY_SOON_DAYS`).
@@ -448,7 +448,7 @@ build_list(plan_needs, pantry_states, manual_items, today, *,
            catalog, aisle_order, aisle_overrides=None, cart=frozenset()) -> ShoppingList
 ```
 ### Ingressi
-- `plan_needs: Iterable[PlannedMeal]` — gli slot del piano attorno a `today` (almeno quelli della settimana di `today`; quelli fuori orizzonte sono ignorati). `PlannedMeal(slot_id, on, meal, kind, recipe_title="", recipe_servings=1, servings=1, lines=(), skipped=False, cooked=False)`:
+- `plan_needs: Iterable[PlannedMeal]` — gli slot del piano di **`plan_window(today)`**: da `today − UNRECOGNIZED_LOOKBACK_DAYS` (35 giorni) a domenica della settimana di `today` (FIX-7). Solo quelli dell'orizzonte aggiungono un fabbisogno; quelli **fatti** (`recipes.is_done`: `recipe`, non saltati, prima di oggi o `cooked`) dicono quando una riga non riconosciuta è stata consumata (D10, `last_unrecognized_uses`). `PlannedMeal(slot_id, on, meal, kind, recipe_title="", recipe_servings=1, servings=1, lines=(), skipped=False, cooked=False)`:
   - `on` = `meal_slot.date`, `meal` = `lunch|dinner`, `kind` = `meal_slot.kind` (solo `recipe` aggiunge qualcosa);
   - `recipe_title`, `recipe_servings` (≥ 1) e `lines` (`ParsedLine` delle righe salvate, facoltative comprese: le esclude il dominio) della ricetta; `servings` = `meal_slot.servings` (≥ 1);
   - `cooked` = `meal_slot.cooked_at` non nullo (un pasto di oggi cucinato con la modalità cottura è "fatto").
@@ -466,9 +466,10 @@ Per ogni voce con un fabbisogno nell'orizzonte (`plan_need`: righe scalate e som
 |---|---|
 | `water` (`NEVER_SHOPPED`) | mai, salvo voce a mano |
 | riga non riconosciuta, senza stato di dispensa | `buy`, con il testo della riga senza quantità e unità (`label`) |
+| riga non riconosciuta con uno stato (spuntata o risposta) | **D10** `UNRECOGNIZED_RULE` (`until_used_check`): segue lo stato come sotto; se però un pasto fatto che la usa cade nel giorno dell'ultimo allineamento (`aligned_on`) o dopo, oppure l'allineamento è prima di `plan_window(today)`, un `none` diventa `check` (`is_used_up`). `always_buy` → sempre `buy`; `until_used_buy` → `buy` invece di `check` |
 | mai vista (`pantry_states` senza la chiave o `status == "sconosciuto"`) | **D3** `UNSEEN_RULE` per `kind` (dello stato, se c'è, altrimenti del catalogo): `fresh` → `buy`, `long_life` → `check` |
 | altrimenti | `pantry.needs_check(stato, fabbisogno nell'unità del prodotto)` (`None` per le sole righe "q.b."/pizzico): `none` → non in lista, `check`, `buy`; se una parte del fabbisogno non si converte e la dispensa ha una quantità, un `none` diventa `check` |
-Poi: le **scorte** (`is_stock`) senza fabbisogno con `needs_check(stato, 0)` ≠ `none` ("sta finendo"/finito → `buy`, ritmo superato → `check`); le **voci a mano** sempre in `buy` (una voce a mano con la stessa chiave di una voce del piano si unisce a lei e la porta in `buy`); ogni chiave di `cart` va in `cart` (anche se il piano non la chiede più: una voce spuntata non sparisce in giornata).
+Poi: le **scorte** (`is_stock`) senza fabbisogno con `needs_check(stato, 0)` ≠ `none` ("sta finendo"/finito → `buy`, ritmo superato, stima bassa o a zero, stato incerto o mai allineato, fiducia `low` → `check`, FIX-6); le **voci a mano** sempre in `buy` (una voce a mano con la stessa chiave di una voce del piano si unisce a lei e la porta in `buy`); ogni chiave di `cart` va in `cart` (anche se il piano non la chiede più: una voce spuntata non sparisce in giornata).
 ### Uscita
 - `ShoppingList(check, aisles, cart)`:
   - `check: tuple[ListItem]` — "Controlla prima di uscire", nell'ordine dei reparti;
@@ -487,4 +488,4 @@ Poi: le **scorte** (`is_stock`) senza fabbisogno con `needs_check(stato, 0)` ≠
   - `uses: tuple[ItemUse(slot_id, on, meal, recipe_title, amounts, to_taste)]` — "a cosa serve", per data e pasto; `amounts` = `DisplayQuantity` del pasto arrotondate per eccesso (vuote se "q.b.");
   - `manual_ids`: id delle voci a mano dietro la voce (per toglierle).
   - `need_amount: float | None` — fabbisogno esatto fino a domenica nell'unità del prodotto (`None` se non quantificato): è l'`amount` dell'evento `have` di "ce l'ho" e il `need` di `pantry.calibrate`.
-- Costanti: `UNSEEN_RULE` (D3) e `NEVER_SHOPPED` solo in `app/domain/shopping.py`.
+- Costanti: `UNSEEN_RULE` (D3), `UNRECOGNIZED_RULE` (D10), `UNRECOGNIZED_LOOKBACK_DAYS` e `NEVER_SHOPPED` solo in `app/domain/shopping.py`.
