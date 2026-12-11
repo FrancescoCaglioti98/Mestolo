@@ -529,6 +529,7 @@ Funzioni pure di `app.domain.ingredient_parser` (ricevono il `Catalog` e gli ali
 - `split_sections(text, kind)` / `sections_to_text(lines, kind)` con `kind = "ingredients" | "steps"`: round-trip testo ↔ struttura senza perdite (una riga che sembrerebbe un'intestazione si scrive con `\` davanti).
 - `catalog_terms(catalog, ingredient_id) -> str`: valore di `recipe_ingredient.catalog_terms` (nomi e sinonimi it/en, separati da spazi, senza doppioni; `""` se `None` o sconosciuto).
 - `name_key(text)`: forma normalizzata di un nome (la stessa di `LineParse.name`).
+- `strip_to_taste(text)`: il testo senza i segni di "q.b." che il parser legge (`q.b.`, `qb`, `quanto basta`, `to taste`, `a piacere`, `as needed`, anche tra parentesi; parentesi vuote tolte); invariato se non ce ne sono. Lo usa l'etichetta delle righe non riconosciute della lista (FIX-11).
 - `PARSER_VERSION`: da cambiare quando una modifica può cambiare il risultato di una riga già salvata.
 
 Servizio `app.services.recipe_lines` (DB): `load_aliases(session)`, `reanalyze_lines(session, catalog, *, aliases=None)` (rianalizza le righe `parser`, aggiorna `catalog_terms` delle righe `user`; fa il commit), `reanalyze_if_needed(session, catalog)` (hook di avvio `recipes.reparse`, priorità 25, solo se catalogo o parser sono cambiati).
@@ -624,7 +625,7 @@ Per ogni voce con un fabbisogno nell'orizzonte (`plan_need`: righe scalate e som
 | Caso | Sezione |
 |---|---|
 | `water` (`NEVER_SHOPPED`) | mai, salvo voce a mano |
-| riga non riconosciuta, senza stato di dispensa | `buy`, con il testo della riga senza quantità e unità (`label`) |
+| riga non riconosciuta, senza stato di dispensa | `buy`, con il testo della riga senza quantità, unità e "q.b." (`label` = `line_label`: "erbette di campo q.b." e "200 g di erbette di campo" sono **una** voce, chiave `erbette di campo`; le note tra parentesi o dopo la virgola restano, FIX-11) |
 | riga non riconosciuta con uno stato (spuntata o risposta) | **D10** `UNRECOGNIZED_RULE` (`until_used_check`): segue lo stato come sotto; se però un pasto fatto che la usa cade nel giorno dell'ultimo allineamento (`aligned_on`) o dopo, oppure l'allineamento è prima di `plan_window(today)`, un `none` diventa `check` (`is_used_up`). `always_buy` → sempre `buy`; `until_used_buy` → `buy` invece di `check` |
 | mai vista (`pantry_states` senza la chiave o `status == "sconosciuto"`) | **D3** `UNSEEN_RULE` per `kind` (dello stato, se c'è, altrimenti del catalogo): `fresh` → `buy`, `long_life` → `check` |
 | altrimenti | `pantry.needs_check(stato, fabbisogno nell'unità del prodotto)` (`None` per le sole righe "q.b."/pizzico): `none` → non in lista, `check`, `buy`; se una parte del fabbisogno non si converte e la dispensa ha una quantità, un `none` diventa `check` |

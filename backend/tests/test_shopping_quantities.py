@@ -442,7 +442,7 @@ def test_unrecognized_lines_never_disappear_and_keep_their_text() -> None:
         meal([("farina di grillo q.b.", None, None, None)]),
     )
     assert [(e.label, amounts(e), e.to_taste) for e in entries] == [
-        ("farina di grillo q.b.", [], True),
+        ("farina di grillo", [], True),
         ("lattina di pomodori san marzano", [(1, "piece")], False),
         ("pomodori san marzano", [(600, "g")], False),
     ]
@@ -478,8 +478,69 @@ def test_line_label() -> None:
     assert line_label(ParsedLine("200 g d'uva", 200.0, "g")) == "uva"
     assert line_label(ParsedLine("Spaghetti 320 g", 320.0, "g")) == "Spaghetti"
     assert line_label(ParsedLine("1 (400 g) lattina", 400.0, "g")) == "1 (400 g) lattina"
-    assert line_label(ParsedLine("olio  q.b.")) == "olio q.b."
+    assert line_label(ParsedLine("olio  q.b.")) == "olio"  # FIX-11: the parser read "q.b."
+    assert line_label(ParsedLine("q.b.")) == "q.b."  # nothing else left: the whole text
     assert line_label(ParsedLine("2 di", 2.0, "piece")) == "2 di"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "erbette di campo q.b.",
+        "Erbette di campo Q.B.",
+        "erbette di campo qb",
+        "erbette di campo (q.b.)",
+        "erbette di campo, q.b.",
+        "q.b. erbette di campo",
+        "erbette di campo quanto basta",
+        "erbette di campo a piacere",
+        "erbette di campo to taste",
+        "erbette di campo, as needed",
+    ],
+)
+def test_line_label_drops_every_to_taste_marker_of_the_parser(text: str) -> None:
+    """FIX-11 (PIANO.md §4.3): the q.b. variants the parser reads (``_QB_RE``) are not
+    part of the name of an unrecognized line: same label and key as "erbette di campo"."""
+    label = line_label(ParsedLine(text, None, None, None, "q.b."))
+    assert item_key(None, label) == item_key(None, "erbette di campo")
+
+
+def test_line_label_keeps_the_notes_without_the_to_taste_marker() -> None:
+    def label(text: str, quantity: float | None = None, unit: str | None = None) -> str:
+        return line_label(ParsedLine(text, quantity, unit))
+
+    assert label("erbette di campo (fresche, q.b.)") == "erbette di campo (fresche)"
+    assert label("erbette di campo (fresche), q.b.") == "erbette di campo (fresche)"
+    assert label("erbette di campo (raccolte)") == "erbette di campo (raccolte)"
+    assert label("200 g di erbette di campo, lavate", 200, "g") == "erbette di campo, lavate"
+    assert label("200 g di erbette di campo q.b.", 200, "g") == "erbette di campo"
+    assert label("un pizzico di erbette di campo", 1, "pinch") == "erbette di campo"
+
+
+def test_an_unrecognized_item_with_and_without_a_quantity_is_one_entry() -> None:
+    """FIX-11: "erbette di campo q.b." and "200 g di erbette di campo" are one product:
+    one entry with the 200 g, "q.b." for the first meal and both meals as origins. A
+    recognized ingredient is unchanged: its key is the catalog id whatever the text."""
+    entries = week(
+        meal([("erbette di campo q.b.", None, None, None), ("sale q.b.", None, None, "salt")]),
+        meal([("200 g di erbette di campo", 200, "g", None), ("5 g di sale", 5, "g", "salt")]),
+    )
+    herbs = only(entries, key=item_key(None, "erbette di campo"))
+    assert (herbs.label, amounts(herbs), herbs.to_taste, herbs.slot_ids) == (
+        "erbette di campo",
+        [(200, "g")],
+        True,
+        (1, 2),
+    )
+    assert [origin.to_taste for origin in herbs.origins] == [True, False]
+    salt = only(entries, key="salt")
+    assert (salt.label, amounts(salt), salt.to_taste, salt.slot_ids) == (
+        "sale",
+        [(5, "g")],
+        True,
+        (1, 2),
+    )
+    assert len(entries) == 2
 
 
 def test_item_key_is_the_ingredient_or_the_normalized_text() -> None:
