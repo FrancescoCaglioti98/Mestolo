@@ -63,8 +63,9 @@ describe('AppShell', () => {
     expect(nav.getByRole('link', { name: 'Oggi' })).not.toHaveAttribute('aria-current');
   });
 
-  it('shows a placeholder with an h1 for every section, without buttons', () => {
-    for (const section of NAV_SECTIONS) {
+  it('shows a placeholder with an h1 for every section still to build, without buttons', () => {
+    // Built sections: Ricette (T11).
+    for (const section of NAV_SECTIONS.filter((s) => s.id !== 'recipes')) {
       const { unmount } = renderApp(section.path);
       const main = within(screen.getByRole('main'));
       expect(main.getByRole('heading', { level: 1, name: label(section.id) })).toBeInTheDocument();

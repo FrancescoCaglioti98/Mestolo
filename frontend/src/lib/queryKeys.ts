@@ -19,6 +19,8 @@ export const queryKeys = {
   settings: ['settings'],
   /** Backend status (`/api/health`). */
   system: ['system'],
+  /** Ingredient catalog (`/api/ingredients`): read-only, never changes while the app runs. */
+  catalog: ['catalog'],
 } as const satisfies Record<string, readonly [string]>;
 
 /**

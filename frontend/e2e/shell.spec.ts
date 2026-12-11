@@ -21,6 +21,9 @@ const SECTIONS = [
   { id: 'pantry', path: '/pantry' },
 ] as const;
 
+/** Sections that are no longer a placeholder (their own specs test them). */
+const BUILT_SECTIONS: ReadonlySet<string> = new Set(['recipes']);
+
 const DEFAULT_SETTINGS = { household_size: 1, language: 'it', bring_list: null };
 
 /** Interactive elements that are rendered and smaller than 44×44 px (sr-only ones excluded). */
@@ -77,10 +80,14 @@ test('le cinque voci si raggiungono con la navigazione lato client', async ({
     // Only the navigation of this viewport is visible (bottom bar or sidebar).
     await navigateByLink(page, page.getByRole('link', { name, exact: true }), section.path);
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: t('common:placeholder.title') })).toBeVisible();
     await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
-    // A placeholder has no buttons without a flow.
-    await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
+    if (!BUILT_SECTIONS.has(section.id)) {
+      await expect(page.getByRole('heading', { level: 2, name: t('common:placeholder.title') })).toBeVisible();
+      // A placeholder has no buttons without a flow.
+      await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
+    }
+    expect(await smallTouchTargets(page)).toEqual([]);
+    await expectNoHorizontalScroll(page);
   }
 
   // The navigation and the settings menu are in view without scrolling.
