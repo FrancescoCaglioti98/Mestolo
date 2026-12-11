@@ -65,6 +65,8 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
     weeks: ['2027-05-03', '2027-05-10'],
     names: ['E2E T31 Risotto della dispensa', 'mozzarella', 'coffee', 'rice', 'salt'],
   },
+  // Wave-6 verifier: plan "Saltato" -> pantry with client-side navigation.
+  'verify-ondata6.spec.ts': { weeks: ['2027-06-07'], names: ['E2E V6 Focaccia della verifica', 'flour'] },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
