@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 3 mergiata (T02, T04, T07, T08, T30); verifica dell'ondata 3 in corso
+Ultimo aggiornamento: 2026-12-11 · ondata 3 verificata: FIX-2, FIX-3, FIX-4 in corso; poi ondata 4
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -45,6 +45,9 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | ID | Origine | Problema | Stato | Branch |
 |---|---|---|---|---|
 | FIX-1 | T06 | `backend/app/domain/catalog.py` ~r. 408: una voce `stock_candidate: true` con `usual_package: null` passa la validazione (si controlla la chiave, non il valore) | consegnato | `task/FIX-1-catalogo-usual-package`
+| FIX-2 | T30 | `pantry.py` ~r. 396 e 442: con D9 (b) un uso "q.b." lascia la fiducia `high` e al riacquisto la scorta precedente è riportata per intero (sale 1000 g + 2 usi q.b. + 1000 g → 2000 g, high). Test `test_to_taste_uses_never_make_the_estimate_higher_than_option_a` (xfail strict) | in corso | `task/FIX-2-3-pantry-carry`
+| FIX-3 | T30 | `pantry.py` ~r. 396 e 423–431: dopo "sta finendo" il tetto `LOW_FRACTION × usual_package` resta con fiducia `high` ed è riportato nel riacquisto come quantità certa (olio 1000 ml, running_low, 1000 ml → 1200 ml, high). Test `test_running_low_then_purchase_does_not_carry_the_upper_bound` (xfail strict) | in corso | `task/FIX-2-3-pantry-carry`
+| FIX-4 | T08 | `scaling.py:63` `SERVINGS_MAX = 100` contro `MAX_SERVINGS = 99` di `app/domain/limits.py`; note di STATO contraddittorie per T10 (1–100 contro 99) | in corso | `task/FIX-4-servings-max`
 
 ## Verifiche di ondata
 
@@ -52,7 +55,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 |---|---|---|---|---|
 | 1 | `81f6529` | `5a20ea1` | superata, nessun FIX | `make lint test` verde (pytest 13, Vitest 37); CA di T01 tutti con prova; proxy `/api` riverificato dal verificatore. Da coprire con T03: E2E della pagina iniziale contro il backend vero |
 | 2 | `5c8c221` | `22f07e0` | 1 problema → FIX-1 | `make lint test` (pytest 210→211, Vitest 46), `make e2e` 16, `flow-check` contro `make dev` 1 ok / 13 saltati; CA di T03, T05, T06 con prova; test del verificatore `02e886d` mergiato (reparti catalogo = reparti DB)
-| 3 | `4546eec` | `57b5948` | in corso | |
+| 3 | `4546eec` | `3816a75` | 3 problemi → FIX-2, FIX-3, FIX-4 | `make ci` verde (pytest 618, Vitest 128, E2E 24, flow_check contro il container 1 ok / 13 saltati); `docker compose up` con deep link e riavvio provato; CA di T02, T04, T07, T08, T30 con prova; FIX-1 risolto; test del verificatore `2962e21` mergiati (2 xfail strict = FIX-2, FIX-3)
 
 ## Da fare scoperti
 
