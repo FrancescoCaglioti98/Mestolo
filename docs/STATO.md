@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 4 mergiata (T10, T24, T40); verifica dell'ondata 4 in corso
+Ultimo aggiornamento: 2026-12-11 · ondata 4 verificata: FIX-6…FIX-9 in corso; poi ondata 5
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -49,6 +49,10 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | FIX-3 | T30 | `pantry.py` ~r. 396 e 423–431: dopo "sta finendo" il tetto `LOW_FRACTION × usual_package` resta con fiducia `high` ed è riportato nel riacquisto come quantità certa (olio 1000 ml, running_low, 1000 ml → 1200 ml, high). Test `test_running_low_then_purchase_does_not_carry_the_upper_bound` (xfail strict) | mergiato (`3c2e27c`, `make lint test` verde: pytest 623, nessun xfail; i 2 test del verificatore ora passano) | `task/FIX-2-3-pantry-carry`
 | FIX-4 | T08 | `scaling.py:63` `SERVINGS_MAX = 100` contro `MAX_SERVINGS = 99` di `app/domain/limits.py`; note di STATO contraddittorie per T10 (1–100 contro 99) | mergiato (`9506791`; `make lint test` verde al 2° giro: il 1° è fallito per il test instabile di FIX-5, non legato a FIX-4) | `task/FIX-4-servings-max`
 | FIX-5 | T05 | `backend/tests/test_db.py:140` `test_session_dep_gives_one_session_per_request` confronta gli `id()` di due sessioni: CPython può riusare l'indirizzo della prima, quindi il test fallisce a caso (visto al merge di FIX-4: `seen[0] == seen[1]`) | mergiato (`8b1bc37`) — il test tiene riferimenti forti alle sessioni e usa `is not`; fallisce con un `SessionDep` che riusa una sessione; 20/20 passati; `make lint test` verde) | `task/FIX-5-session-test`
+| FIX-6 | T40 (con T30) | `shopping.py:963` + `pantry.py:594`: una **scorta** con stima a zero (basso, fiducia low) che nessun pasto della settimana usa non entra né in Controlla né da comprare (contro §4.8 regola 10 e §4.7). Test `test_a_stock_estimated_at_zero_goes_to_check_even_without_a_meal` (xfail strict) | in corso | `task/FIX-6-7-lista-dispensa`
+| FIX-7 | T40 | `shopping.py:798–800`: una riga **non riconosciuta** spuntata una volta resta "in casa" anche dopo i pasti che la consumano (la dispensa non la traccia, §4.3), quindi esce dalla lista; decisione di prodotto messa in DECISIONI invece che in §0. Test `test_an_unrecognized_item_used_up_by_a_done_meal_is_not_trusted_as_at_home[fresh,long_life]` (xfail strict) | in corso | `task/FIX-6-7-lista-dispensa`
+| FIX-8 | T10 | `services/recipes.py:298–303` `delete_recipe`: svuota anche gli slot passati e quello di oggi cucinato (§4.1: solo i pasti futuri); spariscono storico e usi passati, la stima della dispensa può salire. Test che fissa il comportamento: `test_recipes_api.py:443` | in corso | `task/FIX-8-elimina-ricetta`
+| FIX-9 | T24 | `proposals.py:281–284` `_found`: le voglie a parole e gli ingredienti da usare a testo non usano la stessa ricerca di §4.1 (`search_prefixes` di `app/domain/recipes.py`): "zucchine" non trova "Frittata di zucchina". Test `test_a_word_wish_finds_what_the_recipe_search_finds[…]` (xfail strict) | in corso | `task/FIX-9-voglie-ricerca`
 
 ## Verifiche di ondata
 
@@ -57,7 +61,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | 1 | `81f6529` | `5a20ea1` | superata, nessun FIX | `make lint test` verde (pytest 13, Vitest 37); CA di T01 tutti con prova; proxy `/api` riverificato dal verificatore. Da coprire con T03: E2E della pagina iniziale contro il backend vero |
 | 2 | `5c8c221` | `22f07e0` | 1 problema → FIX-1 | `make lint test` (pytest 210→211, Vitest 46), `make e2e` 16, `flow-check` contro `make dev` 1 ok / 13 saltati; CA di T03, T05, T06 con prova; test del verificatore `02e886d` mergiato (reparti catalogo = reparti DB)
 | 3 | `4546eec` | `3816a75` | 3 problemi → FIX-2, FIX-3, FIX-4 | `make ci` verde (pytest 618, Vitest 128, E2E 24, flow_check contro il container 1 ok / 13 saltati); `docker compose up` con deep link e riavvio provato; CA di T02, T04, T07, T08, T30 con prova; FIX-1 risolto; test del verificatore `2962e21` mergiati (2 xfail strict = FIX-2, FIX-3)
-| 4 | `b75f270` | `c63ab4d` | in corso | |
+| 4 | `b75f270` | `2cdfed4` | 4 problemi → FIX-6…FIX-9 | `make ci` verde (pytest 851, Vitest 128, E2E 24, flow_check contro il container 3 ok / 11 saltati); CA di T10, T24, T40 con prova; FIX-2, FIX-3, FIX-4, FIX-5 risolti; test del verificatore `3e90a76` mergiati (3 avversari sulla dispensa attraverso la lista + 5 xfail strict = FIX-6, FIX-7, FIX-9)
 
 ## Da fare scoperti
 
