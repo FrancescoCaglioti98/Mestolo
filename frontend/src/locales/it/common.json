@@ -1,0 +1,15 @@
+{
+  "appName": "Mestolo",
+  "start": {
+    "tagline": "Ricette, piano della settimana, spesa e dispensa.",
+    "backend": {
+      "checking": "Controllo del server…",
+      "ok": "Server raggiungibile",
+      "down": "Server non raggiungibile"
+    }
+  },
+  "notFound": {
+    "title": "Pagina non trovata",
+    "backHome": "Torna all'inizio"
+  }
+}
