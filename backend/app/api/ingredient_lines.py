@@ -2,15 +2,19 @@
 
 - ``POST /api/ingredients/parse``: live preview of the recognition of pasted
   ingredients (sections, quantity, unit, ingredient or "non riconosciuto"); nothing saved;
-- ``PUT /api/ingredients/aliases``: the user corrects the ingredient of a line; the choice
-  becomes an alias on the line's name and every saved line follows at once.
+- ``PUT /api/ingredients/aliases?today=``: the user corrects the ingredient of a line; the
+  choice becomes an alias on the line's name and every saved line follows at once (the
+  meals already cooked keep the old dose, D11).
 
 Contract in ``docs/API.md`` ("Ricette").
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status
+import datetime as dt
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import SessionDep
@@ -24,6 +28,8 @@ from app.services.recipes import LineWithoutNameError, save_alias
 router = APIRouter(tags=["recipes"])
 
 MAX_PARSE_TEXT = 20_000
+# The same parameter as ``app.api.recipes.Today`` (that module imports this one).
+Today = Annotated[dt.date, Query(description="The client's local date (YYYY-MM-DD)")]
 MAX_LINE = 500
 
 
@@ -102,8 +108,11 @@ def parse_preview(body: ParseIn, session: SessionDep) -> ParseOut:
 
 
 @router.put("/ingredients/aliases")
-def put_alias(body: AliasIn, session: SessionDep) -> AliasOut:
-    """Correct the recognition of a line for every recipe (``null`` = "nessuno")."""
+def put_alias(body: AliasIn, session: SessionDep, today: Today) -> AliasOut:
+    """Correct the recognition of a line for every recipe (``null`` = "nessuno").
+
+    ``today`` (the client's): the meals already cooked keep the old dose (D11).
+    """
     catalog = get_catalog()
     if body.ingredient_id is not None and body.ingredient_id not in catalog:
         raise HTTPException(
@@ -111,7 +120,7 @@ def put_alias(body: AliasIn, session: SessionDep) -> AliasOut:
             detail={"code": "ingredient_not_found", "params": {"id": body.ingredient_id}},
         )
     try:
-        saved = save_alias(session, catalog, body.line, body.ingredient_id)
+        saved = save_alias(session, catalog, body.line, body.ingredient_id, today)
     except LineWithoutNameError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

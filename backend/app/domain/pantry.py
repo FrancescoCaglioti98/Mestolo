@@ -50,6 +50,12 @@ NEAR_ZERO_FRACTION = 0.25
 MAX_URGENT = 2
 EXPIRY_SOON_DAYS = 5
 TO_TASTE_USE_LOWERS_CONFIDENCE = False
+# D11 (PIANO.md §0): which dose a done meal uses when its recipe changed afterwards
+# (``app.domain.pantry_uses.dose_versions``). "as_cooked" = (a), the recipe as it was
+# when the meal was cooked; "lowest_estimate" = (b), the old or the new one, whichever
+# uses more; "current" = (c), the recipe as it is now (raises the estimate).
+DoneMealDoseRule = Literal["as_cooked", "lowest_estimate", "current"]
+DONE_MEAL_DOSE_RULE: DoneMealDoseRule = "as_cooked"
 # A product known only by its text (no catalog entry: an unrecognized line ticked in
 # the list, a free-text "Aggiungi", T31) has no kind and no typical shelf life.
 # Fresh is the prudent kind (it becomes "incerto" with time); 7 days is the median of

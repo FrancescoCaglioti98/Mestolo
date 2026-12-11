@@ -90,3 +90,34 @@ class MealCard(SQLModel, table=True):
     )
     answered_at: dt.datetime | None = None
     dismissed_at: dt.datetime | None = None
+
+
+class MealDose(SQLModel, table=True):
+    """The recipe of a meal as it was before a change of its lines or servings (D11).
+
+    A done meal counts in the pantry with the recipe **as it was when it was cooked**
+    (PIANO.md §0 D11, §4.8): before the recipe's lines or servings change (an edit, a
+    correction of the recognition, the re-analysis at startup), the services write one
+    row for each meal of the recipe that may already have been cooked with the old
+    dose (``app.domain.pantry_uses.past_dose_certainty``). ``certain`` = the meal
+    surely used this dose (the change came on a later day or after the cooking); a
+    meal with no certain row may also have used a later version. The pantry reads the
+    rows with ``recipe_id`` equal to the slot's recipe (docs/DECISIONI.md, FIX-12).
+    """
+
+    __tablename__ = "meal_dose"
+
+    id: int | None = Field(default=None, primary_key=True)
+    slot_id: int = Field(
+        sa_column=Column(
+            Integer, ForeignKey("meal_slot.id", ondelete="CASCADE"), nullable=False, index=True
+        )
+    )
+    recipe_id: int = Field(
+        sa_column=Column(Integer, ForeignKey("recipe.id", ondelete="CASCADE"), nullable=False)
+    )
+    # ``recipe.servings`` of that version.
+    recipe_servings: int
+    # The ingredient lines of that version: the fields of ``ParsedLine``, in order.
+    lines: list[Any] = Field(default_factory=list, sa_column=json_list_column())
+    certain: bool

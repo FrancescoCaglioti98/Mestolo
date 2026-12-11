@@ -273,13 +273,14 @@ export function useDeleteRecipe(id: number) {
 
 /**
  * Correct the recognition of a line: the choice becomes an alias for every recipe
- * (`PUT /api/ingredients/aliases`); the preview and the saved recipes follow.
+ * (`PUT /api/ingredients/aliases?today=`); the preview and the saved recipes follow,
+ * the meals already cooked keep the old dose (D11).
  */
 export function useSaveAlias() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: { line: string; ingredient_id: string | null }) =>
-      apiSend<AliasResult>('PUT', '/ingredients/aliases', body),
+      apiSend<AliasResult>('PUT', `/ingredients/aliases?today=${localToday()}`, body),
     onSuccess: () => invalidateKitchen(queryClient),
   });
 }

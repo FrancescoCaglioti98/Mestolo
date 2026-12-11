@@ -202,14 +202,6 @@ def _put_recipe(client: TestClient, recipe_id: int, today: dt.date, **changes: A
     assert response.status_code == 200, response.text
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "wave-6 verifier, T31: the uses of done meals are re-derived from the recipe's "
-        "current lines and servings (services/pantry.py _planned_meals), so editing the "
-        "recipe after the meal raises the estimate (540 g -> 770 g of rice)"
-    ),
-)
 @pytest.mark.parametrize(
     "changes",
     [
