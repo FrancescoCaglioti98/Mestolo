@@ -64,8 +64,8 @@ describe('AppShell', () => {
   });
 
   it('shows a placeholder with an h1 for every section still to build, without buttons', () => {
-    // Built sections: Ricette (T11), Dispensa (T31).
-    for (const section of NAV_SECTIONS.filter((s) => !['recipes', 'pantry'].includes(s.id))) {
+    // Built sections: Ricette (T11), Piano (T21), Dispensa (T31).
+    for (const section of NAV_SECTIONS.filter((s) => !['recipes', 'plan', 'pantry'].includes(s.id))) {
       const { unmount } = renderApp(section.path);
       const main = within(screen.getByRole('main'));
       expect(main.getByRole('heading', { level: 1, name: label(section.id) })).toBeInTheDocument();

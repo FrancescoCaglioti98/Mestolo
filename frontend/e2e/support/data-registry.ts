@@ -44,9 +44,23 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
       'zucchinette',
     ],
   },
+  // T21: the plan weeks (past week to repeat, the shown week, the next one, "Aggiungi al
+  // piano", the computer drag), the recipe titles and the guest names (they become
+  // suggestions of every slot sheet).
+  'plan.spec.ts': {
+    weeks: ['2027-02-22', '2027-03-01', '2027-03-08', '2027-03-15', '2027-03-22'],
+    names: [
+      'E2E T21 Lasagne al forno',
+      'E2E T21 Minestrone',
+      'E2E T21 Polpette al sugo',
+      'E2E T21 Risotto alla zucca',
+      'Ospite Ada',
+      'Ospite Bruno',
+    ],
+  },
   // T31: the pantry is global, so its products are names of this spec (catalog ids too).
   'pantry.spec.ts': {
-    weeks: ['2027-03-01', '2027-03-08'],
+    weeks: ['2027-05-03', '2027-05-10'],
     names: ['E2E T31 Risotto della dispensa', 'mozzarella', 'coffee', 'rice', 'salt'],
   },
 };

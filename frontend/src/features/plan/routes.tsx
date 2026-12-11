@@ -1,6 +1,6 @@
 import type { RouteObject } from 'react-router-dom';
 
-import { PlaceholderPage } from '../../app/PlaceholderPage';
+import { PlanPage } from './PlanPage';
 
-/** Placeholder of the section (T04): the task that builds it replaces the element. */
-export const routes: RouteObject[] = [{ path: '/plan', element: <PlaceholderPage section="plan" /> }];
+/** The weekly plan (T21, PIANO.md §4.5); `?week=YYYY-MM-DD` shows another week. */
+export const routes: RouteObject[] = [{ path: '/plan', element: <PlanPage /> }];

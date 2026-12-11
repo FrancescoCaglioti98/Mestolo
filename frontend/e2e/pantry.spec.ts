@@ -42,6 +42,12 @@ function row(page: Page, key: 'fresh' | 'stock' | 'long_life', name: string): Lo
     .filter({ hasText: name });
 }
 
+/** A `YYYY-MM-DD` day as the page shows it in Italian ("6 mag"). */
+function shortDay(day: string): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  return new Intl.DateTimeFormat('it', { day: 'numeric', month: 'short' }).format(new Date(y, m - 1, d));
+}
+
 function sheet(page: Page, title: string): Locator {
   return page.getByRole('dialog', { name: title });
 }
@@ -85,7 +91,7 @@ test.describe('Dispensa', () => {
 
     const mozzarella = row(page, 'fresh', 'Mozzarella');
     await expect(mozzarella).toContainText(t('pantry:state.atHome'));
-    await expect(mozzarella).toContainText(t('pantry:expires', { day: '4 mar' }));
+    await expect(mozzarella).toContainText(t('pantry:expires', { day: shortDay(expiry) }));
     await mozzarella.click();
     const mozzarellaSheet = sheet(page, 'Mozzarella');
     await expect(mozzarellaSheet.getByLabel(t('pantry:sheet.expiry'))).toHaveValue(expiry);
