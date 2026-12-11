@@ -1,8 +1,10 @@
 """The real catalog ``app/seed/ingredients.yaml`` (PIANO.md §3 and §8 T06)."""
 
 import pytest
+from sqlmodel import Session, select
 
-from app.domain.catalog import DEFAULT_UNITS, KINDS, Catalog, Ingredient
+from app.domain.catalog import AISLES, DEFAULT_UNITS, KINDS, Catalog, Ingredient
+from app.models.shopping import DEFAULT_AISLES, Aisle, ShoppingManualItem
 from app.services.catalog import CATALOG_PATH, get_catalog
 
 #: The 20+ most common stock products (PIANO.md §3, §4.8): each one needs a usual pack,
@@ -204,3 +206,18 @@ def test_broth_is_liquid_and_the_cube_is_counted_in_pieces(catalog: Catalog) -> 
     assert entry(catalog, "meat_broth").default_unit == "ml"
     assert entry(catalog, "vegetable_stock_cube").default_unit == "piece"
     assert entry(catalog, "meat_stock_cube").default_unit == "piece"
+
+
+def test_catalog_aisles_exist_in_the_database(session: Session) -> None:
+    """Catalog aisles (T06) = starting aisles of the database (T05).
+
+    ``shopping_manual_item.aisle`` and ``aisle_override.aisle`` have a foreign key on
+    ``aisle.key``: an item that takes the aisle of its catalog entry must find it there.
+    """
+    assert frozenset(DEFAULT_AISLES) == AISLES
+    stored = set(session.exec(select(Aisle.key)).all())
+    catalog_aisles = {ingredient.aisle for ingredient in get_catalog()}
+    assert catalog_aisles <= stored
+    for aisle in sorted(catalog_aisles):
+        session.add(ShoppingManualItem(label=f"verify {aisle}", aisle=aisle))
+    session.commit()  # the foreign key on aisle.key accepts every catalog aisle
