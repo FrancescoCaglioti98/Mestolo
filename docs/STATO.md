@@ -14,7 +14,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 |---|---|---|---|---|---|---|
 | T01 | Scaffold | 1 | — | mergiato | `task/T01-scaffold` | merge `07f6f75`: `make lint test` verde sul branch e su `main` (pytest 13, Vitest 37); `make lint test` verde; proxy `/api` di `make dev` verificato con una chiamata reale (porte 18100/18101). Vedi `docs/pr/T01.md` |
 | T03 | Harness E2E e flow_check | 2 | T01 | mergiato | `task/T03-e2e-harness` | merge `1ff53c2`: `make lint test e2e` verdi sul branch e su `main` (pytest 26, Vitest 46, E2E 16). Vedi `docs/pr/T03.md` |
-| T05 | Database e modello | 2 | T01 | consegnato | `task/T05-database` | `make lint test` verde (pytest 45, Vitest 37). Tutte le tabelle di §3 nella migrazione 0001, FTS5 `recipe_fts`, hook `db.migrate`, impostazioni tipizzate, fixture `engine`/`session`. Vedi `docs/pr/T05.md` e le note sotto |
+| T05 | Database e modello | 2 | T01 | consegnato | `task/T05-database` | dopo il merge di `main` (T03): `make lint test` verde (pytest 58, Vitest 46), `make e2e` 16 passed. Tutte le tabelle di §3 nella migrazione 0001, FTS5 `recipe_fts`, hook `db.migrate`, impostazioni tipizzate, fixture `engine`/`session`. Vedi `docs/pr/T05.md` e le note sotto |
 | T06 | Catalogo ingredienti v3 | 2 | T01 | in corso | `task/T06-catalogo` | |
 | T02 | Docker e CI locale | 3 | T01, T03 | da fare | | |
 | T04 | Design system e shell | 3 | T01, T03 | da fare | | |
