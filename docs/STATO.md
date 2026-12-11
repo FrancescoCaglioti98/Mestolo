@@ -44,7 +44,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 
 | ID | Origine | Problema | Stato | Branch |
 |---|---|---|---|---|
-| FIX-1 | T06 | `backend/app/domain/catalog.py` ~r. 408: una voce `stock_candidate: true` con `usual_package: null` passa la validazione (si controlla la chiave, non il valore) | in corso | `task/FIX-1-catalogo-usual-package`
+| FIX-1 | T06 | `backend/app/domain/catalog.py` ~r. 408: una voce `stock_candidate: true` con `usual_package: null` passa la validazione (si controlla la chiave, non il valore) | consegnato | `task/FIX-1-catalogo-usual-package`
 
 ## Verifiche di ondata
 
