@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 3: T07 mergiato; T02, T04, T08, T30 in corso
+Ultimo aggiornamento: 2026-12-11 · ondata 3: T02, T07, T08 mergiati; T04, T30 in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -19,7 +19,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T02 | Docker e CI locale | 3 | T01, T03 | mergiato | `task/T02-docker` | merge `722eb41`: `make lint test e2e` verdi sul branch e su `main` (pytest 402, Vitest 46, E2E 16); `make ci` verde su `main` (flow_check contro il container: 1 ok, 13 saltati). `.env.example` negato dall'ambiente: testo in `docs/pr/T02.md`. Vedi `docs/pr/T02.md` |
 | T04 | Design system e shell | 3 | T01, T03 | in corso | `task/T04-design-shell` | |
 | T07 | Parser tollerante e sezioni | 3 | T06 | mergiato | `task/T07-parser` | merge `700a0bd`: `make lint test` verdi sul branch e su `main` (fixture parser 340/352 = 96,6%). Vedi `docs/pr/T07.md` |
-| T08 | Porzioni e quantità | 3 | T06 | consegnato | `task/T08-porzioni` | `make lint test` verde dopo `git merge main` (con T07): pytest 450, Vitest 54. Catalogo: `zucchini.piece_weight_g` 200 → 150 g. Vedi `docs/pr/T08.md` |
+| T08 | Porzioni e quantità | 3 | T06 | mergiato | `task/T08-porzioni` | merge `a1069f1`: `make lint test` verdi sul branch e su `main` (pytest 518, Vitest 54). `zucchini.piece_weight_g` 200 → 150 g (DECISIONI). Vedi `docs/pr/T08.md` |
 | T30 | Stima della dispensa: dominio | 3 | T06 | in corso | `task/T30-dispensa-dominio` | |
 | T10 | API ricette | 4 | T05, T07, T08 | da fare | | |
 | T24 | Proponimi: dominio | 4 | T01 | da fare | | |
