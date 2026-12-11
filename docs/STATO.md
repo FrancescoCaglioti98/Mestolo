@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ripresa su via del proprietario: FIX-10 e FIX-11 in corso, poi ondata 6 (T12, T21, T31) e la sua verifica; poi di nuovo pausa
+Ultimo aggiornamento: 2026-12-11 · FIX-10 e FIX-11 mergiati; ondata 6 in corso (T12, T21, T31); dopo la sua verifica, pausa su richiesta del proprietario
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -26,9 +26,9 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T40 | Lista della spesa: dominio | 4 | T30, T08, T07 | mergiato | `task/T40-spesa-dominio` | merge `98b318b`: `make lint test` verdi sul branch e su `main` (pytest 672, Vitest 128); copertura `shopping.py` 100%. Vedi `docs/pr/T40.md` |
 | T11 | UI ricettario | 5 | T10, T04 | mergiato | `task/T11-ui-ricettario` | merge `096b122`: `make lint test e2e` verdi sul branch e su `main` (pytest 865, Vitest 165, E2E 26); E2E passi 1–2 (UI). Vedi `docs/pr/T11.md` |
 | T20 | API del piano e avanzi | 5 | T10, T05 | mergiato | `task/T20-api-piano` | merge `2a2b784`: `make lint test e2e` verdi sul branch e su `main` (pytest 961, Vitest 165, E2E 26); flow_check: parte API dei passi 4, 8, 9. Vedi `docs/pr/T20.md` |
-| T12 | Import da link | 6 | T10, T11 | da fare | | |
-| T21 | UI del piano | 6 | T20, T11, T04 | da fare | | |
-| T31 | Dispensa: API e pagina | 6 | T30, T20, T05, T04 | da fare | | |
+| T12 | Import da link | 6 | T10, T11 | in corso | `task/T12-import-link` | |
+| T21 | UI del piano | 6 | T20, T11, T04 | in corso | `task/T21-ui-piano` | |
+| T31 | Dispensa: API e pagina | 6 | T30, T20, T05, T04 | in corso | `task/T31-dispensa` | |
 | T23 | Voglie | 7 | T20, T21, T10, T31 | da fare | | |
 | T41 | Lista della spesa: API e UI | 7 | T40, T31, T21 | da fare | | |
 | T50 | Card dei pasti e valutazioni | 7 | T20, T31, T21 | da fare | | |
@@ -53,8 +53,8 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | FIX-7 | T40 | `shopping.py:798–800`: una riga **non riconosciuta** spuntata una volta resta "in casa" anche dopo i pasti che la consumano (la dispensa non la traccia, §4.3), quindi esce dalla lista; decisione di prodotto messa in DECISIONI invece che in §0. Test `test_an_unrecognized_item_used_up_by_a_done_meal_is_not_trusted_as_at_home[fresh,long_life]` (xfail strict) | mergiato (`cf77e2b`, `make lint test` verde: pytest 865, nessun xfail; D10 in `PIANO.md` §0) | `task/FIX-6-7-lista-dispensa`
 | FIX-8 | T10 | `services/recipes.py:298–303` `delete_recipe`: svuota anche gli slot passati e quello di oggi cucinato (§4.1: solo i pasti futuri); spariscono storico e usi passati, la stima della dispensa può salire. Test che fissa il comportamento: `test_recipes_api.py:443` | mergiato (`15406e9`, `make lint test e2e` verdi; migrazione 0002 `recipe.deleted_at`) | `task/FIX-8-elimina-ricetta` (eliminazione logica `recipe.deleted_at`, migrazione 0002; `DELETE` richiede `?today=`; `docs/pr/FIX-8.md`)
 | FIX-9 | T24 | `proposals.py:281–284` `_found`: le voglie a parole e gli ingredienti da usare a testo non usano la stessa ricerca di §4.1 (`search_prefixes` di `app/domain/recipes.py`): "zucchine" non trova "Frittata di zucchina". Test `test_a_word_wish_finds_what_the_recipe_search_finds[…]` (xfail strict) | mergiato (`370ea53`, `make lint test` verde) | `task/FIX-9-voglie-ricerca` — `_found` usa `search_prefixes`; xfail tolti; "pesce" ora trova "pesche" come nel ricettario (DECISIONI, FIX-9)
-| FIX-10 | T11 | `frontend/src/features/recipes/RecipeListPage.tsx:119`: la casella di ricerca non segue l'URL (`useState(filters.q)` non si riallinea): dopo una ricerca, toccando "Ricette" nella barra l'URL torna `/recipes` ma la casella mostra ancora il testo, e riscrivere la stessa parola non rifà la ricerca | consegnato (`9b10593`, `task/FIX-10-ricerca-url`): Vitest `RecipeListPage.test.tsx` + E2E `recipes.spec.ts` "la casella di ricerca segue l'URL"; `make lint test e2e` verdi. Vedi `docs/pr/FIX-10.md` |
-| FIX-11 | T40 (effetto su D10) | `backend/app/domain/shopping.py:165-176` `line_label` lascia "q.b." nel testo delle righe non riconosciute: "erbette di campo q.b." e "200 g di erbette di campo" diventano due voci con chiavi diverse, e il pasto fatto con la riga q.b. non conta come uso per D10 (la voce comprata resta "in casa"). Test `test_d10_a_used_unrecognized_q_b_line_also_counts_as_a_use` (xfail strict) | consegnato (`9d30169`, `task/FIX-11-qb-non-riconosciute`; `make lint test` verdi: pytest 978, Vitest 165, nessun xfail; vedi `docs/pr/FIX-11.md`) |
+| FIX-10 | T11 | `frontend/src/features/recipes/RecipeListPage.tsx:119`: la casella di ricerca non segue l'URL (`useState(filters.q)` non si riallinea): dopo una ricerca, toccando "Ricette" nella barra l'URL torna `/recipes` ma la casella mostra ancora il testo, e riscrivere la stessa parola non rifà la ricerca | mergiato (`ec0c6d4`, `make lint test e2e` verdi: pytest 978, Vitest 169, E2E 27) — consegnato (`9b10593`, `task/FIX-10-ricerca-url`): Vitest `RecipeListPage.test.tsx` + E2E `recipes.spec.ts` "la casella di ricerca segue l'URL"; `make lint test e2e` verdi. Vedi `docs/pr/FIX-10.md` |
+| FIX-11 | T40 (effetto su D10) | `backend/app/domain/shopping.py:165-176` `line_label` lascia "q.b." nel testo delle righe non riconosciute: "erbette di campo q.b." e "200 g di erbette di campo" diventano due voci con chiavi diverse, e il pasto fatto con la riga q.b. non conta come uso per D10 (la voce comprata resta "in casa"). Test `test_d10_a_used_unrecognized_q_b_line_also_counts_as_a_use` (xfail strict) | mergiato (`7953188`, `make lint test` verdi) — consegnato (`9d30169`, `task/FIX-11-qb-non-riconosciute`; `make lint test` verdi: pytest 978, Vitest 165, nessun xfail; vedi `docs/pr/FIX-11.md`) |
 
 ## Verifiche di ondata
 
