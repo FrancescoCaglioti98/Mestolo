@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · ondata 2 mergiata (T03, T05, T06); verifica dell'ondata 2 in corso
+Ultimo aggiornamento: 2026-12-11 · ondata 2 verificata: FIX-1 in corso; poi ondata 3
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -44,13 +44,14 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 
 | ID | Origine | Problema | Stato | Branch |
 |---|---|---|---|---|
+| FIX-1 | T06 | `backend/app/domain/catalog.py` ~r. 408: una voce `stock_candidate: true` con `usual_package: null` passa la validazione (si controlla la chiave, non il valore) | in corso | `task/FIX-1-catalogo-usual-package`
 
 ## Verifiche di ondata
 
 | Ondata | Inizio | Fine | Esito | Note |
 |---|---|---|---|---|
 | 1 | `81f6529` | `5a20ea1` | superata, nessun FIX | `make lint test` verde (pytest 13, Vitest 37); CA di T01 tutti con prova; proxy `/api` riverificato dal verificatore. Da coprire con T03: E2E della pagina iniziale contro il backend vero |
-| 2 | `5c8c221` | `ae7bfa4` | in corso | |
+| 2 | `5c8c221` | `22f07e0` | 1 problema → FIX-1 | `make lint test` (pytest 210→211, Vitest 46), `make e2e` 16, `flow-check` contro `make dev` 1 ok / 13 saltati; CA di T03, T05, T06 con prova; test del verificatore `02e886d` mergiato (reparti catalogo = reparti DB)
 
 ## Da fare scoperti
 
