@@ -15,6 +15,8 @@ export const queryKeys = {
   today: ['today'],
   shopping: ['shopping'],
   pantry: ['pantry'],
+  /** Settings of the menu in the navigation bar (`/api/settings`). */
+  settings: ['settings'],
   /** Backend status (`/api/health`). */
   system: ['system'],
 } as const satisfies Record<string, readonly [string]>;

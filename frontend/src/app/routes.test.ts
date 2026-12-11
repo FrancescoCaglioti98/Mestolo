@@ -22,24 +22,18 @@ describe('collectRoutes', () => {
 });
 
 describe('buildRoutes', () => {
-  it('mounts the feature routes inside the layout, after the start page and before the catch-all', () => {
-    const [layout, ...rest] = buildRoutes([{ path: '/a' }, { path: '/b' }]);
-    expect(layout?.path).toBeUndefined();
-    expect(layout?.element).toBeTruthy();
-    expect(paths(layout?.children)).toEqual(['/', '/a', '/b', '*']);
+  it('mounts the feature routes inside the shell, before the catch-all', () => {
+    const [shell, ...rest] = buildRoutes([{ path: '/a' }, { path: '/b' }]);
+    expect(shell?.path).toBeUndefined();
+    expect(shell?.element).toBeTruthy();
+    expect(paths(shell?.children)).toEqual(['/a', '/b', '*']);
     expect(rest).toEqual([]);
   });
 
-  it('drops the start page when a feature owns /', () => {
-    const home: RouteObject = { path: '/' };
-    const [layout] = buildRoutes([home, { path: '/a' }]);
-    expect(layout?.children).toEqual([home, { path: '/a' }, expect.objectContaining({ path: '*' })]);
-  });
-
-  it('mounts fullscreen routes outside the layout', () => {
+  it('mounts fullscreen routes outside the shell', () => {
     const cooking: RouteObject = { path: '/cook/:id', handle: { fullscreen: true } };
-    const [layout, ...rest] = buildRoutes([{ path: '/a' }, cooking]);
-    expect(paths(layout?.children)).toEqual(['/', '/a', '*']);
+    const [shell, ...rest] = buildRoutes([{ path: '/a' }, cooking]);
+    expect(paths(shell?.children)).toEqual(['/a', '*']);
     expect(rest).toEqual([cooking]);
   });
 });

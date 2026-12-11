@@ -26,10 +26,12 @@ test('i progetti: telefono Android Chrome a 390×844, computer a 1440×900', asy
 test('page.clock fa passare i giorni nel fuso del browser', async ({ page, specData }) => {
   const monday = specData.weeks[0]!;
   await setToday(page, monday, '23:30');
+  const settings = page.waitForResponse((resp) => new URL(resp.url()).pathname === '/api/settings');
   await openApp(page, '/');
   expect(await browserToday(page)).toBe(monday);
   // The app runs under the fake clock too (it reached the backend with it).
-  await expect(page.getByTestId('backend-status')).toHaveText(t('common:start.backend.ok'));
+  expect((await settings).status()).toBe(200);
+  await expect(page.getByRole('heading', { level: 1, name: t('common:nav.today') })).toBeVisible();
 
   await advanceDays(page, 1);
   expect(await browserToday(page)).toBe(addDays(monday, 1));

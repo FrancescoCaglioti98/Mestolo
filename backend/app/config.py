@@ -8,6 +8,7 @@ Tasks add their own ``MESTOLO_*`` settings here (e.g. the hosts allowed for the 
 from a URL with T12).
 """
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -34,3 +35,16 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Return the cached settings. Tests clear the cache with ``get_settings.cache_clear()``."""
     return Settings()
+
+
+# Bring! credentials (PIANO.md §4.12, §7): environment variables only, never stored.
+BRING_CREDENTIALS: tuple[str, ...] = ("BRING_EMAIL", "BRING_PASSWORD")
+
+
+def bring_configured() -> bool:
+    """True if both Bring! credentials are set (non-empty) in the environment.
+
+    Only the yes/no answer leaves this function: the values are never returned, logged
+    or stored. Read at every call (not cached), so tests can set the variables.
+    """
+    return all(os.environ.get(name, "").strip() for name in BRING_CREDENTIALS)

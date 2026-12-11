@@ -1,15 +1,39 @@
 {
   "appName": "Mestolo",
-  "start": {
-    "tagline": "Recipes, weekly plan, shopping and pantry.",
-    "backend": {
-      "checking": "Checking the server…",
-      "ok": "Server reachable",
-      "down": "Server unreachable"
-    }
-  },
   "notFound": {
     "title": "Page not found",
     "backHome": "Back to start"
-  }
+  },
+  "nav": {
+    "today": "Today",
+    "plan": "Plan",
+    "recipes": "Recipes",
+    "shopping": "Shopping",
+    "pantry": "Pantry"
+  },
+  "shell": {
+    "skipToContent": "Skip to content",
+    "mainNav": "Sections"
+  },
+  "placeholder": {
+    "title": "Coming soon",
+    "description": "This section is under construction and will arrive with the next updates."
+  },
+  "actions": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "undo": "Undo"
+  },
+  "servings": {
+    "label": "Servings",
+    "decrease": "One serving less",
+    "increase": "One serving more",
+    "count_one": "{{count}} serving",
+    "count_other": "{{count}} servings"
+  },
+  "toast": {
+    "label": "Notification",
+    "viewport": "Notifications ({hotkey})"
+  },
+  "loading": "Loading…"
 }

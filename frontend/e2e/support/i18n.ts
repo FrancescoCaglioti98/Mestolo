@@ -3,7 +3,7 @@
  * (`src/locales/<lang>/<namespace>.json`, the same files the app loads).
  *
  *   t('common:notFound.title')            // "Pagina non trovata"
- *   t('common:start.backend.ok', {}, 'en') // English
+ *   t('common:nav.today', {}, 'en')       // "Today"
  */
 import fs from 'node:fs';
 import path from 'node:path';
