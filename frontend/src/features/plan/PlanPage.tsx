@@ -7,6 +7,7 @@ import { Button, Chip, EmptyState, PageHeader, Sheet, Skeleton } from '../../com
 import { cn } from '../../lib/cn';
 import { localToday } from '../../lib/today';
 import { useSettings } from '../settings/api';
+import { WishesRow } from '../wishes/WishesRow';
 import { usePlanWeek } from './api';
 import { addDays, formatLongDay, formatWeek, isMondayDay, mondayOf, weekDays } from './dates';
 import { shortMealRef } from './format';
@@ -182,7 +183,8 @@ function WeekView({
  * - T25 "Proponimi": the primary button goes first in `PageHeader` actions, "Accetta tutto"
  *   and "Scarta le proposte" next to it when the week has drafts; drafts are shown by
  *   `SlotCard` (dashed card with the "perché" chip) from `draft_recipe_id`/`draft_reasons`.
- * - T23 "Voglie della settimana": a collapsible row right under `WeekNav`.
+ * - T23 "Voglie della settimana": the collapsible `WishesRow` right under `WeekNav` (not on
+ *   past weeks: wishes only steer the proposals of the days to come).
  */
 export function PlanPage() {
   const { t } = useTranslation('plan');
@@ -224,7 +226,7 @@ export function PlanPage() {
     <>
       <PageHeader title={t('common:nav.plan')} actions={!pastWeek && <RepeatWeekSheet targetWeek={monday} actions={actions} />} />
       <WeekNav monday={monday} thisWeek={thisWeek} updating={week.isFetching && !week.isPending} />
-      {/* T23: the collapsible "Voglie della settimana" row goes here (week = `monday`). */}
+      {!pastWeek && <WishesRow monday={monday} />}
       {week.isError && slots.length === 0 ? (
         <EmptyState
           title={t('week.loadError')}
