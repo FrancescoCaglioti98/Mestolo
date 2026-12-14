@@ -45,3 +45,6 @@ playwright/.cache/
 
 # Compiled SPA served by the backend (default MESTOLO_STATIC_DIR)
 /backend/static/
+
+# Report HTML del collaudo finale (screenshot incorporati): restano sul disco, non in git
+/collaudo/
