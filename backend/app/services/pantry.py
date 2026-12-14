@@ -31,6 +31,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, cast
 
+import sqlalchemy as sa
 from sqlmodel import Session, col, select
 
 from app.domain import cards as cards_domain
@@ -168,20 +169,28 @@ def _events(
     session: Session, today: dt.date, keys: Iterable[str] | None = None
 ) -> dict[str, list[Event]]:
     """Events up to ``today`` (local day), by product, in time order."""
-    statement = select(PantryEvent).order_by(col(PantryEvent.at), col(PantryEvent.id))
+    # Plain columns, not ORM objects: a year of use is thousands of events and loading
+    # them as objects took about three times as long (T60, ``make perf``).
+    statement = sa.select(
+        col(PantryEvent.item_key),
+        col(PantryEvent.type),
+        col(PantryEvent.at),
+        col(PantryEvent.amount),
+        col(PantryEvent.source),
+    ).order_by(col(PantryEvent.at), col(PantryEvent.id))
     if keys is not None:
         statement = statement.where(col(PantryEvent.item_key).in_(list(keys)))
     found: dict[str, list[Event]] = {}
-    for row in session.exec(statement):
-        on = local_day(row.at)
+    for key, type_, at, amount, source in session.connection().execute(statement):
+        on = local_day(at)
         if on > today:
             continue
-        found.setdefault(row.item_key, []).append(
+        found.setdefault(key, []).append(
             Event(
-                type=cast(EventType, row.type),
+                type=cast(EventType, type_),
                 on=on,
-                amount=row.amount,
-                source=cast(EventSource, row.source),
+                amount=amount,
+                source=cast(EventSource, source),
             )
         )
     return found

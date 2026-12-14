@@ -172,8 +172,9 @@ seed-demo: $(BACKEND)/.venv ## Demo data on MESTOLO_SEED_URL (default: the backe
 # --- performance -------------------------------------------------------------------
 # `make perf` (T60): server time of the shopping list and of the home with 500 recipes and
 # a year of plan and pantry events, generated through the API on a temporary data folder,
-# in process (no port). Fails if a median or p95 reaches 500 ms. A few minutes: not part of
-# `make test` (backend/tests/test_perf_check.py runs it on a tiny kitchen).
-# Example: make perf PERF_ARGS="--recipes 200 --weeks 26 --json .cache/perf.json"
+# in process (no port). Fails if a median or p95 reaches 500 ms. About half an hour (the
+# year is written through the API): not part of `make test` (backend/tests/test_perf_check.py
+# runs it on a tiny kitchen). --data-dir keeps the data: a second run only measures them.
+# Example: make perf PERF_ARGS="--data-dir .cache/perf --json .cache/perf.json"
 perf: $(BACKEND)/.venv ## Shopping list and home server time with 500 recipes and a year of events
 	cd $(BACKEND) && uv run --locked python ../scripts/perf_check.py $(PERF_ARGS)
