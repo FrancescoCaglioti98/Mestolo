@@ -33,7 +33,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T41 | Lista della spesa: API e UI | 7 | T40, T31, T21 | mergiato | `task/T41-spesa` | merge `48fcab2`: `make lint test e2e` verdi sul branch e su `main` (pytest 1335, Vitest 211, E2E 39 + 1 saltato motivato); E2E e flow_check passi 5, 6, 7; spesa tipica 8 tocchi. Vedi `docs/pr/T41.md` |
 | T50 | Card dei pasti e valutazioni | 7 | T20, T31, T21 | mergiato | `task/T50-card` | merge `77caf8c`: `make lint test e2e` verdi sul branch e su `main` (pytest 1369, Vitest 219, E2E 40 + 1 saltato motivato); E2E 👍 e fresco finito dalla card; flow_check passo 8 (card); pagina Oggi provvisoria per T51. Vedi `docs/pr/T50.md` |
 | T25 | Proponimi: API e UI | 8 | T24, T21, T23 | in corso | `task/T25-proponimi` | |
-| T32 | Codice a barre | 8 | T31 | consegnato | `task/T32-codice-a-barre` | `make lint test e2e` verdi sul branch (pytest 1437, Vitest 231, E2E 43 + 1 saltato motivato); flow_check passo 11 (parte T32). OFF verificato **solo con fixture/client finto**; fotocamera dal vivo da provare a mano su Chrome Android. Nessuna migrazione; dipendenze nuove `@zxing/browser` 0.2.1 + `@zxing/library` 0.23.0. Vedi `docs/pr/T32.md` |
+| T32 | Codice a barre | 8 | T31 | mergiato | `task/T32-codice-a-barre` | merge `640cc59`: `make lint test e2e` verdi sul branch e su `main` (pytest 1437, Vitest 231, E2E 43 + 1 saltato motivato); OFF verificato **solo con dati finti**; fotocamera dal vivo non provata (solo lettura da foto). Vedi `docs/pr/T32.md` |
 | T43 | Bring! | 8 | T41 | in corso | `task/T43-bring` | |
 | T52 | Modalità cottura | 8 | T11, T08, T50 | in corso | `task/T52-cottura` | |
 | T51 | Home "Oggi" | 9 | T50, T41, T31 | da fare | | |
