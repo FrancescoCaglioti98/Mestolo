@@ -205,7 +205,11 @@ EXPECTED_COLUMNS: dict[str, set[str]] = {
     "pantry_product": {
         "id", "item_key", "kind", "is_stock", "stock_state", "margin", "expires_on", "unit",
     },
-    "pantry_event": {"id", "item_key", "type", "amount", "at", "source"},
+    # FIX-14: the product's fields before the event, for its undo.
+    "pantry_event": {
+        "id", "item_key", "type", "amount", "at", "source", "margin_before",
+        "expires_on_before",
+    },
     "product": {
         "barcode", "name", "package_amount", "package_unit", "ingredient_id", "fetched_at",
     },

@@ -19,9 +19,9 @@ contract is in ``docs/API.md`` ("Dispensa").
 - An ignored meal card (T50) makes the fresh products it showed "incerto": synthetic
   ``fresh_uncertain`` events, never stored, merged with the real ones at every read
   (``_ignored_cards``, rule in ``app.domain.cards``).
-- Other tasks use ``pantry_states`` (T41, T50, T51), ``record_event`` and
-  ``ensure_product`` (T41, T50, T51), ``needs_until_sunday`` (T41, T51), ``planned_meals``
-  (T41).
+- Other tasks use ``pantry_states`` (T41, T50, T51), ``record_event``, ``undo_event``
+  (every "Annulla" of an event, FIX-14) and ``ensure_product`` (T41, T50, T51),
+  ``needs_until_sunday`` (T41, T51), ``planned_meals`` (T41).
 """
 
 from __future__ import annotations
@@ -120,17 +120,25 @@ def ensure_product(
     row = get_product(session, key)
     if row is not None:
         return row
+    row = _new_product(catalog, key, unit)
+    session.add(row)
+    session.flush()
+    return row
+
+
+def _new_product(catalog: Catalog, key: str, unit: Unit | None) -> PantryProduct:
     ingredient = _ingredient(catalog, key)
     if ingredient is not None:
         kind, product_unit = ingredient.kind, ingredient.default_unit
     else:
         kind, product_unit = domain.TEXT_PRODUCT_KIND, unit or "piece"
-    row = PantryProduct(
+    return PantryProduct(
         item_key=key, kind=kind, unit=product_unit, is_stock=False, margin=domain.INITIAL_MARGIN
     )
-    session.add(row)
-    session.flush()
-    return row
+
+
+def _fields(row: PantryProduct) -> tuple[object, ...]:
+    return (row.kind, row.unit, row.is_stock, row.margin, row.expires_on)
 
 
 def _stored(row: PantryProduct) -> StoredProduct:
@@ -442,11 +450,15 @@ def record_event(
 
     ``have``/``enough`` carry the need until Sunday; the answers of ``CALIBRATING``
     calibrate the margin against the estimate before the answer (rule 4); a "finished"
-    answer removes the expiry date. A catalog id unknown to the pantry is created;
+    answer removes the expiry date. An event that changes the margin or the expiry date
+    keeps their old values (``margin_before``, ``expires_on_before``) for ``undo_event``
+    (FIX-14). A catalog id unknown to the pantry is created;
     any other unknown key raises ``PantryError`` (404).
     """
     catalog = get_catalog()
     row = _require_product(session, catalog, key)
+    changes_row = type_ in CALIBRATING or type_ in FINISHED_ANSWERS
+    margin_before, expires_on_before = row.margin, row.expires_on
     if type_ in NEED_ANSWERS or type_ in CALIBRATING:
         reading = _read(session, today, [key])
         need = reading.needs.get(key)
@@ -465,11 +477,51 @@ def record_event(
             amount=None if amount is None else max(0.0, amount),
             at=event_time(today),
             source=source,
+            margin_before=margin_before if changes_row else None,
+            expires_on_before=expires_on_before if changes_row else None,
         )
     )
     session.commit()
     session.refresh(row)
     return row
+
+
+def undo_event(session: Session, event: PantryEvent) -> None:
+    """Remove ``event`` (not committed) and put back what it changed on the product.
+
+    The "Annulla" of a card's "finito" (T50) and of a tick in the shopping list (T41):
+    afterwards the pantry is as it was before the event (FIX-14). The expiry date comes
+    back unless a new one was written since (the user's later date wins); the margin
+    comes back only if no later event of the product followed (a later answer
+    calibrated from it; a "finished" only raises the margin, so keeping it estimates
+    less). A product left without events and with the fields of a new one (created by
+    the event, as a tick creates a product the pantry never saw) is removed: the pantry
+    does not know it again, as before.
+    """
+    row = get_product(session, event.item_key)
+    if row is not None:
+        if row.expires_on is None and event.expires_on_before is not None:
+            row.expires_on = event.expires_on_before
+        if event.margin_before is not None and not _other_events(session, event, later=True):
+            row.margin = event.margin_before
+        session.add(row)
+        blank = _fields(row) == _fields(_new_product(get_catalog(), row.item_key, None))
+        if blank and not _other_events(session, event, later=False):
+            session.delete(row)
+    session.delete(event)
+
+
+def _other_events(session: Session, event: PantryEvent, *, later: bool) -> bool:
+    """Another event of the product (``later``: one after ``event``)."""
+    statement = select(PantryEvent.id).where(
+        PantryEvent.item_key == event.item_key, PantryEvent.id != event.id
+    )
+    if later:
+        statement = statement.where(
+            (col(PantryEvent.at) > event.at)
+            | ((col(PantryEvent.at) == event.at) & (col(PantryEvent.id) > cast(int, event.id)))
+        )
+    return session.exec(statement.limit(1)).first() is not None
 
 
 @dataclass(frozen=True, slots=True)

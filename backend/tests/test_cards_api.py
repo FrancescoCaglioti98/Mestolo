@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 from app.db import get_engine
-from app.models.pantry import PantryEvent
+from app.models.pantry import PantryEvent, PantryProduct
 from app.models.plan import MealCard, MealSlot
 from app.models.recipes import Rating
 from tests.recipes_helpers import create_recipe
@@ -288,6 +288,58 @@ def test_a_fresh_chip_tap_can_be_undone(client: TestClient, dinner: int) -> None
     again = client.delete(url)
     assert again.status_code == 400
     assert again.json()["detail"]["code"] == "card_fresh_not_finished"
+
+
+def stored(key: str) -> tuple[float, dt.date | None]:
+    """The fields of the product row an answer may change: margin and expiry date."""
+    with Session(get_engine()) as session:
+        row = session.exec(select(PantryProduct).where(PantryProduct.item_key == key)).one()
+        return row.margin, row.expires_on
+
+
+def expire(client: TestClient, key: str, on: dt.date | None, today: dt.date = MON) -> None:
+    url = f"/api/pantry/product?today={today}&key={quote(key)}"
+    response = client.patch(url, json={"expires_on": None if on is None else on.isoformat()})
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize("expires_on", [THU, None], ids=["with-expiry", "without-expiry"])
+@pytest.mark.parametrize("key", ["ricotta", "basil"], ids=["with-amount", "without-amount"])
+def test_an_undone_tap_leaves_the_product_exactly_as_it_was(
+    client: TestClient, dinner: int, key: str, expires_on: dt.date | None
+) -> None:
+    """FIX-14: the tap clears the expiry date and may calibrate the margin (the ricotta's
+    estimate is above zero); "Annulla" puts both back, so the estimate of every later
+    day is the one of the product never tapped."""
+    if key == "ricotta":
+        buy(client, "ricotta", 50)  # 300 g: a little is left after the dinner, still a chip
+        assert product(client, "ricotta", TUE)["amount"] > 0
+        assert "ricotta" in chips(card(client, dinner, TUE))
+    expire(client, key, expires_on)
+    before = stored(key)
+    days = (TUE, WED, THU + dt.timedelta(days=1))
+    seen = [product(client, key, day) for day in days]
+
+    finished(client, dinner, key)
+    assert stored(key)[1] is None
+    if key == "ricotta":
+        assert stored(key)[0] > before[0]  # the tap did calibrate: the undo must restore it
+    response = client.delete(f"/api/cards/{dinner}/fresh/finished?today={TUE}&key={key}")
+    assert response.status_code == 200, response.text
+
+    assert stored(key) == before
+    assert [product(client, key, day) for day in days] == seen
+
+
+def test_an_expiry_written_after_the_tap_is_kept_by_the_undo(
+    client: TestClient, dinner: int
+) -> None:
+    expire(client, "basil", WED)
+    finished(client, dinner, "basil")
+    expire(client, "basil", THU, today=TUE)  # a new date written by hand after the tap
+    response = client.delete(f"/api/cards/{dinner}/fresh/finished?today={TUE}&key=basil")
+    assert response.status_code == 200, response.text
+    assert product(client, "basil", TUE)["expires_on"] == THU.isoformat()
 
 
 def test_a_product_finished_from_the_pantry_page_is_not_the_card_s_to_undo(

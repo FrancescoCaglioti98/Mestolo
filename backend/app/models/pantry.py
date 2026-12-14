@@ -46,6 +46,11 @@ class PantryEvent(SQLModel, table=True):
     at: dt.datetime
     # PantryEventSource (list|bulk|barcode|manual|card|check|question).
     source: str
+    # The product's fields before this event, when the event changed them (an answer
+    # that calibrates the margin or a "finished" that removes the expiry date): undoing
+    # the event puts them back (FIX-14). NULL for the events that change nothing.
+    margin_before: float | None = None
+    expires_on_before: dt.date | None = None
 
 
 class Product(SQLModel, table=True):

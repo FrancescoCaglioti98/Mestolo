@@ -258,7 +258,8 @@ def finish_fresh(session: Session, today: dt.date, slot_id: int, key: str) -> Ca
 
 
 def undo_fresh(session: Session, today: dt.date, slot_id: int, key: str) -> CardView:
-    """The tap undone: the card's "finished" event is removed (the margin stays)."""
+    """The tap undone: the card's "finished" event is removed and the product is back as
+    it was before the tap, expiry date and margin included (``pantry.undo_event``)."""
     view = _open_card(session, today, slot_id)
     if not any(chip.item_key == key and chip.finished for chip in view.fresh):
         raise CardError("card_fresh_not_finished", {"key": key})
@@ -273,7 +274,7 @@ def undo_fresh(session: Session, today: dt.date, slot_id: int, key: str) -> Card
     )
     for row in session.exec(statement):
         if view.meal.on <= local_day(row.at) <= today:
-            session.delete(row)
+            pantry_service.undo_event(session, row)
             session.commit()
             break
     return read_card(session, today, slot_id)
