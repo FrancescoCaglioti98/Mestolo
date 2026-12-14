@@ -57,8 +57,17 @@ export function CardBody({ className, ...props }: HTMLAttributes<HTMLDivElement>
   return <div className={cn('flex flex-col gap-1.5 p-4', className)} {...props} />;
 }
 
-export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h3 className={cn('text-lg font-semibold leading-snug', className)} {...props} />;
+/**
+ * Title of a card: `<h3>` by default (a card inside a titled section); `level={2}` for a
+ * card placed right under the page `<h1>`, so the heading order never skips a level.
+ */
+export function CardTitle({
+  className,
+  level = 3,
+  ...props
+}: HTMLAttributes<HTMLHeadingElement> & { level?: 2 | 3 }) {
+  const Heading = level === 2 ? 'h2' : 'h3';
+  return <Heading className={cn('text-lg font-semibold leading-snug', className)} {...props} />;
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
