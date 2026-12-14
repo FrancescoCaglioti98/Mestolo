@@ -1,0 +1,58 @@
+{
+  "meals": {
+    "title": "Oggi si cucina",
+    "lunch": "Pranzo",
+    "dinner": "Cena",
+    "leftover": "Avanzi",
+    "cook": "Cucina ora",
+    "cookLabel": "Cucina ora: {{title}}"
+  },
+  "questions": {
+    "title": "Dalla dispensa",
+    "hint": "Rispondere è facoltativo: se ignori, non cambia nulla.",
+    "label": "Domanda: {{name}}",
+    "text": "{{name}}: come siamo messi?",
+    "reason": {
+      "needed_soon": "Serve per oggi o domani.",
+      "rhythm_due": "Di solito si ricompra più o meno adesso.",
+      "estimate_zero": "Secondo la stima potrebbe essere quasi finito."
+    },
+    "answer": {
+      "enough": "Abbastanza",
+      "running_low": "Sta finendo",
+      "finished": "Finito"
+    },
+    "done": {
+      "enough": "{{name}}: va bene così",
+      "running_low": "{{name}}: sta finendo, è nella spesa",
+      "finished": "{{name}}: finito, è nella spesa"
+    }
+  },
+  "expiring": {
+    "title": "In scadenza",
+    "when_today": "scade oggi",
+    "when_tomorrow": "scade domani",
+    "when_other": "scade {{day}}",
+    "propose": "Proponimi qualcosa che li usa"
+  },
+  "stock": {
+    "title": "Scorte",
+    "row_one": "Scorte · {{count}}",
+    "row_other": "Scorte · {{count}}",
+    "bought": "ultimo acquisto: {{day}}",
+    "neverBought": "acquisto non registrato",
+    "add": "Aggiungi alla spesa",
+    "addLabel": "Aggiungi alla spesa: {{name}}",
+    "added": "{{name}}: nella spesa",
+    "inList": "Nella spesa"
+  },
+  "empty": {
+    "title": "Niente per oggi",
+    "description": "Quando pianifichi la settimana, qui trovi cosa si cucina e com'erano i pasti.",
+    "plan": "Vai al piano"
+  },
+  "errors": {
+    "load": "Non è stato possibile caricare la home.",
+    "save": "Non è stato possibile salvare. Riprova."
+  }
+}

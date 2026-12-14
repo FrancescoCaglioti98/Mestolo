@@ -23,12 +23,13 @@ catalog; here we decide which meals consume what. The estimate itself is
 - ``horizon_needs``: the need of the meals from ``today`` to Sunday (the list's horizon)
   in the product unit, ``None`` when no line quantifies it: the amount of a
   "ce l'ho" / "abbastanza" answer and the ``need`` of ``pantry.calibrate`` (rule 5).
+  ``next_day_needs``: the same for the meals of today and tomorrow (urgent questions).
 - ``catalog_product``, ``text_product``: the ``pantry.Product`` of a stored product.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 
 from app.domain.catalog import Ingredient
 from app.domain.pantry import (
@@ -43,6 +44,7 @@ from app.domain.pantry import (
 from app.domain.recipes import MealRecord, is_done
 from app.domain.shopping import (
     NEVER_SHOPPED,
+    RECIPE_SLOT,
     NeedEntry,
     PlannedMeal,
     ShoppingCatalog,
@@ -231,8 +233,33 @@ def horizon_needs(
     """``item_key`` → the need from ``today`` to Sunday in the product unit (``None`` = no
     quantity: only "q.b." lines or units that do not convert). Unrecognized lines and
     water are left out (the pantry does not track them)."""
+    return product_needs(meals_in_horizon(meals, today), catalog)
+
+
+def next_day_needs(
+    meals: Iterable[PlannedMeal], today: date, catalog: ShoppingCatalog
+) -> dict[str, float | None]:
+    """The need of the meals of ``today`` and of the day after (PIANO.md §4.8 rule 12,
+    the urgent questions of the home, T51): ``recipe`` meals not skipped and not cooked
+    yet, even when tomorrow is in the next week. Same shape as ``horizon_needs``."""
+    last = today + timedelta(days=1)
+    window = [
+        meal
+        for meal in meals
+        if meal.kind == RECIPE_SLOT
+        and not meal.skipped
+        and not meal.cooked
+        and today <= meal.on <= last
+    ]
+    return product_needs(window, catalog)
+
+
+def product_needs(
+    meals: Iterable[PlannedMeal], catalog: ShoppingCatalog
+) -> dict[str, float | None]:
+    """``item_key`` → the need of **all** ``meals`` in the product unit (filter them first)."""
     needs: dict[str, float | None] = {}
-    for entry in plan_need(meals_in_horizon(meals, today), catalog):
+    for entry in plan_need(meals, catalog):
         if entry.ingredient_id is None or entry.ingredient_id in NEVER_SHOPPED:
             continue
         ingredient = catalog.get(entry.ingredient_id)
