@@ -1,0 +1,21 @@
+{
+  "send": {
+    "action": "Send to Bring!",
+    "oneWay": "What you tick in Bring! does not come back to Mestolo: to update the pantry use “I went shopping”.",
+    "done_one": "{{count}} item sent to Bring! ({{list}})",
+    "done_other": "{{count}} items sent to Bring! ({{list}})"
+  },
+  "errors": {
+    "generic": "Sending to Bring! failed. The list in Mestolo has not changed.",
+    "bring_failed": {
+      "network": "Bring! does not answer: check the connection and try again. The list in Mestolo has not changed.",
+      "auth": "Bring! refused the login: check BRING_EMAIL and BRING_PASSWORD on the server. The list in Mestolo has not changed.",
+      "response": "Bring! gave an unexpected answer: try again later. The list in Mestolo has not changed."
+    },
+    "bring_not_configured": "Bring! is not configured on the server.",
+    "bring_list_not_chosen": "Choose the Bring! list in the settings.",
+    "bring_list_not_found": "The chosen Bring! list is gone: choose another one in the settings.",
+    "bring_no_lists": "The Bring! account has no lists: create one in Bring!.",
+    "shopping_list_changed": "The list changed in the meantime: check it and send again."
+  }
+}

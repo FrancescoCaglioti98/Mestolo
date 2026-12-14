@@ -18,7 +18,7 @@
   },
   "bring": {
     "label": "Lista di Bring!",
-    "hint": "Il nome della lista di Bring! in cui inviare la spesa."
+    "hint": "Dove va la spesa quando premi «Invia a Bring!»."
   },
   "loadError": "Non riesco a leggere le impostazioni. Riprova tra poco.",
   "saveError": "Impostazione non salvata. Riprova."
