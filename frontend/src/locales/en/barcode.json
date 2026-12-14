@@ -1,0 +1,16 @@
+{
+  "scan": "Barcode",
+  "preview": "Camera preview",
+  "starting": "Opening the camera…",
+  "aim": "Point the camera at the barcode: it reads it by itself.",
+  "noCamera": "Camera not available: choose a photo of the barcode.",
+  "photo": "Use a photo",
+  "readingPhoto": "Reading the photo…",
+  "noCodeInPhoto": "No barcode in the photo: try again from closer, or add it by hand.",
+  "manual": "Add by hand",
+  "looking": "Looking up product {{code}}…",
+  "read": "Read: {{name}} · {{code}}",
+  "unknown": "Product {{code}} not found: type its name. The code will be kept, next time I will recognize it.",
+  "unavailable": "Open Food Facts is not answering: add it by hand. The code {{code}} will be kept.",
+  "invalid": "Invalid code: add it by hand."
+}
