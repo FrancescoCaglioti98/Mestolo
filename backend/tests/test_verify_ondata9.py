@@ -26,7 +26,6 @@ import datetime as dt
 from typing import Any
 from urllib.parse import quote
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, func, select
 
@@ -205,15 +204,6 @@ def test_enough_from_the_home_covers_at_most_the_need_until_sunday(client: TestC
 # --- 4. a question answered keeps coming back -------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "T51 (+ T30 rule 6): 'Abbastanza' on a stock whose purchase rhythm is due does not "
-        "silence the question: rhythm_due is measured from the last purchase only, so the "
-        "home asks the same question again the next day and every day until a purchase "
-        "(the toast said 'va bene così')"
-    ),
-)
 def test_enough_on_a_rhythm_question_does_not_come_back_the_next_day(client: TestClient) -> None:
     confirm_stock(client, "coffee", MON - dt.timedelta(days=30))
     for days_before in (28, 14, 0):

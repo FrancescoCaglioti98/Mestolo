@@ -570,14 +570,11 @@ def test_urgent_questions_at_most_once_a_day_per_product() -> None:
     due = estimate(coffee, history, [], day(9))
     assert [q.item_key for q in urgent_questions({}, {}, {"coffee": due}, day(9))] == ["coffee"]
 
+    # The days after "Abbastanza": D15 pause (tests/test_pantry_rhythm_pause.py).
     answered = [*history, Event("enough", day(9), None, "question")]
     after_answer = estimate(coffee, answered, [], day(9))
     assert after_answer.rhythm_due  # still due by the rhythm…
     assert urgent_questions({}, {}, {"coffee": after_answer}, day(9)) == ()  # …but not today
-    tomorrow = estimate(coffee, answered, [], day(10))
-    assert [q.item_key for q in urgent_questions({}, {}, {"coffee": tomorrow}, day(10))] == [
-        "coffee"
-    ]
 
 
 def test_urgent_questions_skip_running_low_and_non_stock() -> None:
@@ -617,6 +614,7 @@ EXPECTED_CONSTANTS: dict[str, object] = {
     "MAX_URGENT": 2,
     "EXPIRY_SOON_DAYS": 5,
     "TO_TASTE_USE_LOWERS_CONFIDENCE": False,
+    "RHYTHM_QUESTION_PAUSE_DAYS": 7,  # D15 (b), FIX-16
 }
 
 APP_DIR = Path(pantry.__file__).resolve().parents[1]

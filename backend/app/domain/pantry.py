@@ -20,7 +20,8 @@ Output
 
 Functions
     ``estimate``, ``calibrate``, ``purchase_rhythm``, ``confidence``, ``needs_check``,
-    ``counts_as_to_buy``, ``shows_on_card``, ``is_expiring_soon``, ``urgent_questions``.
+    ``counts_as_to_buy``, ``shows_on_card``, ``is_expiring_soon``, ``urgent_questions``,
+    ``rhythm_question_paused``.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -50,6 +51,11 @@ NEAR_ZERO_FRACTION = 0.25
 MAX_URGENT = 2
 EXPIRY_SOON_DAYS = 5
 TO_TASTE_USE_LOWERS_CONFIDENCE = False
+# D15 (b) (PIANO.md §0, FIX-16): after "Abbastanza" or "ce l'ho" the home's question on a
+# stock whose purchase rhythm is due does not come back for these days
+# (``rhythm_question_paused``). The rhythm still counts from the last purchase, so the
+# stock stays in "Controlla prima di uscire" until the next purchase.
+RHYTHM_QUESTION_PAUSE_DAYS = 7
 # D11 (PIANO.md §0): which dose a done meal uses when its recipe changed afterwards
 # (``app.domain.pantry_uses.dose_versions``). "as_cooked" = (a), the recipe as it was
 # when the meal was cooked; "lowest_estimate" = (b), the old or the new one, whichever
@@ -130,6 +136,8 @@ _CONFIDENCE_RANK: dict[Confidence, int] = {"low": 0, "medium": 1, "high": 2}
 _ALIGNING: frozenset[EventType] = frozenset(
     {"purchase", "have", "enough", "manual_set", "to_buy", "finished", "fresh_finished"}
 )
+#: Explicit answers saying the product is there ("ce l'ho", "Abbastanza"): D15.
+_CONFIRMING: frozenset[EventType] = frozenset({"have", "enough"})
 
 
 # --- inputs and outputs ------------------------------------------------------------
@@ -204,6 +212,9 @@ class PantryState:
     last_purchase_on: date | None = None
     #: Last day an urgent question about the product was answered.
     last_question_on: date | None = None
+    #: Day of the last "ce l'ho" / "Abbastanza" (any source) when it is the product's
+    #: last event: no purchase or other answer after it (D15, ``rhythm_question_paused``).
+    confirmed_on: date | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -555,11 +566,15 @@ def estimate(
     fold = _Fold()
     purchases: list[date] = []
     last_question_on: date | None = None
+    confirmed_on: date | None = None
     for _, _, _, entry in timeline:
         if isinstance(entry, Event):
             _apply_event(product, fold, entry, purchases)
             if entry.source == "question":
                 last_question_on = entry.on
+            # Any later event (a purchase restarts the rhythm; "sta finendo", "finito",
+            # "da comprare" say otherwise) ends the confirmation (D15).
+            confirmed_on = entry.on if entry.type in _CONFIRMING else None
         else:
             _apply_use(fold, entry, margin)
 
@@ -581,6 +596,7 @@ def estimate(
         aligned_on=fold.aligned_on,
         last_purchase_on=max(purchases) if purchases else None,
         last_question_on=last_question_on,
+        confirmed_on=confirmed_on,
     )
 
 
@@ -645,6 +661,21 @@ def shows_on_card(state: PantryState) -> bool:
     return reference is None or state.amount <= NEAR_ZERO_FRACTION * reference
 
 
+def rhythm_question_paused(state: PantryState, today: date) -> bool:
+    """D15 (b): the rhythm question is paused after "Abbastanza" or "ce l'ho".
+
+    For ``RHYTHM_QUESTION_PAUSE_DAYS`` days from the answer (the answer's day included,
+    so with 7 it comes back on the 7th day after it) the home does not ask about a stock
+    because its purchase rhythm is due. Only the question is paused: ``rhythm_due``, the
+    confidence, the estimate and ``needs_check`` (so "Controlla prima di uscire") do not
+    change, and a purchase restarts the rhythm as usual.
+    """
+    confirmed = state.confirmed_on
+    if confirmed is None:
+        return False
+    return 0 <= (today - confirmed).days < RHYTHM_QUESTION_PAUSE_DAYS
+
+
 def urgent_questions(
     states: Mapping[str, PantryState],
     needs_next_day: Mapping[str, float | None],
@@ -659,6 +690,11 @@ def urgent_questions(
     estimate is ``basso``. Products already answered today (an event with source
     ``question``) and products with an explicit answer are skipped; each group is in
     ``item_key`` order. Ignoring the questions changes nothing.
+
+    D15 (b): the rhythm question is not asked during the pause after "Abbastanza" or
+    "ce l'ho" (``rhythm_question_paused``); the ``needed_soon`` questions and the
+    ``estimate_zero`` one (it comes back only after a use brought the estimate to zero
+    again: new information) are not paused.
     """
 
     def askable(state: PantryState) -> bool:
@@ -678,7 +714,7 @@ def urgent_questions(
             continue
         if state.stock_state != "ok":
             continue
-        if state.rhythm_due:
+        if state.rhythm_due and not rhythm_question_paused(state, today):
             questions.append(UrgentQuestion(key, Reason.RHYTHM_DUE))
         elif state.status == "basso":
             questions.append(UrgentQuestion(key, Reason.ESTIMATE_ZERO))
