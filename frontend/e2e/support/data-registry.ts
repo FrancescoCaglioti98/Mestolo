@@ -67,6 +67,11 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
   },
   // Wave-6 verifier: plan "Saltato" -> pantry with client-side navigation.
   'verify-ondata6.spec.ts': { weeks: ['2027-06-07'], names: ['E2E V6 Focaccia della verifica', 'flour'] },
+  // Wave-8 verifier: no "Invia a Bring!" on the Spesa page of an instance without credentials.
+  'verify-ondata8.spec.ts': {
+    weeks: ['2028-05-01'],
+    names: ['E2E V8 Minestra senza Bring', 'E2E V8 radice della verifica'],
+  },
   // FIX-12 (D11): a recipe edited after its meal does not raise the pantry estimate.
   'pantry-dose.spec.ts': { weeks: ['2027-07-05'], names: ['E2E FIX-12 Insalata di quinoa', 'quinoa'] },
   // T23: the wishes of two weeks, the recipes of the tag chip, the tag and the pantry product.
