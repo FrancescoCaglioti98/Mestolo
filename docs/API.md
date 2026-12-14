@@ -241,7 +241,7 @@ Tag già usati, per i suggerimenti dell'editor e i chip delle voglie (T23). Ordi
 - `ingredients` e `steps` in ordine di `position`; `group` = nome della sezione (`""` = nessuna). `quantity`/`unit` sono quelli scritti nella ricetta (unità di `catalog.UNITS`; `null` per "q.b." o se assenti). `ingredient_id` `null` = **non riconosciuto** (`ingredient` allora è `null`); `ingredient` porta i nomi da mostrare (`name_it`/`name_en` secondo la lingua della UI).
 - **Porzioni** (`?servings=N`, default = `servings` della ricetta): `shown_servings` = N; per ogni riga `display` (`DisplayQuantity`, sezione "Quantità", `null` senza quantità), `scaled` (vero se la quantità mostrata è diversa da quella scritta: allora il client mostra `display` + `split.label`, altrimenti `raw_text` così com'è) e `split` (testo senza la quantità, `null` se non separabile; campi come `AmountSplit` di `app/domain/scaling.py`). Scalatura per tipo d'ingrediente (`app/domain/scaling.py`, `PIANO.md` §4.3). I passaggi non si scalano: con `shown_servings ≠ servings` il client mostra la nota "le quantità nei passaggi sono per `servings` porzioni".
 - `ingredients_text` / `steps_text`: il testo per l'editor, con le intestazioni `## Nome` (round-trip senza perdite, `sections_to_text`): rimandandolo con `PUT` la ricetta non cambia.
-- `stats` (`PIANO.md` §4.1, §4.9): `times_cooked` e `last_cooked_on` dai pasti fatti; `liked`/`disliked` = numero di 👍/👎 nelle valutazioni (`rating`), `stars_avg` = media delle stelle date (una cifra decimale, `null` se nessuna), `stars_count` = quante valutazioni hanno le stelle.
+- `stats` (`PIANO.md` §4.1, §4.9): `times_cooked` e `last_cooked_on` dai pasti fatti; `liked`/`disliked` = numero di 👍/👎 nelle valutazioni (`rating`) valide (T50: non quelle di un pasto poi saltato o con un'altra ricetta, "Card dei pasti e valutazioni"), `stars_avg` = media delle stelle date (una cifra decimale, `null` se nessuna), `stars_count` = quante valutazioni hanno le stelle.
 - `future_meals`: pasti del piano con questa ricetta da `today` in avanti, non saltati e non ancora cucinati: sono quelli che **tornano vuoti** se la ricetta si elimina (la conferma di eliminazione li mostra, §4.1).
 - `to_try_since`: quando è stata segnata "da provare" (datetime con fuso), `null` se non lo è.
 
@@ -703,6 +703,93 @@ Servizio `app.services.pantry` (stessa logica delle rotte, nessuna regola di sti
 - `needs_until_sunday(session, today) -> dict[item_key, float | None]`: il fabbisogno dell'orizzonte (oggi → domenica) nell'unità del prodotto (`None` = senza quantità).
 - **T52 (modalità cottura)**: un pasto del piano cucinato riceve `cooked_at` e conta subito come fatto (nessun lavoro in dispensa). Un "Cucina ora" **fuori piano** non ha ancora una tabella: T52 aggiunge la sua (es. `cooking_session(recipe_id, servings, at)`, con migrazione) e passa le cotture a `pantry_uses.meal_uses(..., cooking=…)` (`PlannedMeal` con `kind = "recipe"`, `cooked = True`), che le conta come usi con `source = "cooking"`: il punto da toccare è `services.pantry._cooking_meals`.
 - **T32 (codice a barre)**: dopo la conferma, `POST /api/pantry/products` con `ingredient_id` (o `label`), `quantity` del formato OFF e `source: "barcode"`.
+
+## Card dei pasti e valutazioni (T50)
+
+Card dei pasti appena fatti e valutazioni (`PIANO.md` §3 `meal_card` e `rating`, §4.8 regola 8, §4.9). Router `app/api/cards.py`, servizio `app/services/cards.py`, regole pure in `app/domain/cards.py` (quali pasti hanno una card, scadenza, chip dei freschi, card ignorate, valutazioni che contano nelle statistiche). Le usano la pagina Oggi (oggi solo la sezione delle card, `src/features/cards/`; la home completa è di T51) e la modalità cottura (T52, card finale). **Nessuna card è obbligatoria**: ignorarla o chiuderla non chiede nulla e non fa mai stimare alla dispensa più di prima.
+
+**`today` obbligatorio** su ogni rotta (`?today=YYYY-MM-DD`, data locale del client; senza o non valida → `422` standard). Una card si identifica con l'**id dello slot** del pasto (`meal_card` è unica per slot).
+
+**Quali pasti hanno una card**: ogni pasto **fatto** secondo `today` (`is_done`: slot `recipe`, non saltato, data < `today` oppure con `cooked_at`). Avanzi, pasti liberi, fuori, vuoti, **saltati** e futuri non ne hanno (segnare "saltato" dopo la fa sparire, con i suoi effetti).
+
+**Card aperta** (`open`): pasto fatto, `today < expires_on` (= data del pasto + `CARD_DAYS` = 2, costante di `app/domain/cards.py`) e non chiusa con la ✕ (`dismissed_at` con giorno ≤ `today`). In pratica: i pasti di **ieri** e quelli di **oggi** cucinati con la modalità cottura. Dopo il verdetto la card resta aperta (dettagli e freschi si possono ancora toccare) finché non scade o non si chiude.
+
+**Risposta** = il verdetto 👍/👎: una sola valutazione `rating` per slot (`recipe_id` = la ricetta del pasto, `date` = la data del pasto), riscritta se il verdetto cambia. La card ha una risposta se lo slot ha una valutazione **per la sua ricetta attuale** (se la ricetta di un pasto passato viene cambiata, la card torna senza risposta). `meal_card.answered_at` registra il primo verdetto; `meal_card.dismissed_at` la chiusura.
+
+**Freschi della card** (chip, `fresh`): i prodotti della dispensa di tipo `fresh` che il pasto usa (gli stessi usi della dispensa: righe riconosciute non facoltative, con la ricetta com'era quando è stato cucinato, D11), con stato diverso da `sconosciuto` e `pantry.shows_on_card` vero (senza quantità, oppure con la stima ≤ `NEAR_ZERO_FRACTION` dell'ultima quantità allineata, regola 9), **più** quelli già segnati finiti da una card a partire dal giorno del pasto (`finished: true`, per poterlo annullare). In ordine di nome italiano.
+
+**Card ignorata** (§4.8 regola 8): una card **senza verdetto** che è scaduta (`today ≥ expires_on`) o è stata chiusa. Non scrive nulla nel DB. Dal giorno `ignored_on` = `expires_on`, oppure, se chiusa prima, il giorno della chiusura ma non prima del giorno dopo il pasto, la stima riceve per ogni fresco che la card mostrava alla fine del giorno precedente un evento **sintetico** `fresh_uncertain` (`source = "card"`, mai salvato) messo **prima** degli altri eventi di quel giorno: il fresco diventa `incerto` (fiducia `low`, motivo `card_ignored`) fino al prossimo allineamento (acquisto, "ce l'ho", "finito", …) e finisce in "Controlla prima di uscire". **Mai `finito`, mai una stima più alta** (P2). Vale per ogni lettura della dispensa (pagina, `pantry_states` della lista e della home, taratura delle risposte): lo fa `services.pantry` da sé, nessun altro task deve aggiungerlo. Una card con verdetto non rende incerto nulla: i chip non toccati restano com'erano ("si tocca quello che è finito", §4.9).
+
+### Oggetto `MealCard`
+
+```json
+{
+  "slot_id": 31,
+  "date": "2027-11-01",
+  "meal": "dinner",
+  "recipe": { "id": 12, "title": "Lasagne", "photo_url": null, "deleted": false },
+  "open": true,
+  "expires_on": "2027-11-03",
+  "verdict": "liked",
+  "details": { "stars": 4, "effort": "right", "notes": null, "make_again": true },
+  "fresh": [
+    { "item_key": "basil", "name_it": "basilico", "name_en": "basil", "finished": true },
+    { "item_key": "mozzarella", "name_it": "mozzarella", "name_en": "mozzarella", "finished": false }
+  ]
+}
+```
+
+- `recipe`: la ricetta del pasto (anche eliminata, FIX-8: `deleted: true`, `photo_url` `null`, nessun link alla scheda).
+- `open`: la card si mostra e accetta risposte (regola sopra). `expires_on`: il primo giorno in cui la card non c'è più.
+- `verdict`: `liked` (👍) · `disliked` (👎) · `null` (nessuna risposta). `details`: i dettagli facoltativi della valutazione (tutti `null` senza verdetto): `stars` 1–5, `effort` `easy|right|too_complex` (facile / giusta / troppo complicata), `notes` (testo), `make_again` (da rifare).
+- `fresh`: i chip dei freschi (sopra). `finished: true` = segnato finito da una card (la UI lo mostra selezionato; un tocco lo annulla).
+
+### `GET /api/cards?today=…`
+
+Le card **aperte**, dalla più recente (giorno decrescente, cena prima del pranzo). Risposta `200`: `{ "cards": [MealCard, …] }` (lista vuota se non ce ne sono: la sezione si nasconde).
+
+### `GET /api/cards/{slot_id}?today=…`
+
+Una card, anche chiusa (`open: false`): la card finale della modalità cottura (T52) dopo aver scritto `cooked_at`. `200` con un `MealCard`. Slot inesistente o pasto senza card (non fatto, saltato, avanzi, …) → `404` `{"code": "card_not_found", "params": {"slot_id": 31}}`.
+
+### `PUT /api/cards/{slot_id}/verdict?today=…`
+
+👍 / 👎 in un tocco. Corpo `{ "verdict": "liked" }` (o `"disliked"`). Scrive (o riscrive) la valutazione dello slot; **nessun evento di dispensa**. `200` con il `MealCard`. Errori: `404` `card_not_found`; card non aperta (scaduta o chiusa) → `409` `{"code": "card_closed", "params": {"slot_id": 31}}`.
+
+### `PATCH /api/cards/{slot_id}/details?today=…`
+
+"Dettagli" (facoltativi, dopo il verdetto). Corpo con una o più chiavi (le altre non cambiano; `null` toglie il valore):
+
+```json
+{ "stars": 4, "effort": "right", "notes": "Più besciamella", "make_again": true }
+```
+
+- `stars` 1–5; `effort` `easy|right|too_complex`; `notes` fino a 1000 caratteri (spazi in testa e in coda tolti; vuota = `null`); `make_again` booleano. Corpo vuoto o chiave sconosciuta → `422`.
+- Senza verdetto → `409` `{"code": "card_not_answered", "params": {"slot_id": 31}}`; card non aperta → `409` `card_closed`; `404` `card_not_found`. `200` con il `MealCard`.
+
+### `POST /api/cards/{slot_id}/fresh/finished?today=…&key=…`
+
+Un tocco su un chip: "è finito". Scrive un evento **`fresh_finished`** con `source = "card"` con le regole di `POST /api/pantry/product/events` (taratura del margine, scadenza tolta): il prodotto diventa `finito` (risposta esplicita, regola 10). `key` = `item_key` di un chip **non** finito della card, altrimenti `400` `{"code": "card_fresh_not_on_card", "params": {"key": "…"}}`. Card non aperta → `409` `card_closed`; `404` `card_not_found`. `200` con il `MealCard`.
+
+### `DELETE /api/cards/{slot_id}/fresh/finished?today=…&key=…`
+
+Annulla il tocco: cancella l'evento "finito" scritto da una card per quel prodotto (il più recente, dal giorno del pasto a `today`) se è ancora la risposta in vigore. Il margine resta quello tarato (un margine più alto fa stimare meno: nel dubbio va bene). `key` non segnato finito da una card → `400` `{"code": "card_fresh_not_finished", "params": {"key": "…"}}`. Card non aperta → `409` `card_closed`; `404` `card_not_found`. `200` con il `MealCard`.
+
+### `POST /api/cards/{slot_id}/dismiss?today=…`
+
+La ✕ della card: la chiude (`dismissed_at`, giorno = `today`). Idempotente; nessuna domanda. Senza verdetto la card conta da lì come **ignorata** (sopra). `404` `card_not_found`; altrimenti `204`.
+
+Il client chiama `invalidateKitchen` dopo **ogni** mutazione di una card (il verdetto cambia le statistiche della scheda e Proponimi, i freschi la dispensa e la lista).
+
+### Statistiche della scheda ricetta
+
+`Recipe.stats` (`liked`, `disliked`, `stars_avg`, `stars_count`) conta le valutazioni della ricetta **valide** (`cards.rating_counts`): senza slot (cottura fuori piano, T52) oppure con lo slot ancora un pasto `recipe` di **quella** ricetta e non saltato. Segnare "saltato" un pasto valutato toglie la sua valutazione dalle statistiche (e la rimette con "annulla"). `times_cooked` e `last_cooked_on` non cambiano (pasti fatti, T10).
+
+### Per chi usa le card e le valutazioni (T25, T51, T52, T53)
+
+- **T51 (home)**: la sezione "Card dei pasti appena fatti" è `MealCardsSection` di `src/features/cards/` (si nasconde da sola senza card); oggi la monta la pagina Oggi provvisoria in `src/features/today/TodayPage.tsx`, che T51 sostituisce.
+- **T52 (card finale)**: dopo aver scritto `cooked_at`, `GET /api/cards/{slot_id}` e il componente `MealCardView` (stesse rotte). Una cottura **fuori piano** non ha slot: T52 scrive la sua valutazione con `slot_id = null` (una rotta sua, stessa forma del verdetto), che le statistiche contano già.
+- **T25 (Proponimi)** e **T53**: leggere le valutazioni con `services.cards.valid_ratings(session)` (stesso filtro delle statistiche), scriverle con le rotte sopra.
 
 ## Tipi di dominio condivisi (contratto interno, orchestratore, prima dell'ondata 3)
 
