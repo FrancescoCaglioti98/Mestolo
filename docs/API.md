@@ -597,7 +597,7 @@ Voglie della settimana (`PIANO.md` §3 `week_wishes`, §4.4): **tag**, **parole 
   - Contano solo i prodotti che la pagina Dispensa mostra (almeno un evento fino a `today`), **non** finiti, senza risposta "da comprare" e con una stima non arrivata a zero.
   - Un prodotto già tra gli `ingredients` scelti a mano non si ripete qui.
   - Ordine: per `until`, poi per `name_it`.
-  - Valgono solo per le settimane che toccano i giorni da `today` a `today + EXPIRY_SOON_DAYS` (la settimana di `today` e, dal martedì in poi, anche la successiva); per le altre settimane `from_pantry` è vuota.
+  - Valgono solo per le settimane che toccano i giorni da `today` a `today + EXPIRY_SOON_DAYS` (la settimana di `today` e, dal mercoledì in poi, anche la successiva); per le altre settimane `from_pantry` è vuota.
 
 ### `GET /api/wishes?today=…&week=…`
 
