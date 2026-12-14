@@ -630,7 +630,7 @@ Sostituisce le voglie della settimana (il client manda sempre lo stato intero). 
 
 ## Proponimi (T25)
 
-"Proponimi" nella pagina Piano (`PIANO.md` §4.5): **una bozza per ogni slot vuoto** della settimana mostrata, da oggi in avanti; "cambia" su una bozza; "Accetta tutto"; "Scarta le proposte". Router `app/api/proposals.py`, servizio `app/services/proposals.py`. **Nessuna regola di scelta nel servizio**: candidati, punteggio, varietà, motivi e "cambia" sono le funzioni pure di `app/domain/proposals.py` ("Proponimi: dominio"); il servizio costruisce gli ingressi dal DB (ricettario con `active_recipes`, valutazioni con `card_state.valid_ratings`, ultimo pasto fatto con il `today` del client, voglie e ingredienti da usare con `services.wishes.proposal_wishes`) e salva i risultati in `meal_slot` (`draft_recipe_id`, `draft_reasons`, `draft_rejected`).
+"Proponimi" nella pagina Piano (`PIANO.md` §4.5): **una bozza per ogni slot vuoto** della settimana mostrata, da oggi in avanti; "cambia" su una bozza; "Accetta tutto"; "Scarta le proposte". **Solo ricette di categoria primo, secondo, piatto unico e altro** (D14 a, FIX-15): antipasto, contorno e dolce non diventano mai una bozza (né nel giro, né con "cambia", anche se preferiti, da provare o citati da una voglia), ma restano assegnabili a mano (`PATCH /api/plan/slots/{id}`, "Aggiungi al piano", "Cucina ora"). Router `app/api/proposals.py`, servizio `app/services/proposals.py`. **Nessuna regola di scelta nel servizio**: candidati, punteggio, varietà, motivi e "cambia" sono le funzioni pure di `app/domain/proposals.py` ("Proponimi: dominio"); il servizio costruisce gli ingressi dal DB (ricettario con `active_recipes`, valutazioni con `card_state.valid_ratings`, ultimo pasto fatto con il `today` del client, voglie e ingredienti da usare con `services.wishes.proposal_wishes`) e salva i risultati in `meal_slot` (`draft_recipe_id`, `draft_reasons`, `draft_rejected`).
 
 **`today` obbligatorio** su ogni rotta (`?today=YYYY-MM-DD`, senza o non valida → `422` standard). `week` = lunedì `YYYY-MM-DD` della settimana (facoltativo: default la settimana di `today`); non un lunedì → `400` `{"code": "week_not_monday", "params": {"week": …}}`. Ogni mutazione: il client scrive gli slot della risposta nella cache e chiama `invalidateKitchen` (la lista della spesa segue da sola i pasti accettati; una bozza **non** è un pasto e non entra in lista).
 
@@ -638,7 +638,7 @@ Sostituisce le voglie della settimana (il client manda sempre lo stato intero). 
 
 ```json
 {
-  "recipe": { "id": 12, "title": "Orata al forno", "category": "second_course", "photo_url": null, "total_min": 35, "deleted": false },
+  "recipe": { "id": 12, "title": "Orata al forno", "category": "main_course", "photo_url": null, "total_min": 35, "deleted": false },
   "reasons": [
     { "code": "wish", "params": { "wish": "pesce" } },
     { "code": "uses_ingredient", "params": { "ingredient_id": "zucchini", "name_it": "zucchina", "name_en": "zucchini" } }
@@ -657,7 +657,7 @@ Un **nuovo giro** sulla settimana: per ogni slot `empty` con data ≥ `today` un
 { "outcome": "proposed", "proposed": 4, "week": { "week_start": "2028-01-03", "slots": [ "Slot × 14" ] } }
 ```
 
-- `outcome`: `proposed` (almeno una bozza) · `no_empty_slots` (nessuno slot vuoto da oggi in avanti in quella settimana, anche per una settimana passata) · `no_recipes` (ricettario vuoto). `proposed` = numero di bozze scritte.
+- `outcome`: `proposed` (almeno una bozza) · `no_empty_slots` (nessuno slot vuoto da oggi in avanti in quella settimana, anche per una settimana passata) · `no_recipes` (nessuna ricetta proponibile: ricettario vuoto o solo antipasti, contorni e dolci, D14). `proposed` = numero di bozze scritte.
 
 ### `POST /api/plan/proposals/slots/{id}/change?today=…` — "cambia"
 
@@ -667,7 +667,7 @@ Un **nuovo giro** sulla settimana: per ogni slot `empty` con data ≥ `today` un
 { "outcome": "proposed", "slot": { "…": "Slot con la nuova draft" } }
 ```
 
-- `outcome`: `proposed` · `no_other_proposal` (nessun'altra ricetta: lo slot resta vuoto senza bozza, la UI dice "Nessun'altra proposta").
+- `outcome`: `proposed` · `no_other_proposal` (nessun'altra ricetta proponibile: lo slot resta vuoto senza bozza, la UI dice "Nessun'altra proposta").
 - Slot inesistente → `404` `slot_not_found` `{"id"}`; slot non vuoto o prima di `today` → `400` `{"code": "slot_not_proposable", "params": {"id": 31}}`.
 
 ### `POST /api/plan/proposals/accept?today=…&week=…` — "Accetta tutto"
@@ -1090,7 +1090,7 @@ Non è un'API HTTP: è il contratto di `backend/app/domain/pantry.py` per T31 (s
 Non è un'API HTTP: è il contratto di `backend/app/domain/proposals.py` per **T25** (endpoint e UI). Funzioni pure, deterministiche: "oggi" e il `seed` sono argomenti. T25 costruisce gli ingressi dal DB e salva i risultati; il dominio non salva nulla.
 
 **Ingressi** (dataclass immutabili; i valori chiusi sono gli stessi stringhe di `app/models/enums.py`):
-- `Candidate(recipe_id, title, category, tags=(), total_min=None, is_favorite=False, to_try=False, to_try_since=None, ingredient_ids=frozenset(), ingredient_texts=(), ratings=(), last_cooked=None)` — **ogni** ricetta del ricettario (nessun filtro: anche quelle cucinate di recente, la penalità la decide il punteggio):
+- `Candidate(recipe_id, title, category, tags=(), total_min=None, is_favorite=False, to_try=False, to_try_since=None, ingredient_ids=frozenset(), ingredient_texts=(), ratings=(), last_cooked=None)` — **ogni** ricetta del ricettario (nessun filtro nel servizio: anche quelle cucinate di recente, la penalità la decide il punteggio; le categorie non proponibili le esclude il dominio, vedi `PROPOSABLE_CATEGORIES`):
   - `total_min` = `prep_min + cook_min` (solo quello noto se l'altro manca; `None` se mancano entrambi: nessuna penalità);
   - `ingredient_ids` = `ingredient_id` delle righe riconosciute; `ingredient_texts` = `raw_text` di ogni riga **più** `catalog_terms` delle righe riconosciute (nomi e sinonimi it/en, `app.domain.ingredient_parser.catalog_terms`);
   - `ratings` = `RatingInfo(on, verdict, stars=None, effort=None)` per ogni riga di `rating` della ricetta (`on` = `rating.date`), in qualunque ordine;
@@ -1099,9 +1099,11 @@ Non è un'API HTTP: è il contratto di `backend/app/domain/proposals.py` per **T
 - `WeekSlot(slot_id, on, meal, kind, recipe_id=None, skipped=False, draft_recipe_id=None, draft_rejected=())` — le 14 righe di `meal_slot` della settimana mostrata. `recipe_id`: la ricetta di uno slot `recipe` **e**, per uno slot `leftover`, la ricetta del pasto d'origine (contano entrambi per la varietà).
 - `Wishes(tags=(), words=(), ingredients_to_use=())` — `week_wishes` della settimana mostrata; `ingredients_to_use` = `IngredientToUse(ingredient_id=None, text="")` per ogni ingrediente scritto a mano (id del catalogo o testo) **più** quelli automatici della dispensa (T23: in scadenza entro `EXPIRY_SOON_DAYS`, freschi a fine durata). I doppioni contano una volta.
 
+**Categorie proponibili** (D14 a, FIX-15): `PROPOSABLE_CATEGORIES` = `first_course`, `main_course`, `single_course`, `other` (codici di `RECIPE_CATEGORIES`, D5), definito una sola volta in testa al modulo; `is_proposable_recipe(candidate)`. Una ricetta di un'altra categoria (`appetizer`, `side_dish`, `dessert`) non è mai una `Proposal`, né in `propose_week` né in `change_proposal`, qualunque sia il punteggio (da provare, voglie, ingredienti da usare); conta comunque per la varietà (categoria del pasto precedente, usi nella settimana) se è nel piano.
+
 **Funzioni**:
-- `propose_week(candidates, slots, *, today, seed, wishes=None) -> tuple[Proposal, ...]` — un nuovo giro: una `Proposal(slot_id, recipe_id, score, reasons)` per ogni slot `empty` con data ≥ `today`, in ordine di pasto (mai slot passati, `free`, `out`, `leftover`, `recipe`). Bozze e `draft_rejected` del giro precedente sono ignorati (il nuovo giro li sostituisce). Nessuna ricetta → tupla vuota.
-- `change_proposal(slot_id, candidates, slots, *, today, seed, wishes=None) -> Change(slot_id, proposal, rejected)` — "cambia": la bozza attuale conta come scartata; `rejected` è il **nuovo** `draft_rejected` da salvare; `proposal` è `None` (`outcome == "no_other_proposal"`) se non resta nessuna ricetta. Le bozze degli altri slot contano per la varietà. Slot sconosciuto o non proponibile → `SlotNotProposableError(slot_id)` (T25: 400 o 409 secondo le convenzioni).
+- `propose_week(candidates, slots, *, today, seed, wishes=None) -> tuple[Proposal, ...]` — un nuovo giro: una `Proposal(slot_id, recipe_id, score, reasons)` per ogni slot `empty` con data ≥ `today`, in ordine di pasto (mai slot passati, `free`, `out`, `leftover`, `recipe`). Bozze e `draft_rejected` del giro precedente sono ignorati (il nuovo giro li sostituisce). Nessuna ricetta proponibile → tupla vuota.
+- `change_proposal(slot_id, candidates, slots, *, today, seed, wishes=None) -> Change(slot_id, proposal, rejected)` — "cambia": la bozza attuale conta come scartata; `rejected` è il **nuovo** `draft_rejected` da salvare; `proposal` è `None` (`outcome == "no_other_proposal"`) se non resta nessuna ricetta proponibile. Le bozze degli altri slot contano per la varietà. Slot sconosciuto o non proponibile → `SlotNotProposableError(slot_id)` (T25: 400 o 409 secondo le convenzioni).
 - `is_proposable(slot, today)`, `score_candidate(candidate, slot, *, wishes=None, context=None, seed=0) -> Score(recipe_id, total, parts, reasons)` (ogni termine del punteggio in `parts`, utile per i test).
 
 **Motivi** (`Proposal.reasons`, al massimo 2, solo positivi, in quest'ordine di priorità) — da salvare in `meal_slot.draft_reasons` con `[r.as_dict() for r in reasons]`, forma `{"code": ..., "params": {...}}`; la frase la scrive la UI:

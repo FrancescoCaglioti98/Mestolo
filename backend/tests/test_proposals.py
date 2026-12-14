@@ -24,6 +24,7 @@ from app.domain.proposals import (
     NEVER_COOKED,
     NOISE_MAX,
     NOT_COOKED_LATELY,
+    PROPOSABLE_CATEGORIES,
     SAME_CATEGORY_AS_PREVIOUS,
     SAME_RECIPE_IN_WEEK,
     TO_TRY,
@@ -49,6 +50,7 @@ from app.domain.proposals import (
     propose_week,
     score_candidate,
 )
+from app.domain.recipes import RECIPE_CATEGORIES
 from app.models.enums import Effort, Verdict
 from app.models.enums import Meal as MealEnum
 from app.models.enums import SlotKind as SlotKindEnum
@@ -84,7 +86,7 @@ def recipe(recipe_id: int, **changes: object) -> Candidate:
     fields: dict[str, object] = {
         "recipe_id": recipe_id,
         "title": f"Ricetta {recipe_id}",
-        "category": "primo",
+        "category": "first_course",
         # Same neutral history for everyone: cooked 10 days before the week.
         "last_cooked": day(-10),
     }
@@ -187,6 +189,103 @@ def test_with_few_recipes_repetition_is_a_penalty_not_a_ban() -> None:
     result = propose_week([recipe(1)], week(), today=MONDAY, seed=0)
     assert len(result) == 14
     assert {p.recipe_id for p in result} == {1}
+
+
+# --- which recipes (D14 a) --------------------------------------------------------------
+
+#: D14 (a): never a draft, but assignable by hand (antipasto, contorno, dolce).
+NOT_PROPOSED = frozenset({"appetizer", "side_dish", "dessert"})
+#: D14 (a): primo, secondo, piatto unico, altro.
+PROPOSED = frozenset({"first_course", "main_course", "single_course", "other"})
+
+
+def test_proposable_categories_are_the_ones_of_d14() -> None:
+    assert PROPOSABLE_CATEGORIES == PROPOSED
+    assert set(RECIPE_CATEGORIES) - PROPOSABLE_CATEGORIES == NOT_PROPOSED
+
+
+def mixed_cookbook() -> list[Candidate]:
+    """One recipe per category (D5). The excluded ones are the best on paper:
+    favorite, to try, loved, never cooked, with the wish "tiramisu" and the zucchini."""
+    best = {
+        "is_favorite": True,
+        "to_try": True,
+        "last_cooked": None,
+        "ratings": (RatingInfo(day(-30), "liked", stars=5),),
+        "tags": ("tiramisu",),
+        "ingredient_ids": frozenset({"zucchini"}),
+    }
+    return [
+        recipe(i, category=category, **(best if category in NOT_PROPOSED else {}))
+        for i, category in enumerate(RECIPE_CATEGORIES, start=1)
+    ]
+
+
+CRAVING = Wishes(
+    tags=("tiramisu",), words=("tiramisu",), ingredients_to_use=(IngredientToUse("zucchini"),)
+)
+
+
+def test_a_mixed_cookbook_drafts_only_primo_secondo_piatto_unico_and_altro() -> None:
+    cookbook = mixed_cookbook()
+    category = {c.recipe_id: c.category for c in cookbook}
+    for seed in SEEDS:
+        result = propose_week(cookbook, week(), today=MONDAY, seed=seed, wishes=CRAVING)
+        assert len(result) == 14
+        # The four proposable categories all come (variety), the other three never.
+        assert {category[p.recipe_id] for p in result} == PROPOSED
+
+
+def test_cambia_never_drafts_an_excluded_category_even_after_every_no() -> None:
+    cookbook = mixed_cookbook()
+    proposable = {c.recipe_id for c in cookbook if c.category in PROPOSED}
+    target = slot_id(3, "dinner")
+    draft = propose_week(cookbook, week(), today=MONDAY, seed=5, wishes=CRAVING)[7].recipe_id
+    seen = [draft]
+    rejected: tuple[int, ...] = ()
+    while True:
+        result = change_proposal(
+            target,
+            cookbook,
+            _with_draft(week(), target, draft, rejected),
+            today=MONDAY,
+            seed=5,
+            wishes=CRAVING,
+        )
+        rejected = result.rejected
+        if result.proposal is None:
+            break
+        draft = result.proposal.recipe_id
+        seen.append(draft)
+    assert sorted(seen) == sorted(proposable)
+    assert result.outcome == "no_other_proposal"
+
+
+def test_a_dessert_to_try_and_wished_for_is_not_proposed() -> None:
+    """Option (b) of D14 was discarded: neither "da provare" nor a wish brings it back."""
+    tiramisu = recipe(1, title="Tiramisù", category="dessert", to_try=True, last_cooked=None)
+    chicken = recipe(2, title="Pollo arrosto", category="main_course")
+    wishes = Wishes(words=("tiramisù",))
+    # On paper the dessert wins by far: the filter, not the score, keeps it out.
+    dessert = score_candidate(tiramisu, slot_on(MONDAY), wishes=wishes)
+    assert {Signal.TO_TRY, Signal.WISH} <= set(parts_of(dessert))
+    assert dessert.total > score_candidate(chicken, slot_on(MONDAY), wishes=wishes).total
+
+    result = propose_week([tiramisu, chicken], week(), today=MONDAY, seed=0, wishes=wishes)
+    assert {p.recipe_id for p in result} == {2}
+    target = slot_id(0, "dinner")
+    change = change_proposal(
+        target, [tiramisu, chicken], _with_draft(week(), target, 2), today=MONDAY, seed=0
+    )
+    assert change.outcome == "no_other_proposal"
+
+
+def test_a_cookbook_of_only_excluded_categories_gives_no_drafts() -> None:
+    """As a small cookbook: no draft is invented (the API answers ``no_recipes``)."""
+    cookbook = [recipe(i, category=c, to_try=True) for i, c in enumerate(sorted(NOT_PROPOSED), 1)]
+    assert propose_week(cookbook, week(), today=MONDAY, seed=0) == ()
+    change = change_proposal(slot_id(2, "lunch"), cookbook, week(), today=MONDAY, seed=0)
+    assert change.proposal is None
 
 
 # --- determinism (seed) --------------------------------------------------------------
@@ -467,17 +566,17 @@ def test_proposals_of_the_round_count_for_variety() -> None:
 
 
 def test_same_category_as_the_previous_meal() -> None:
-    context = WeekContext(uses={}, previous_category="secondo")
-    same = score_candidate(recipe(1, category="secondo"), slot_on(MONDAY), context=context)
-    other = score_candidate(recipe(2, category="primo"), slot_on(MONDAY), context=context)
+    context = WeekContext(uses={}, previous_category="main_course")
+    same = score_candidate(recipe(1, category="main_course"), slot_on(MONDAY), context=context)
+    other = score_candidate(recipe(2, category="first_course"), slot_on(MONDAY), context=context)
     assert parts_of(same)[Signal.SAME_CATEGORY_AS_PREVIOUS] == SAME_CATEGORY_AS_PREVIOUS
     assert Signal.SAME_CATEGORY_AS_PREVIOUS not in parts_of(other)
 
 
 def test_previous_meal_is_the_lunch_for_a_dinner_and_the_last_dinner_for_a_lunch() -> None:
     """Two recipes equal but for the category: the other category wins the next meal."""
-    eaten = recipe(9, category="primo", last_cooked=day(-1))
-    candidates = [recipe(1, category="primo"), recipe(2, category="secondo"), eaten]
+    eaten = recipe(9, category="first_course", last_cooked=day(-1))
+    candidates = [recipe(1, category="first_course"), recipe(2, category="main_course"), eaten]
     slots = week(d2_dinner=("recipe", 9), d4_lunch=("recipe", 9))
     not_next: set[int] = set()
     for seed in SEEDS:
@@ -533,7 +632,7 @@ def test_penalties_are_never_reasons() -> None:
         total_min=90,
     )
     score = score_candidate(
-        bad, slot_on(MONDAY), context=WeekContext(uses={1: 1}, previous_category="primo")
+        bad, slot_on(MONDAY), context=WeekContext(uses={1: 1}, previous_category="first_course")
     )
     assert score.total < 0
     assert score.reasons == ()

@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from app.db import get_engine
+from app.domain.recipes import RECIPE_CATEGORIES
 from app.models.plan import MealSlot
 from app.services import proposals as service
 from tests.recipes_helpers import Q, create_recipe
@@ -198,6 +199,34 @@ def test_an_expiring_product_of_the_pantry_steers_the_proposal(client: TestClien
         "ingredient_id": "mozzarella", "name_it": "mozzarella", "name_en": "mozzarella"
     }} in lunch["reasons"]  # fmt: skip
     assert at(slots, 6, "dinner")["draft"]["recipe"]["id"] == plain  # variety
+
+
+def test_proponimi_never_drafts_an_appetizer_a_side_dish_or_a_dessert(client: TestClient) -> None:
+    """D14 (a): with a recipe of every category — the excluded ones favorite, to try and
+    wished for — the drafts and "cambia" give only primo, secondo, piatto unico, altro;
+    an excluded recipe stays assignable by hand."""
+    ids = {c: recipe(client, f"Tiramisù {c}", category=c) for c in RECIPE_CATEGORIES}
+    excluded = {"appetizer", "side_dish", "dessert"}
+    for category in excluded:
+        flag(client, ids[category], is_favorite=True, to_try=True)
+    response = client.put(
+        f"/api/wishes?today={THU}&week={MON}",
+        json={"tags": [], "words": [f"tiramisù {c}" for c in excluded], "ingredients": []},
+    )
+    assert response.status_code == 200, response.text
+    data = propose(client)
+    drafted = [s for s in data["week"]["slots"] if s["draft"]]
+    assert data["proposed"] == len(drafted) == 8  # Thursday to Sunday
+    proposable = set(RECIPE_CATEGORIES) - excluded
+    assert {s["draft"]["recipe"]["category"] for s in drafted} == proposable
+    slot = at(data["week"]["slots"], 6, "dinner")
+    seen = {slot["draft"]["recipe"]["category"]}
+    while (result := change(client, slot["id"]))["outcome"] == "proposed":
+        seen.add(result["slot"]["draft"]["recipe"]["category"])
+    assert seen == proposable
+    # By hand (the slot sheet, "Aggiungi al piano") a dessert is still a meal.
+    meal = patch(client, slot["id"], {"recipe_id": ids["dessert"]})["slot"]
+    assert (meal["kind"], meal["recipe"]["category"]) == ("recipe", "dessert")
 
 
 def test_every_press_of_proponimi_uses_a_new_seed(

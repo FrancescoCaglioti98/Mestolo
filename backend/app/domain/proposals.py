@@ -15,6 +15,10 @@ Output
     ``change_proposal``, which never proposes a recipe rejected in this round).
 
 Rules
+    - Proposable recipe: only the categories of ``PROPOSABLE_CATEGORIES`` (D14 a:
+      primo, secondo, piatto unico, altro). Appetizers, side dishes and desserts are
+      never a draft, whatever their score (to-try, wishes, ingredients to use); they
+      stay assignable by hand. Every candidate still counts for variety.
     - Proposable slot: ``kind == "empty"`` and date >= ``today`` (never past, free,
       out, leftover or recipe slots; leftover slots count as full).
     - Score: the weights of LEZIONI.md §6.4 plus to-try, wishes, ingredients to use,
@@ -29,11 +33,19 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
 from hashlib import blake2b
-from typing import Literal
+from typing import Final, Literal
 
 from app.domain.catalog import normalize
 from app.domain.recipes import search_prefixes
 from app.domain.types import IngredientId, RecipeId, SlotId
+
+#: D14 (a): the recipe categories (``RECIPE_CATEGORIES`` codes, D5) that Proponimi
+#: proposes as a meal: primo, secondo, piatto unico, altro. Antipasto, contorno and
+#: dolce are never proposed (week or "cambia") but stay assignable by hand. The only
+#: place to change it.
+PROPOSABLE_CATEGORIES: Final[frozenset[str]] = frozenset(
+    {"first_course", "main_course", "single_course", "other"}
+)
 
 # --- weights (LEZIONI.md §6.4, PIANO.md §4.5): each one is defined here and only here
 
@@ -342,6 +354,11 @@ def is_proposable(slot: WeekSlot, today: date) -> bool:
     return slot.kind == "empty" and slot.on >= today
 
 
+def is_proposable_recipe(candidate: Candidate) -> bool:
+    """A recipe Proponimi may draft: its category is in ``PROPOSABLE_CATEGORIES`` (D14)."""
+    return candidate.category in PROPOSABLE_CATEGORIES
+
+
 def _meal_key(slot: WeekSlot) -> tuple[date, int]:
     return (slot.on, _MEAL_ORDER[slot.meal])
 
@@ -586,7 +603,7 @@ def _best(
 ) -> Proposal | None:
     best: Score | None = None
     for item in prepared:
-        if item.candidate.recipe_id in excluded:
+        if item.candidate.recipe_id in excluded or not is_proposable_recipe(item.candidate):
             continue
         score = _score(item, slot, wishes, context, seed)
         # Highest score; equal scores: the lowest recipe id (deterministic).
@@ -612,7 +629,7 @@ def propose_week(
 
     Slots are filled in meal order; each proposal counts for the variety of the next
     ones. Pending drafts and ``draft_rejected`` of the previous round are ignored (a
-    new round replaces them). No candidates → no proposals.
+    new round replaces them). No proposable candidates → no proposals.
     """
     prepared = [_prepare(c) for c in candidates]
     categories = {p.candidate.recipe_id: p.candidate.category for p in prepared}

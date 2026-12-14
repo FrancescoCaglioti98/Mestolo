@@ -4,7 +4,8 @@
  *
  * - "Proponimi → cambia → Accetta tutto": drafts only on the empty meals from today; the
  *   free, out, leftover, planned and past meals are not touched; the taps are counted
- *   (Proponimi 1 + "cambia" on two drafts 2 + "Accetta tutto" 1);
+ *   (Proponimi 1 + "cambia" on two drafts 2 + "Accetta tutto" 1); a dessert as strong as
+ *   the other recipes is never a draft, not even after "cambia" (D14 a, FIX-15);
  * - the shopping list follows the accepted meals (client-side navigation: the cache rule);
  * - a tap on a draft accepts it; "Scarta le proposte" removes the others;
  * - computer: a draft dragged onto another meal is accepted there.
@@ -25,6 +26,8 @@ const PREFIX = 'E2E T25';
 const TAG = 'e2e-t25';
 const SPECIAL = 'E2E T25 mix della casa';
 const PLANNED = 'E2E T25 Minestra del giovedì';
+/** D14 (a): "da provare", favourite and with the wish's tag, but a dessert: never a draft. */
+const DESSERT = 'E2E T25 Tiramisù della domenica';
 const PROPOSED = [
   'E2E T25 Orzotto ai funghi',
   'E2E T25 Frittata di erbe',
@@ -33,7 +36,7 @@ const PROPOSED = [
   'E2E T25 Vellutata di ceci',
   'E2E T25 Torta rustica',
 ];
-const OWN_TITLES = [PLANNED, ...PROPOSED];
+const OWN_TITLES = [PLANNED, DESSERT, ...PROPOSED];
 
 const WEEK = '2028-01-03';
 const TAP_WEEK = '2028-01-10';
@@ -98,9 +101,14 @@ async function removeOwnRecipes(request: APIRequestContext): Promise<void> {
 }
 
 /** A recipe of this spec: "da provare", favourite, with the tag of the week's wish. */
-async function createRecipe(request: APIRequestContext, title: string, ingredients: string): Promise<number> {
+async function createRecipe(
+  request: APIRequestContext,
+  title: string,
+  ingredients: string,
+  category = 'single_course',
+): Promise<number> {
   const response = await request.post(`/api/recipes?today=${WEEK}`, {
-    data: { title, category: 'single_course', servings: 2, tags: [TAG], ingredients_text: ingredients },
+    data: { title, category, servings: 2, tags: [TAG], ingredients_text: ingredients },
   });
   expect(response.status()).toBe(201);
   const id = ((await response.json()) as { id: number }).id;
@@ -111,6 +119,7 @@ async function createRecipe(request: APIRequestContext, title: string, ingredien
 
 async function createRecipes(request: APIRequestContext): Promise<number> {
   for (const title of PROPOSED) await createRecipe(request, title, `1 ${SPECIAL}\n200 g di riso`);
+  await createRecipe(request, DESSERT, '250 g di mascarpone', 'dessert');
   return createRecipe(request, PLANNED, '200 g di riso');
 }
 
@@ -194,6 +203,7 @@ test.describe('Proponimi', () => {
       await expect(draftTitle(slot)).not.toHaveAttribute('aria-label', title ?? '');
       await expect(slot).toHaveAttribute('data-draft', 'true');
     }
+    await expect(drafts.filter({ hasText: DESSERT })).toHaveCount(0);
     await card(page, weekend[0]!, 'lunch').scrollIntoViewIfNeeded();
     await captureScreenshot('proposals-drafts');
     await page.setViewportSize({ width: 1440, height: 900 });
