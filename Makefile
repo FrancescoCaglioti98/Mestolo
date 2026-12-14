@@ -145,8 +145,14 @@ ci-container: ## flow_check against a container of the already built MESTOLO_CI_
 		--port $(MESTOLO_HOST_PORT) --fixture-bind $(MESTOLO_CI_FIXTURE_BIND) \
 		$(if $(MESTOLO_CI_KEEP_IMAGE),--keep-image)
 
-# --- not available yet: these fail on purpose until their task is merged ------
-# Nothing here pretends to pass: each target prints which task brings it and exits 1.
+# --- demo data -------------------------------------------------------------------
+# `make seed-demo` (T53): ~18 recipes, two weeks of plan (one past), a started pantry and
+# some ratings, through the public API of a running instance (idempotent). The instance
+# is MESTOLO_SEED_URL, or by default the backend of `make dev` (MESTOLO_DEV_API_PORT);
+# the container (MESTOLO_HOST_PORT) only with an explicit MESTOLO_SEED_URL. Its recipe
+# book must be empty (or hold only the demo recipes). Example, with `make dev` running:
+#   MESTOLO_DEV_API_PORT=18100 make seed-demo
+# Other day: MESTOLO_SEED_TODAY=2027-03-10 make seed-demo
 
-seed-demo: ## Demo data (arrives with T53)
-	@echo "make seed-demo: not available yet, demo data arrive with T53." >&2; exit 1
+seed-demo: $(BACKEND)/.venv ## Demo data on MESTOLO_SEED_URL (default: the backend of make dev)
+	cd $(BACKEND) && uv run --locked python ../scripts/seed_demo.py

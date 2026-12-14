@@ -1274,3 +1274,32 @@ Corpo: le voci **da comprare più quelle di "Controlla" senza risposta** (`Shopp
 - **Lista di destinazione** (`choose_list`): quella di `bring_list` (per id o, per un valore scritto prima di T43, per nome); se non è scelta e l'account ha **una sola** lista, quella. Altrimenti `400` con `bring_list_not_chosen` (più liste, nessuna scelta), `bring_list_not_found` (la lista scelta non c'è più) o `bring_no_lists` (account senza liste); non si invia nulla. Mai un'altra lista in silenzio.
 - Le voci si **aggiungono** alla lista ("da comprare"); una voce già presente in Bring! dovrebbe essere aggiornata con la nuova specifica (comportamento di Bring!, verificato solo con dati finti). Le voci tolte da Mestolo dopo un invio restano in Bring!.
 - Risposta `200`: `{ "sent": 5, "list": { "id": "9b3ba561-…", "name": "Casa" } }`. Non cambia piano, lista, dispensa né card: il client **non** chiama `invalidateKitchen`.
+
+## Dati di esempio (T53)
+
+"Carica dati di esempio" nello stato vuoto del ricettario (`PIANO.md` §5.1, §8 T53) e `make seed-demo`. Router `app/api/demo.py`, caricatore `app/services/demo.py`, regole pure sulle date in `app/domain/demo.py`, contenuto in `backend/app/seed/demo.yaml`: ~18 ricette a sezioni con categorie (D5) e tag, due settimane di piano (la precedente e quella di `today`), una dispensa avviata, qualche valutazione. **Il caricatore passa dalle rotte pubbliche di questo file** (le stesse del frontend: ricette, piano, avanzi, card, dispensa), mai dal database: la rotta lo esegue sulla stessa applicazione in processo (`httpx2.ASGITransport`), `make seed-demo` via HTTP contro un'istanza (`scripts/seed_demo.py`).
+
+### `POST /api/demo?today=…`
+
+`today` obbligatorio (data locale del client; senza → `422`). Nessun corpo. Carica i dati relativi a `today`:
+
+- **ricette**: quelle di `demo.yaml` che mancano (riconosciute dal **titolo esatto**), con preferite e "da provare";
+- **piano**: la settimana prima di quella di `today` come scritta (anche un pasto con ospiti, uno di avanzi, uno fuori, uno libero); la settimana di `today` per i giorni prima di `today`; da `today` in poi **solo le cene** (`FUTURE_MEALS` di `app/domain/demo.py`): i pranzi restano vuoti per Proponimi e la lista ha le cene fino a domenica. Si riempiono **solo gli slot vuoti**; gli avanzi solo se il pasto d'origine ha ancora la sua ricetta;
+- **valutazioni**: il 👍/👎 (e i dettagli) di alcuni pasti passati, con le rotte delle card (`today` = il giorno dopo il pasto, quando la card è aperta), solo su card **senza verdetto**;
+- **dispensa**: scorte tipiche confermate dalla proposta (`stock-proposal/confirm`), due spese con `POST /api/pantry/products` nei giorni passati (alcune con quantità, una mozzarella con scadenza a `today + 3`), olio come scorta, proposta delle scorte chiusa. Un acquisto si scrive solo se l'ultimo acquisto del prodotto è prima del suo giorno; una scorta solo se il prodotto non lo è già.
+
+**Idempotente**: una seconda chiamata non scrive nulla (tutti i conteggi a 0) e non cambia nulla; dopo una chiamata interrotta aggiunge solo ciò che manca. Le chiamate concorrenti si eseguono una alla volta.
+
+Risposta `200`, quanto è stato scritto:
+
+```json
+{ "recipes": 18, "meals": 23, "ratings": 5, "pantry": 30 }
+```
+
+- Il ricettario contiene ricette che **non** sono di esempio → `409` `{"code": "recipe_book_not_empty", "params": {"recipes": 3}}` e nulla viene scritto (un ricettario vero non riceve mai dati di esempio). Il pulsante si mostra solo con il ricettario vuoto.
+- Una rotta interna risponde con un errore (bug) → `500` `{"code": "demo_failed", "params": {"step": "POST /pantry/products", "status": 400}}`; ciò che era già scritto resta e una nuova chiamata completa il resto.
+- Il client chiama `invalidateKitchen` dopo la risposta (ricette, piano, dispensa, lista e home cambiano insieme).
+
+### `make seed-demo`
+
+Stesso caricatore, via HTTP. Istanza: `MESTOLO_SEED_URL` (indirizzo esplicito), altrimenti il backend di `make dev` (`http://127.0.0.1:$MESTOLO_DEV_API_PORT`, default 8000). Se quella porta è `MESTOLO_HOST_PORT` (il container, default 8080) lo script si rifiuta: il container solo con `MESTOLO_SEED_URL`. "Oggi" = la data locale della macchina che lo esegue (il client), oppure `MESTOLO_SEED_TODAY=YYYY-MM-DD`. Esce con `0` (anche se non c'era nulla da scrivere), `1` (ricettario con altre ricette, istanza irraggiungibile o errore), `2` (indirizzo o data non validi).

@@ -1,0 +1,543 @@
+# Mestolo demo data (T53, PIANO.md §8): `make seed-demo` and the "Carica dati di esempio"
+# button of the empty recipe book.
+#
+# Loaded through the public API (the same routes as the frontend) by app/services/demo.py;
+# the rules on the dates are pure functions in app/domain/demo.py. Nothing here is written
+# to the database by hand. Every day is relative to the client's "today":
+#   - `past_week` is the week before the week of today (Monday..Sunday);
+#   - `current_week` is the week of today: its meals before today are planned as written;
+#     from today on only the meals in `FUTURE_MEALS` of app/domain/demo.py (dinners) are
+#     planned, so the lunches stay empty for "Proponimi";
+#   - pantry `day` = days from the Monday of today's week (-8 = the Sunday before the past
+#     week, -1 = the Sunday that ends the past week); `expires_in` = days from today.
+#
+# The texts are original, written for Mestolo (no copies of recipe sites). Every
+# ingredient line is recognized by the parser (backend/tests/test_demo.py checks it).
+# Categories: PIANO.md §0 D5 (`RECIPE_CATEGORIES` of app/domain/recipes.py).
+
+recipes:
+  - title: Pasta e zucchine
+    category: first_course
+    tags: [veloce, vegetariano]
+    servings: 2
+    prep_min: 10
+    cook_min: 15
+    difficulty: easy
+    favorite: true
+    ingredients: |
+      200 g di penne
+      2 zucchine
+      1 spicchio d'aglio
+      30 g di parmigiano reggiano
+      2 cucchiai di olio extravergine d'oliva
+      sale q.b.
+      pepe nero q.b.
+    steps: |
+      Tagliate le zucchine a rondelle sottili.
+      Scaldate l'olio in padella con l'aglio schiacciato e rosolate le zucchine per 10 minuti, finché sono morbide e dorate.
+      Cuocete la pasta in acqua salata e scolatela al dente, tenendo da parte un mestolo di acqua di cottura.
+      Saltate la pasta con le zucchine, il parmigiano e un po' di acqua di cottura finché diventa cremosa. Finite con il pepe.
+
+  - title: Risotto ai funghi
+    category: first_course
+    tags: [comfort]
+    servings: 2
+    prep_min: 15
+    cook_min: 25
+    difficulty: medium
+    ingredients: |
+      ## Per il risotto
+      160 g di riso carnaroli
+      300 g di funghi champignon
+      1 scalogno
+      1 l di brodo vegetale
+      100 ml di vino bianco
+      olio extravergine d'oliva q.b.
+      ## Per mantecare
+      20 g di burro
+      30 g di parmigiano reggiano
+      1 ciuffo di prezzemolo
+      sale q.b.
+    steps: |
+      ## Funghi
+      Pulite i funghi con un panno umido e tagliateli a fettine.
+      Rosolateli in padella con un filo d'olio per 5 minuti, salateli e teneteli da parte.
+      ## Risotto
+      Tritate lo scalogno e fatelo appassire in casseruola con metà del burro.
+      Tostate il riso per 2 minuti, poi sfumate con il vino bianco.
+      Aggiungete il brodo caldo un mestolo alla volta e cuocete per 18 minuti, mescolando spesso. A metà cottura unite i funghi.
+      ## Mantecatura
+      Spegnete il fuoco, mantecate con il burro rimasto e il parmigiano e lasciate riposare 2 minuti. Completate con il prezzemolo tritato.
+
+  - title: Lasagne alla bolognese
+    category: first_course
+    tags: [forno, classico, domenica]
+    servings: 6
+    prep_min: 90
+    cook_min: 40
+    difficulty: hard
+    favorite: true
+    notes: Il ragù si può preparare il giorno prima.
+    ingredients: |
+      ## Per il ragù
+      300 g di carne macinata di manzo
+      200 g di salsiccia
+      1 cipolla
+      1 carota
+      1 costa di sedano
+      700 ml di passata di pomodoro
+      100 ml di vino rosso
+      2 cucchiai di olio extravergine d'oliva
+      sale q.b.
+      ## Per la besciamella
+      1 l di latte
+      80 g di burro
+      80 g di farina 00
+      noce moscata q.b.
+      ## Per completare
+      250 g di sfoglie per lasagne
+      100 g di parmigiano reggiano
+    steps: |
+      ## Ragù
+      Tritate cipolla, carota e sedano e fateli appassire nell'olio per 10 minuti.
+      Aggiungete la carne macinata e la salsiccia sbriciolata e rosolate a fuoco vivo.
+      Sfumate con il vino rosso, unite la passata, salate e cuocete a fuoco basso per almeno 1 ora.
+      ## Besciamella
+      Sciogliete il burro, aggiungete la farina e mescolate per 2 minuti.
+      Versate il latte caldo a filo, sempre mescolando, e cuocete finché si addensa. Profumate con la noce moscata.
+      ## Montaggio
+      In una pirofila alternate strati di sfoglia, ragù, besciamella e parmigiano.
+      Cuocete in forno a 180 °C per 40 minuti e lasciate riposare 10 minuti prima di servire.
+
+  - title: Spaghetti aglio, olio e peperoncino
+    category: first_course
+    tags: [veloce]
+    servings: 2
+    prep_min: 5
+    cook_min: 12
+    difficulty: easy
+    ingredients: |
+      180 g di spaghetti
+      2 spicchi d'aglio
+      1 peperoncino
+      4 cucchiai di olio extravergine d'oliva
+      1 ciuffo di prezzemolo
+      sale q.b.
+    steps: |
+      Cuocete gli spaghetti in abbondante acqua salata.
+      Nel frattempo scaldate l'olio in padella con l'aglio a fettine e il peperoncino, senza far bruciare l'aglio.
+      Scolate la pasta al dente e saltatela nel condimento con un goccio di acqua di cottura e il prezzemolo tritato.
+
+  - title: Pasta e ceci
+    category: first_course
+    tags: [comfort, legumi]
+    servings: 4
+    prep_min: 10
+    cook_min: 30
+    difficulty: easy
+    ingredients: |
+      240 g di pasta corta
+      400 g di ceci lessati
+      1 spicchio d'aglio
+      1 rametto di rosmarino
+      2 cucchiai di concentrato di pomodoro
+      1 l di brodo vegetale
+      3 cucchiai di olio extravergine d'oliva
+      sale q.b.
+      pepe nero q.b.
+    steps: |
+      Scaldate l'olio con l'aglio e il rosmarino, poi unite il concentrato e mescolate.
+      Aggiungete i ceci e il brodo e cuocete per 10 minuti; frullate metà dei ceci per una crema più densa.
+      Unite la pasta e cuocetela nella zuppa per il tempo indicato sulla confezione, aggiungendo brodo se serve.
+      Servite con un filo d'olio a crudo e una macinata di pepe.
+
+  - title: Orecchiette con cime di rapa
+    category: first_course
+    tags: [classico, verdure]
+    servings: 4
+    prep_min: 15
+    cook_min: 15
+    difficulty: medium
+    ingredients: |
+      320 g di orecchiette
+      1 kg di cime di rapa
+      2 spicchi d'aglio
+      4 filetti di acciuga
+      1 peperoncino
+      4 cucchiai di olio extravergine d'oliva
+      sale q.b.
+    steps: |
+      Pulite le cime di rapa tenendo le foglie tenere e le cimette.
+      Cuocete le cime in acqua salata per 5 minuti, poi aggiungete le orecchiette nella stessa pentola.
+      In una padella scaldate l'olio con l'aglio, il peperoncino e le acciughe finché si sciolgono.
+      Scolate pasta e verdure e saltatele nel condimento per 2 minuti.
+
+  - title: Pollo al limone
+    category: main_course
+    tags: [veloce, leggero]
+    servings: 2
+    prep_min: 10
+    cook_min: 15
+    difficulty: easy
+    ingredients: |
+      400 g di petto di pollo
+      1 limone
+      2 cucchiai di farina 00
+      20 g di burro
+      1 cucchiaio di olio extravergine d'oliva
+      1 ciuffo di prezzemolo
+      sale q.b.
+    steps: |
+      Tagliate il pollo a fettine sottili e passatele nella farina.
+      Rosolate il pollo in padella con olio e burro, 3 minuti per lato.
+      Aggiungete il succo e la scorza grattugiata del limone e lasciate addensare il fondo per 2 minuti.
+      Completate con il prezzemolo tritato e servite subito.
+
+  - title: Polpette al sugo
+    category: main_course
+    tags: [comfort, classico]
+    servings: 4
+    prep_min: 25
+    cook_min: 30
+    difficulty: medium
+    ingredients: |
+      ## Per le polpette
+      400 g di carne macinata mista
+      1 uovo
+      50 g di pangrattato
+      40 g di parmigiano reggiano
+      1 ciuffo di prezzemolo
+      sale q.b.
+      ## Per il sugo
+      700 ml di passata di pomodoro
+      1/2 cipolla
+      2 cucchiai di olio extravergine d'oliva
+      5 foglie di basilico
+    steps: |
+      ## Polpette
+      Mescolate la carne con l'uovo, il pangrattato, il parmigiano, il prezzemolo tritato e un pizzico di sale.
+      Formate delle polpette grandi come una noce.
+      ## Sugo
+      Fate appassire la cipolla tritata nell'olio, aggiungete la passata e cuocete per 10 minuti.
+      Adagiate le polpette nel sugo e cuocete a fuoco basso con il coperchio per 20 minuti, girandole a metà cottura.
+      Completate con il basilico spezzettato.
+
+  - title: Orata al forno con patate
+    category: main_course
+    tags: [pesce, forno]
+    servings: 2
+    prep_min: 15
+    cook_min: 35
+    difficulty: medium
+    ingredients: |
+      ## Per il pesce
+      2 orate
+      1 limone
+      2 spicchi d'aglio
+      1 ciuffo di prezzemolo
+      ## Per le patate
+      500 g di patate
+      1 rametto di rosmarino
+      3 cucchiai di olio extravergine d'oliva
+      sale q.b.
+    steps: |
+      ## Patate
+      Tagliate le patate a spicchi sottili e conditele con olio, rosmarino e sale.
+      Disponetele in una teglia e cuocete in forno a 200 °C per 15 minuti.
+      ## Pesce
+      Farcite le orate pulite con fettine di limone, aglio e prezzemolo.
+      Adagiate le orate sulle patate e proseguite la cottura per 20 minuti.
+
+  - title: Frittata di zucchine
+    category: main_course
+    tags: [veloce, vegetariano]
+    servings: 2
+    prep_min: 10
+    cook_min: 15
+    difficulty: easy
+    ingredients: |
+      4 uova
+      2 zucchine
+      30 g di parmigiano reggiano
+      1/2 cipolla
+      2 cucchiai di olio extravergine d'oliva
+      sale q.b.
+      pepe nero q.b.
+    steps: |
+      Affettate la cipolla e le zucchine e cuocetele in padella con l'olio per 8 minuti.
+      Sbattete le uova con il parmigiano, il sale e il pepe.
+      Versate le uova sulle verdure e cuocete a fuoco basso con il coperchio per 6 minuti.
+      Girate la frittata aiutandovi con un piatto e cuocete ancora 2 minuti.
+
+  - title: Salmone in crosta di pistacchi
+    category: main_course
+    tags: [pesce, forno, veloce]
+    servings: 2
+    prep_min: 10
+    cook_min: 15
+    difficulty: easy
+    to_try: true
+    ingredients: |
+      400 g di salmone
+      40 g di pistacchi
+      20 g di pangrattato
+      1/2 limone
+      2 cucchiai di olio extravergine d'oliva
+      sale q.b.
+    steps: |
+      Tritate i pistacchi con il pangrattato e la scorza del limone.
+      Spennellate il salmone con l'olio, salatelo e premete sopra la panatura.
+      Cuocete in forno a 200 °C per 12-15 minuti.
+
+  - title: Parmigiana di melanzane
+    category: single_course
+    tags: [forno, vegetariano, estate]
+    servings: 4
+    prep_min: 40
+    cook_min: 40
+    difficulty: hard
+    ingredients: |
+      ## Per il sugo
+      700 ml di passata di pomodoro
+      1 spicchio d'aglio
+      2 cucchiai di olio extravergine d'oliva
+      5 foglie di basilico
+      ## Per la parmigiana
+      3 melanzane
+      250 g di mozzarella
+      80 g di parmigiano reggiano
+      olio di semi q.b.
+      sale q.b.
+    steps: |
+      ## Melanzane
+      Tagliate le melanzane a fette di mezzo centimetro, salatele e lasciatele riposare 30 minuti.
+      Asciugatele e friggetele in olio di semi caldo, poche fette alla volta.
+      ## Sugo
+      Cuocete la passata con l'olio, l'aglio e il basilico per 15 minuti.
+      ## Montaggio
+      In una pirofila alternate sugo, melanzane, mozzarella a dadini e parmigiano.
+      Cuocete in forno a 180 °C per 40 minuti e lasciate intiepidire prima di tagliare.
+
+  - title: Insalata di farro con verdure
+    category: single_course
+    tags: [estate, vegetariano]
+    servings: 4
+    prep_min: 15
+    cook_min: 30
+    difficulty: easy
+    notes: Si conserva in frigorifero fino al giorno dopo.
+    ingredients: |
+      300 g di farro perlato
+      250 g di pomodorini
+      1 cetriolo
+      150 g di feta
+      50 g di olive
+      1 limone
+      4 cucchiai di olio extravergine d'oliva
+      sale q.b.
+    steps: |
+      Cuocete il farro in acqua salata per 25-30 minuti, scolatelo e lasciatelo raffreddare.
+      Tagliate i pomodorini a metà e il cetriolo a dadini; sbriciolate la feta.
+      Condite tutto con olio, succo di limone e sale, unite le olive e mescolate.
+
+  - title: Torta salata ricotta e spinaci
+    category: single_course
+    tags: [forno, vegetariano]
+    servings: 6
+    prep_min: 20
+    cook_min: 35
+    difficulty: medium
+    ingredients: |
+      ## Per la base
+      1 rotolo di pasta sfoglia
+      ## Per il ripieno
+      500 g di spinaci
+      250 g di ricotta
+      2 uova
+      50 g di parmigiano reggiano
+      noce moscata q.b.
+      sale q.b.
+    steps: |
+      ## Ripieno
+      Lessate gli spinaci per 3 minuti, strizzateli bene e tritateli.
+      Mescolate la ricotta con le uova, il parmigiano, gli spinaci, la noce moscata e il sale.
+      ## Cottura
+      Stendete la sfoglia in una tortiera, bucherellate il fondo e versate il ripieno.
+      Cuocete in forno a 190 °C per 35 minuti, finché la superficie è dorata.
+
+  - title: Bruschette al pomodoro
+    category: appetizer
+    tags: [veloce, estate]
+    servings: 4
+    prep_min: 15
+    cook_min: 5
+    difficulty: easy
+    ingredients: |
+      8 fette di pane
+      4 pomodori
+      1 spicchio d'aglio
+      5 foglie di basilico
+      3 cucchiai di olio extravergine d'oliva
+      origano q.b.
+      sale q.b.
+    steps: |
+      Tagliate i pomodori a dadini e conditeli con olio, sale, origano e basilico spezzettato.
+      Tostate il pane in forno o sulla griglia per 5 minuti.
+      Strofinate l'aglio sul pane caldo e distribuite sopra i pomodori.
+
+  - title: Patate al forno con rosmarino
+    category: side_dish
+    tags: [forno]
+    servings: 4
+    prep_min: 10
+    cook_min: 40
+    difficulty: easy
+    ingredients: |
+      800 g di patate
+      2 rametti di rosmarino
+      2 spicchi d'aglio
+      4 cucchiai di olio extravergine d'oliva
+      sale q.b.
+    steps: |
+      Sbucciate le patate e tagliatele a cubetti regolari.
+      Conditele in una teglia con olio, aglio in camicia, rosmarino e sale.
+      Cuocete in forno a 200 °C per 40 minuti, girandole a metà cottura.
+
+  - title: Caponata di melanzane
+    category: side_dish
+    tags: [estate, verdure]
+    servings: 4
+    prep_min: 20
+    cook_min: 30
+    difficulty: medium
+    to_try: true
+    ingredients: |
+      2 melanzane
+      1 cipolla rossa
+      2 coste di sedano
+      300 g di pomodorini
+      30 g di capperi
+      50 g di olive
+      30 g di zucchero
+      50 ml di aceto di vino
+      olio extravergine d'oliva q.b.
+      sale q.b.
+    steps: |
+      Tagliate le melanzane a cubetti, doratele in padella con l'olio e tenetele da parte.
+      Nella stessa padella fate appassire la cipolla e il sedano a pezzetti, poi unite i pomodorini, i capperi e le olive.
+      Aggiungete le melanzane, lo zucchero e l'aceto e cuocete per 10 minuti, finché il sugo si addensa.
+      Lasciate riposare: è più buona tiepida o il giorno dopo.
+
+  - title: Tiramisù
+    category: dessert
+    tags: [senza cottura]
+    servings: 6
+    prep_min: 30
+    difficulty: medium
+    notes: Lasciatelo in frigorifero almeno 4 ore prima di servirlo.
+    ingredients: |
+      ## Per la crema
+      4 uova
+      100 g di zucchero
+      500 g di mascarpone
+      ## Per comporre
+      300 g di savoiardi
+      300 ml di caffè
+      cacao amaro q.b.
+    steps: |
+      ## Crema
+      Montate i tuorli con lo zucchero finché sono chiari e spumosi, poi incorporate il mascarpone.
+      Montate gli albumi a neve ferma e uniteli alla crema mescolando dal basso verso l'alto.
+      ## Composizione
+      Inzuppate velocemente i savoiardi nel caffè freddo e disponeteli in una pirofila.
+      Alternate strati di savoiardi e crema, finendo con la crema, e spolverate di cacao.
+
+# The plan. A meal is one of: {recipe: <title>} (optional `guests`: names, added to the
+# household; `extra_servings`: servings cooked beyond the people, for leftovers;
+# `rating`: the 👍/👎 of its card, with optional details), {leftovers_of: <meal>} (a meal
+# of the same week, `<day> <meal>`), {kind: out} or {kind: free}. Missing meals stay empty.
+plan:
+  past_week:
+    monday:
+      lunch: {recipe: Pasta e zucchine, rating: {verdict: liked, stars: 5, effort: easy}}
+      dinner: {recipe: Pollo al limone}
+    tuesday:
+      lunch: {recipe: Insalata di farro con verdure}
+      dinner: {recipe: Polpette al sugo, extra_servings: 1, rating: {verdict: liked, stars: 4}}
+    wednesday:
+      lunch: {leftovers_of: tuesday dinner}
+      dinner: {recipe: Frittata di zucchine}
+    thursday:
+      lunch: {recipe: "Spaghetti aglio, olio e peperoncino"}
+      dinner:
+        recipe: Orata al forno con patate
+        guests: [Giulia, Marco]
+        rating: {verdict: liked, stars: 4, effort: right}
+    friday:
+      lunch: {recipe: Pasta e ceci}
+      dinner: {kind: out}
+    saturday:
+      lunch: {kind: free}
+      dinner: {recipe: Parmigiana di melanzane, rating: {verdict: disliked, effort: too_complex}}
+    sunday:
+      lunch:
+        recipe: Lasagne alla bolognese
+        guests: [Giulia, Marco, Anna]
+        rating: {verdict: liked, stars: 5, effort: right, make_again: true}
+      dinner: {recipe: Bruschette al pomodoro}
+  current_week:
+    monday:
+      lunch: {recipe: "Spaghetti aglio, olio e peperoncino"}
+      dinner: {recipe: Risotto ai funghi}
+    tuesday:
+      lunch: {recipe: Pasta e zucchine}
+      dinner: {recipe: Orata al forno con patate}
+    wednesday:
+      lunch: {recipe: Insalata di farro con verdure}
+      dinner: {recipe: Polpette al sugo}
+    thursday:
+      lunch: {recipe: Bruschette al pomodoro}
+      dinner: {recipe: Torta salata ricotta e spinaci}
+    friday:
+      lunch: {recipe: Pasta e ceci}
+      dinner: {recipe: Pollo al limone}
+    saturday:
+      lunch: {recipe: Orecchiette con cime di rapa}
+      dinner: {recipe: Lasagne alla bolognese}
+    sunday:
+      lunch: {recipe: Frittata di zucchine}
+      dinner: {recipe: Parmigiana di melanzane}
+
+# The pantry, "already started": the typical stocks confirmed from the proposal (a "ce
+# l'ho" on the day before the past week) and two shoppings. `quantity` is optional (a
+# fresh product without it is "in casa"); `stock: true` marks the product as a stock.
+pantry:
+  stocks_day: -8
+  stocks: [salt, black_pepper, coffee, sugar]
+  purchases:
+    - {day: -8, product: olive_oil, quantity: {amount: 1000, unit: ml}, stock: true}
+    - {day: -8, product: spaghetti, quantity: {amount: 1000, unit: g}}
+    - {day: -8, product: penne, quantity: {amount: 500, unit: g}}
+    - {day: -8, product: pasta, quantity: {amount: 1000, unit: g}}
+    - {day: -8, product: rice, quantity: {amount: 1000, unit: g}}
+    - {day: -8, product: spelt, quantity: {amount: 500, unit: g}}
+    - {day: -8, product: chickpeas, quantity: {amount: 800, unit: g}}
+    - {day: -8, product: tomato_passata, quantity: {amount: 2100, unit: ml}}
+    - {day: -8, product: parmigiano_reggiano, quantity: {amount: 400, unit: g}}
+    - {day: -8, product: flour, quantity: {amount: 1000, unit: g}}
+    - {day: -8, product: butter, quantity: {amount: 250, unit: g}}
+    - {day: -8, product: milk, quantity: {amount: 1000, unit: ml}}
+    - {day: -8, product: breadcrumbs, quantity: {amount: 500, unit: g}}
+    - {day: -8, product: vegetable_broth, quantity: {amount: 2000, unit: ml}}
+    - {day: -8, product: potato, quantity: {amount: 1500, unit: g}}
+    - {day: -8, product: onion}
+    - {day: -8, product: garlic}
+    - {day: -8, product: lemon}
+    - {day: -8, product: parsley}
+    - {day: -8, product: egg, quantity: {amount: 6, unit: piece}}
+    - {day: -8, product: zucchini, quantity: {amount: 4, unit: piece}}
+    - {day: -1, product: zucchini, quantity: {amount: 4, unit: piece}}
+    - {day: -1, product: egg, quantity: {amount: 6, unit: piece}}
+    - {day: -1, product: tomato, quantity: {amount: 4, unit: piece}}
+    - {day: -1, product: basil}
+    - {day: -1, product: mozzarella, quantity: {amount: 250, unit: g}, expires_in: 3}
