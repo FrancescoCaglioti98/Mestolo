@@ -15,6 +15,7 @@ from app.domain.pantry_uses import (
     horizon_needs,
     join_uses,
     meal_uses,
+    next_day_needs,
     past_dose_certainty,
     tab_of,
     text_product,
@@ -116,6 +117,21 @@ def test_horizon_needs_sum_the_meals_from_today_to_sunday() -> None:
         meal(MON + dt.timedelta(days=7), slot_id=5),  # next week
     ]
     assert horizon_needs(meals, TUE, get_catalog()) == {"rice": pytest.approx(400.0), "salt": None}
+
+
+def test_next_day_needs_are_the_meals_of_today_and_tomorrow_even_in_the_next_week() -> None:
+    sunday = MON + dt.timedelta(days=6)
+    next_monday = MON + dt.timedelta(days=7)
+    meals = [
+        meal(sunday, slot_id=1),  # today: needed
+        meal(sunday, slot_id=2, cooked=True),  # cooked already: not needed
+        meal(next_monday, ParsedLine("sale q.b.", None, None, "salt"), slot_id=3),  # tomorrow
+        meal(next_monday, slot_id=4, skipped=True),
+        meal(next_monday + dt.timedelta(days=1), slot_id=5),  # the day after tomorrow
+        meal(sunday, slot_id=6, kind="leftover"),
+    ]
+    needs = next_day_needs(meals, sunday, get_catalog())
+    assert needs == {"rice": pytest.approx(400.0), "salt": None}
 
 
 def test_products_of_the_catalog_and_of_text() -> None:
