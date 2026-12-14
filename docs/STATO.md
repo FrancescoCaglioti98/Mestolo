@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-14 · FIX-14 mergiato; ondata 8 in corso (T25, T32, T43, T52)
+Ultimo aggiornamento: 2026-12-14 · ondata 8 mergiata (T25, T32, T43, T52); verifica dell'ondata 8 in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -35,7 +35,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T25 | Proponimi: API e UI | 8 | T24, T21, T23 | mergiato | `task/T25-proponimi` | merge `b45abc2`: `make lint test e2e` verdi sul branch e su `main` (pytest 1453, Vitest 234, E2E 46 + 2 saltati motivati); E2E e flow_check passo 4 con Proponimi; pianificazione 4 tocchi. Vedi `docs/pr/T25.md` |
 | T32 | Codice a barre | 8 | T31 | mergiato | `task/T32-codice-a-barre` | merge `640cc59`: `make lint test e2e` verdi sul branch e su `main` (pytest 1437, Vitest 231, E2E 43 + 1 saltato motivato); OFF verificato **solo con dati finti**; fotocamera dal vivo non provata (solo lettura da foto). Vedi `docs/pr/T32.md` |
 | T43 | Bring! | 8 | T41 | mergiato | `task/T43-bring` | merge `241872a`: `make lint test e2e` verdi sul branch e su `main` (pytest 1488, Vitest 243, E2E 47 + 2 saltati motivati); E2E e flow_check passo 13; Bring! verificato **solo con dati finti**; dipendenza `bring-api==1.1.2`. Vedi `docs/pr/T43.md` |
-| T52 | Modalità cottura | 8 | T11, T08, T50 | consegnato | `task/T52-cottura` | migrazione **0005** (`cooking_session`, da rinumerare se un'altra 0005 entra prima); nuova decisione **D13** (porzioni cucinate → porzioni del pasto, da confermare); `docs/pr/T52.md` |
+| T52 | Modalità cottura | 8 | T11, T08, T50 | mergiato | `task/T52-cottura` | merge `99ed91d`: `make lint test e2e` verdi sul branch e su `main` (pytest 1517, Vitest 272, E2E 50 + 2 saltati motivati); migrazione 0005 `cooking_session`; E2E e flow_check passo 10; D13 aggiunta in §0 (da confermare). Vedi `docs/pr/T52.md` |
 | T51 | Home "Oggi" | 9 | T50, T41, T31 | da fare | | |
 | T53 | Dati di esempio | 9 | T25, T41, T50 | da fare | | |
 | T60 | Settimana tipo e rifinitura | 10 | tutti gli altri task | da fare | | |
