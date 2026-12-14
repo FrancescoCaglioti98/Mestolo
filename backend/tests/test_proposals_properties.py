@@ -1,8 +1,9 @@
 """Proponimi over random weeks (PIANO.md §4.5, §6): Hypothesis properties.
 
 Any week (kinds, recipes, drafts), any "today" around it, any cookbook and wishes:
-proposals only on empty slots from today on, one each; deterministic with the seed;
-only positive reasons; "cambia" never proposes a recipe rejected in the round.
+proposals only on empty slots from today on, one each, and only recipes of the
+proposable categories (D14); deterministic with the seed; only positive reasons;
+"cambia" never proposes a recipe rejected in the round.
 Deterministic (``derandomize``, no example database), like the pantry properties.
 """
 
@@ -15,6 +16,7 @@ from hypothesis import strategies as st
 
 from app.domain.proposals import (
     MAX_REASONS,
+    PROPOSABLE_CATEGORIES,
     Candidate,
     IngredientToUse,
     Meal,
@@ -29,6 +31,7 @@ from app.domain.proposals import (
     is_proposable,
     propose_week,
 )
+from app.domain.recipes import RECIPE_CATEGORIES
 
 PROPERTY_SETTINGS = settings(max_examples=200, derandomize=True, database=None, deadline=None)
 MONDAY = date(2026, 12, 14)
@@ -66,7 +69,7 @@ def candidates(draw: st.DrawFn) -> tuple[Candidate, ...]:
         Candidate(
             recipe_id=recipe_id,
             title=" ".join(draw(st.lists(WORDS, max_size=3))),
-            category=draw(st.sampled_from(["primo", "secondo", "piatto unico"])),
+            category=draw(st.sampled_from(RECIPE_CATEGORIES)),
             tags=tuple(draw(st.lists(WORDS, max_size=2))),
             total_min=draw(st.none() | st.integers(5, 120)),
             is_favorite=draw(st.booleans()),
@@ -127,13 +130,19 @@ def test_proposals_only_on_empty_slots_from_today_one_each(week: Week) -> None:
     by_id = {s.slot_id: s for s in week.slots}
     proposed = [p.slot_id for p in result]
     allowed = [s.slot_id for s in week.slots if s.kind == "empty" and s.on >= week.today]
+    proposable = _proposable_ids(week.candidates)
     assert len(proposed) == len(set(proposed))
-    assert set(proposed) == (set(allowed) if week.candidates else set())
+    assert set(proposed) == (set(allowed) if proposable else set())
     for proposal in result:
         slot = by_id[proposal.slot_id]
         assert slot.kind == "empty"
         assert slot.on >= week.today
-        assert proposal.recipe_id in {c.recipe_id for c in week.candidates}
+        assert proposal.recipe_id in proposable
+
+
+def _proposable_ids(candidates: tuple[Candidate, ...]) -> set[int]:
+    """D14 (a): only primo, secondo, piatto unico and altro can be a draft."""
+    return {c.recipe_id for c in candidates if c.category in PROPOSABLE_CATEGORIES}
 
 
 @PROPERTY_SETTINGS
@@ -194,7 +203,7 @@ def test_change_never_proposes_a_rejected_recipe(week: Week) -> None:
         if slot.draft_recipe_id is not None:
             rejected.add(slot.draft_recipe_id)
         assert set(result.rejected) == rejected
-        left = {c.recipe_id for c in week.candidates} - rejected
+        left = _proposable_ids(week.candidates) - rejected
         if result.proposal is None:
             assert result.outcome == "no_other_proposal"
             assert not left
