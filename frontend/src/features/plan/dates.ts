@@ -65,8 +65,13 @@ export function formatWeek(monday: string, language: string): string {
   // Not `formatRange`: its output differs between ICU versions ("01–07 marzo", years
   // repeated across New Year).
   if (start.getMonth() === end.getMonth()) {
+    // The day of the end date becomes "14–20" wherever the language puts it:
+    // "14–20 dicembre", "December 14–20".
     const day = new Intl.NumberFormat(language).format(start.getDate());
-    return `${day}–${dayMonth.format(end)}`;
+    return dayMonth
+      .formatToParts(end)
+      .map((part) => (part.type === 'day' ? `${day}–${part.value}` : part.value))
+      .join('');
   }
   return `${dayMonth.format(start)} – ${dayMonth.format(end)}`;
 }

@@ -35,5 +35,8 @@ describe('plan dates', () => {
   it('names a week as a range', () => {
     expect(formatWeek('2026-12-14', 'it')).toBe('14–20 dicembre');
     expect(formatWeek('2026-12-28', 'it')).toBe('28 dicembre – 3 gennaio');
+    // English puts the month first: never "14–December 20".
+    expect(formatWeek('2026-12-14', 'en')).toBe('December 14–20');
+    expect(formatWeek('2026-12-28', 'en')).toBe('December 28 – January 3');
   });
 });
