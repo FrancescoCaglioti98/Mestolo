@@ -18,15 +18,23 @@ function portFromEnv(name: string, fallback: number): number {
 
 export const E2E_PORT = portFromEnv('MESTOLO_E2E_PORT', 8765);
 export const FIXTURE_PORT = portFromEnv('MESTOLO_E2E_FIXTURE_PORT', 8766);
+/**
+ * Second app server, with the Bring! credentials and the fake Bring! client (T43,
+ * `MESTOLO_BRING_CLIENT=fake`): its own empty database. Default `MESTOLO_E2E_PORT + 2`,
+ * so the port blocks of CLAUDE.md (18s00–18s04) need no new variable.
+ */
+export const BRING_E2E_PORT = portFromEnv('MESTOLO_E2E_BRING_PORT', E2E_PORT + 2);
 
 /** The app under test: the backend serving the compiled SPA and `/api`. */
 export const APP_URL = `http://127.0.0.1:${E2E_PORT}`;
 /** Static server of the hand-written fixture pages (`backend/tests/fixtures/pages/`). */
 export const FIXTURE_URL = `http://127.0.0.1:${FIXTURE_PORT}`;
+/** The app with the fake Bring! account (`e2e/bring.spec.ts`). */
+export const BRING_APP_URL = `http://127.0.0.1:${BRING_E2E_PORT}`;
 
 /** Origins the browser may reach; every other request is aborted (see `test.ts`). */
 export const ALLOWED_ORIGINS: ReadonlySet<string> = new Set(
-  [E2E_PORT, FIXTURE_PORT].flatMap((port) => [
+  [E2E_PORT, FIXTURE_PORT, BRING_E2E_PORT].flatMap((port) => [
     `http://127.0.0.1:${port}`,
     `http://localhost:${port}`,
     `ws://127.0.0.1:${port}`,
@@ -34,7 +42,7 @@ export const ALLOWED_ORIGINS: ReadonlySet<string> = new Set(
   ]),
 );
 
-/** True if the browser is allowed to load `url` (only the two local E2E servers). */
+/** True if the browser is allowed to load `url` (only the local E2E servers). */
 export function isAllowedUrl(url: string): boolean {
   let parsed: URL;
   try {

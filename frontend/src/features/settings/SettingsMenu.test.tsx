@@ -9,6 +9,10 @@ import { queryKeys } from '../../lib/queryKeys';
 import type { Settings } from './api';
 import { SettingsMenu } from './SettingsMenu';
 
+const BRING_LISTS = [
+  { id: 'list-home', name: 'Casa' },
+  { id: 'list-work', name: 'Ufficio' },
+];
 const SAVED: Settings = { household_size: 2, language: 'it', bring_list: null, bring_available: false };
 
 function json(body: unknown, status = 200) {
@@ -19,10 +23,19 @@ function json(body: unknown, status = 200) {
  * A fake backend for `/api/settings` that keeps what PATCH sends. `failPatch` answers
  * 400 to every PATCH. Returns the PATCH bodies received.
  */
-function fakeBackend(initial: Settings, { failPatch = false } = {}) {
+function fakeBackend(
+  initial: Settings,
+  { failPatch = false, bringLists = BRING_LISTS as typeof BRING_LISTS | 'unreachable' } = {},
+) {
   let current = { ...initial };
   const patches: unknown[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (String(input) === '/api/bring/lists') {
+      if (bringLists === 'unreachable') {
+        return json({ detail: { code: 'bring_failed', params: { reason: 'network' } } }, 502);
+      }
+      return json({ lists: bringLists });
+    }
     expect(String(input)).toBe('/api/settings');
     if (init?.method === 'PATCH') {
       const body = JSON.parse(String(init.body)) as Partial<Settings>;
@@ -119,18 +132,24 @@ describe('SettingsMenu', () => {
     expect(within(sheet).getByRole('button', { name: 'Italiano' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('shows the Bring! list only with credentials and saves it when leaving the field', async () => {
-    const patches = fakeBackend({ ...SAVED, bring_available: true });
+  it('shows the Bring! lists of the account only with credentials and saves the one tapped', async () => {
+    const patches = fakeBackend({ ...SAVED, bring_available: true, bring_list: 'casa' });
     const { user, open } = renderMenu();
     const sheet = await open();
-    const field = within(sheet).getByLabelText('Lista di Bring!');
-    expect(field).toHaveValue('');
-    await user.type(field, '  Casa ');
-    await user.tab();
-    await waitFor(() => expect(patches).toEqual([{ bring_list: 'Casa' }]));
-    // Leaving the field again without changes saves nothing.
-    await user.click(field);
-    await user.tab();
-    expect(patches).toHaveLength(1);
+    const lists = within(sheet).getByRole('group', { name: 'Lista di Bring!' });
+    // A name typed before T43 still points to its list.
+    expect(await within(lists).findByRole('button', { name: 'Casa' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(lists).getByRole('button', { name: 'Ufficio' }));
+    await waitFor(() => expect(patches).toEqual([{ bring_list: 'list-work' }]));
+    expect(within(lists).getByRole('button', { name: 'Ufficio' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('says when Bring! cannot be reached and the other settings keep working', async () => {
+    const patches = fakeBackend({ ...SAVED, bring_available: true }, { bringLists: 'unreachable' });
+    const { user, open } = renderMenu();
+    const sheet = await open();
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(/^Bring! non risponde/);
+    await user.click(within(sheet).getByRole('button', { name: 'English' }));
+    await waitFor(() => expect(patches).toEqual([{ language: 'en' }]));
   });
 });

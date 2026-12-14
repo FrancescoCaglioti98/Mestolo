@@ -1,0 +1,21 @@
+{
+  "send": {
+    "action": "Invia a Bring!",
+    "oneWay": "Ciò che spunti in Bring! non torna in Mestolo: per aggiornare la dispensa usa «Ho fatto la spesa».",
+    "done_one": "{{count}} voce inviata a Bring! ({{list}})",
+    "done_other": "{{count}} voci inviate a Bring! ({{list}})"
+  },
+  "errors": {
+    "generic": "Invio a Bring! non riuscito. La lista in Mestolo non è cambiata.",
+    "bring_failed": {
+      "network": "Bring! non risponde: controlla la connessione e riprova. La lista in Mestolo non è cambiata.",
+      "auth": "Bring! ha rifiutato l'accesso: controlla BRING_EMAIL e BRING_PASSWORD sul server. La lista in Mestolo non è cambiata.",
+      "response": "Bring! ha risposto in modo inatteso: riprova più tardi. La lista in Mestolo non è cambiata."
+    },
+    "bring_not_configured": "Bring! non è configurato sul server.",
+    "bring_list_not_chosen": "Scegli la lista di Bring! nelle impostazioni.",
+    "bring_list_not_found": "La lista di Bring! scelta non c'è più: scegline un'altra nelle impostazioni.",
+    "bring_no_lists": "L'account di Bring! non ha liste: creane una in Bring!.",
+    "shopping_list_changed": "La lista è cambiata nel frattempo: controllala e invia di nuovo."
+  }
+}

@@ -110,5 +110,6 @@
     "aisle_not_found": "Reparto sconosciuto.",
     "aisle_order_invalid": "Ordine dei reparti non valido.",
     "bulk_purchase_disabled": "\"Ho fatto la spesa\" non è attivo."
-  }
+  },
+  "offline": "Sei offline: le modifiche non sono disponibili."
 }

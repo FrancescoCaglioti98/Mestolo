@@ -14,6 +14,7 @@ dependencies = [
     "pillow==13.0.0",
     "recipe-scrapers==15.14.0",
     "beautifulsoup4==4.15.0",
+    "bring-api==1.1.2",
 ]
 
 [dependency-groups]

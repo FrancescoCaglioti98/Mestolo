@@ -10,7 +10,12 @@ Standard library only. It:
    ``MESTOLO_STATIC_DIR=frontend/dist``: FastAPI serves ``/api`` and the compiled SPA, with
    the fallback to ``index.html`` for deep links (``app/spa.py``), exactly as in the image;
    outgoing HTTP is pointed at a dead proxy (only ``127.0.0.1``/``localhost`` are reachable);
-4. on SIGTERM/SIGINT (or if uvicorn exits) stops it and removes the data folder.
+4. before it, runs a second backend for Bring! (T43) on ``127.0.0.1:$MESTOLO_E2E_BRING_PORT``
+   (default ``MESTOLO_E2E_PORT + 2``) with its own data folder, fake credentials and the
+   fake client (``MESTOLO_BRING_CLIENT=fake``): the main backend has no credentials, as a
+   fresh install, and the real Bring! is never called; the main backend starts only when
+   this one answers, so Playwright (which waits for the main one) finds both ready;
+5. on SIGTERM/SIGINT (or if uvicorn exits) stops them and removes the data folders.
 """
 
 from __future__ import annotations
@@ -22,6 +27,8 @@ import signal
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from types import FrameType
 
@@ -39,6 +46,12 @@ DEAD_PROXY = "http://127.0.0.1:9"
 # Secrets that may be set in the developer's shell (PIANO.md §7): never passed to the E2E
 # backend (Bring! is tested with a fake client, T43).
 SECRET_ENVIRONMENT = ("BRING_EMAIL", "BRING_PASSWORD")
+# The Bring! backend: fake credentials (never a real account) and the fake client.
+FAKE_BRING_ENVIRONMENT = {
+    "BRING_EMAIL": "e2e@example.invalid",
+    "BRING_PASSWORD": "e2e-fake-password",
+    "MESTOLO_BRING_CLIENT": "fake",
+}
 
 
 def _port(name: str, default: str) -> str:
@@ -85,6 +98,24 @@ def backend_env(
     return env
 
 
+def _wait_for_health(port: str, proc: subprocess.Popen[bytes], seconds: float = 120) -> None:
+    """Wait until the backend on ``port`` answers ``/api/health`` (exit if it dies or hangs)."""
+    deadline = time.monotonic() + seconds
+    url = f"http://127.0.0.1:{port}/api/health"
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # no proxy for loopback
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            sys.exit(f"[e2e] the backend on port {port} exited with code {proc.returncode}")
+        try:
+            with opener.open(url, timeout=2) as resp:
+                if resp.status == 200:
+                    return
+        except (urllib.error.URLError, OSError):
+            pass
+        time.sleep(0.2)
+    sys.exit(f"[e2e] the backend on port {port} did not answer in {seconds:.0f} s")
+
+
 def _start(cmd: list[str], cwd: Path, env: dict[str, str]) -> subprocess.Popen[bytes]:
     # A new session per server, so that stopping it also stops its children (uv → uvicorn).
     return subprocess.Popen(cmd, cwd=cwd, env=env, start_new_session=True)
@@ -108,7 +139,9 @@ def _stop(procs: list[subprocess.Popen[bytes]]) -> None:
 def main(argv: list[str]) -> int:
     port = _port("MESTOLO_E2E_PORT", DEFAULT_E2E_PORT)
     fixture_port = _port("MESTOLO_E2E_FIXTURE_PORT", DEFAULT_FIXTURE_PORT)
+    bring_port = _port("MESTOLO_E2E_BRING_PORT", str(int(port) + 2))
     data_dir = Path(os.environ.get("MESTOLO_E2E_DATA_DIR") or DEFAULT_DATA_DIR).resolve()
+    bring_data_dir = data_dir.with_name(data_dir.name + "-bring")
 
     if "--no-build" not in argv:
         print("[e2e] building the SPA (npm run build)", flush=True)
@@ -117,15 +150,31 @@ def main(argv: list[str]) -> int:
         sys.exit(f"[e2e] {DIST / 'index.html'} is missing: build the frontend first")
 
     prepare_data_dir(data_dir)
-    print(f"[e2e] data dir {data_dir} (recreated)", flush=True)
-    print(f"[e2e] serving SPA + /api on http://127.0.0.1:{port}", flush=True)
+    prepare_data_dir(bring_data_dir)
+    print(f"[e2e] data dirs {data_dir}, {bring_data_dir} (recreated)", flush=True)
 
-    backend_cmd = ["uv", "run", "--locked", "uvicorn", "app.main:app", "--host", "127.0.0.1"]
-    backend_cmd += ["--port", port, "--log-level", "warning"]
+    def backend_cmd(on_port: str) -> list[str]:
+        cmd = ["uv", "run", "--locked", "uvicorn", "app.main:app", "--host", "127.0.0.1"]
+        return [*cmd, "--port", on_port, "--log-level", "warning"]
+
     env = backend_env(
         dict(os.environ), data_dir=data_dir, static_dir=DIST, fixture_port=fixture_port
     )
-    servers = {"backend": _start(backend_cmd, BACKEND, env)}
+    bring_env = {
+        **backend_env(
+            dict(os.environ), data_dir=bring_data_dir, static_dir=DIST, fixture_port=fixture_port
+        ),
+        **FAKE_BRING_ENVIRONMENT,
+    }
+    print(f"[e2e] Bring! (fake) backend on http://127.0.0.1:{bring_port}", flush=True)
+    servers = {"bring backend": _start(backend_cmd(bring_port), BACKEND, bring_env)}
+    try:
+        _wait_for_health(bring_port, servers["bring backend"])
+    except SystemExit:
+        _stop(list(servers.values()))
+        raise
+    print(f"[e2e] serving SPA + /api on http://127.0.0.1:{port}", flush=True)
+    servers["backend"] = _start(backend_cmd(port), BACKEND, env)
     stopping = False
 
     def on_signal(_signum: int, _frame: FrameType | None) -> None:
@@ -146,6 +195,7 @@ def main(argv: list[str]) -> int:
     finally:
         _stop(list(servers.values()))
         shutil.rmtree(data_dir, ignore_errors=True)
+        shutil.rmtree(bring_data_dir, ignore_errors=True)
     return code
 
 
