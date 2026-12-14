@@ -13,7 +13,11 @@ import { apiGet, apiSend } from '../../lib/api';
 import { invalidateKitchen, queryKeys } from '../../lib/queryKeys';
 import { localToday } from '../../lib/today';
 import type {
+  AcceptDraftsResult,
+  ChangeDraftResult,
+  DiscardDraftsResult,
   LeftoversResult,
+  ProposeResult,
   PastWeek,
   RepeatResult,
   Slot,
@@ -198,9 +202,11 @@ export function useMoveMeal() {
     mutationKey: planMutationKey,
     scope: PLAN_SCOPE,
     mutationFn: async ({ source, target, household }: { source: Slot; target: Slot; household: number }) => {
-      if (source.recipe === null) throw new Error('only a meal with a recipe can be moved');
+      // A meal, or a Proponimi draft: dragging a draft accepts it where it is dropped.
+      const recipe = source.kind === 'recipe' ? source.recipe : (source.draft?.recipe ?? null);
+      if (recipe === null) throw new Error('only a meal with a recipe can be moved');
       const filled = await patchSlot(target.id, {
-        recipe_id: source.recipe.id,
+        recipe_id: recipe.id,
         people: source.people,
         servings: source.servings,
         guest_names: source.guest_names,
@@ -215,6 +221,62 @@ export function useMoveMeal() {
       return { slot: filled.slot, emptied: emptied.slot, flagged_leftovers: emptied.flagged_leftovers };
     },
     onSuccess: (result) => applySlots(queryClient, [result.slot, result.emptied, ...result.flagged_leftovers]),
+    onSettled: () => settle(queryClient),
+  });
+}
+
+// --- Proponimi (docs/API.md, "Proponimi (T25)") -----------------------------------------
+
+function proposalsPath(path: string, monday?: string): string {
+  const params = new URLSearchParams({ today: localToday() });
+  if (monday !== undefined) params.set('week', monday);
+  return `/plan/proposals${path}?${params.toString()}`;
+}
+
+/** "Proponimi": a new round of drafts for the empty slots of the week from today. */
+export function useProposeWeek() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: planMutationKey,
+    scope: PLAN_SCOPE,
+    mutationFn: (monday: string) => apiSend<ProposeResult>('POST', proposalsPath('', monday)),
+    onSuccess: (result) => applySlots(queryClient, result.week.slots),
+    onSettled: () => settle(queryClient),
+  });
+}
+
+/** "cambia" on one draft: the next best recipe of this round, or none. */
+export function useChangeDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: planMutationKey,
+    scope: PLAN_SCOPE,
+    mutationFn: (slotId: number) => apiSend<ChangeDraftResult>('POST', proposalsPath(`/slots/${slotId}/change`)),
+    onSuccess: (result) => applySlots(queryClient, [result.slot]),
+    onSettled: () => settle(queryClient),
+  });
+}
+
+/** "Accetta tutto": every draft of the week becomes a planned meal. */
+export function useAcceptDrafts() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: planMutationKey,
+    scope: PLAN_SCOPE,
+    mutationFn: (monday: string) => apiSend<AcceptDraftsResult>('POST', proposalsPath('/accept', monday)),
+    onSuccess: (result) => applySlots(queryClient, result.week.slots),
+    onSettled: () => settle(queryClient),
+  });
+}
+
+/** "Scarta le proposte": every draft of the week goes away. */
+export function useDiscardDrafts() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: planMutationKey,
+    scope: PLAN_SCOPE,
+    mutationFn: (monday: string) => apiSend<DiscardDraftsResult>('DELETE', proposalsPath('', monday)),
+    onSuccess: (result) => applySlots(queryClient, result.week.slots),
     onSettled: () => settle(queryClient),
   });
 }

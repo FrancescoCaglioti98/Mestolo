@@ -1,0 +1,13 @@
+{
+  "code": "2000320000016",
+  "product": {
+    "generic_name_it": "Pasta di semola di grano duro",
+    "product_name": "Penne rigate",
+    "product_name_it": "Penne rigate",
+    "product_quantity": "500",
+    "product_quantity_unit": "g",
+    "quantity": "500 g"
+  },
+  "status": 1,
+  "status_verbose": "product found"
+}
