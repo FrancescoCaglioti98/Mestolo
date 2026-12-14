@@ -105,6 +105,12 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
     weeks: ['2027-11-01'],
     names: ['E2E T50 Lasagne della card', 'E2E T50 Frittata dimenticata', 'marjoram', 'dill'],
   },
+  // T52: cooking mode (a planned dinner cooked for 4 → final card; timers after a reload;
+  // a "Cucina ora" outside the plan, abandoned then finished).
+  'cooking.spec.ts': {
+    weeks: ['2028-04-03', '2028-04-10', '2028-04-17'],
+    names: ['E2E T52 Couscous ai porcini', 'E2E T52 Uova sode', 'E2E T52 Tabbouleh di bulgur', 'couscous', 'porcini', 'bulgur'],
+  },
   // T25: Proponimi (accept all, one tap and "Scarta", computer drag), the recipes, the tag of
   // the week's wish and the unrecognized line that shows up in the shopping list.
   'proposals.spec.ts': {

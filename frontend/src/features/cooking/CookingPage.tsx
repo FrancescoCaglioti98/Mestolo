@@ -138,8 +138,8 @@ function TimersBar({
   const { t } = useTranslation('cooking');
   if (timers.length === 0) return null;
   return (
-    <section aria-label={t('timers.label')} className="border-b border-border bg-surface px-4 py-2">
-      <ul className="mx-auto flex max-w-3xl flex-wrap gap-2">
+    <section aria-label={t('timers.label')} className="border-b border-border bg-surface py-2">
+      <ul className="mx-auto flex max-w-3xl flex-wrap gap-2 px-4">
         {timers.map((timer) => {
           const left = remainingSeconds(timer, now);
           const done = left === 0;
