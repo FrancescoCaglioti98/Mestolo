@@ -1,0 +1,58 @@
+{
+  "meals": {
+    "title": "Cooking today",
+    "lunch": "Lunch",
+    "dinner": "Dinner",
+    "leftover": "Leftovers",
+    "cook": "Cook now",
+    "cookLabel": "Cook now: {{title}}"
+  },
+  "questions": {
+    "title": "From the pantry",
+    "hint": "Answering is optional: ignoring changes nothing.",
+    "label": "Question: {{name}}",
+    "text": "{{name}}: how are you doing?",
+    "reason": {
+      "needed_soon": "Needed today or tomorrow.",
+      "rhythm_due": "You usually buy it again about now.",
+      "estimate_zero": "The estimate says it may be almost gone."
+    },
+    "answer": {
+      "enough": "Enough",
+      "running_low": "Running low",
+      "finished": "Finished"
+    },
+    "done": {
+      "enough": "{{name}}: all good",
+      "running_low": "{{name}}: running low, on the shopping list",
+      "finished": "{{name}}: finished, on the shopping list"
+    }
+  },
+  "expiring": {
+    "title": "Expiring soon",
+    "when_today": "expires today",
+    "when_tomorrow": "expires tomorrow",
+    "when_other": "expires on {{day}}",
+    "propose": "Suggest something that uses them"
+  },
+  "stock": {
+    "title": "Stock",
+    "row_one": "Stock · {{count}}",
+    "row_other": "Stock · {{count}}",
+    "bought": "last bought: {{day}}",
+    "neverBought": "no purchase recorded",
+    "add": "Add to shopping",
+    "addLabel": "Add to shopping: {{name}}",
+    "added": "{{name}}: added to shopping",
+    "inList": "On the list"
+  },
+  "empty": {
+    "title": "Nothing for today",
+    "description": "Once you plan the week, here you'll find what to cook and how the meals went.",
+    "plan": "Go to the plan"
+  },
+  "errors": {
+    "load": "The home could not be loaded.",
+    "save": "Could not save. Try again."
+  }
+}

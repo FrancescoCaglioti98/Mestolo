@@ -988,6 +988,45 @@ La card di un **pasto del piano** si legge e si risponde con le rotte di T50 (`/
 
 Il client chiama `invalidateKitchen` dopo ogni mutazione. Le card delle cotture fuori piano **non** compaiono in `GET /api/cards` (la home): si vedono solo alla fine della cottura.
 
+## Home "Oggi" (T51)
+
+La home (`PIANO.md` §4.9): cinque sezioni nell'ordine, **le vuote nascoste**, nessuna domanda obbligatoria. Router `app/api/home.py`, servizio `app/services/home.py` (solo letture), regole pure in `app/domain/home.py`. La sezione 2 (card dei pasti appena fatti) **non** è qui: è `GET /api/cards` (T50). Le risposte della home passano dalle rotte che esistono già (dispensa, card): nessuna rotta di scrittura nuova.
+
+**`today` obbligatorio** (`?today=YYYY-MM-DD`, data locale del client; senza o non valida → `422` standard). La lettura **non scrive nulla** (nemmeno gli slot del piano mancanti).
+
+### `GET /api/home?today=…`
+
+Risposta `200`:
+
+```json
+{
+  "meals": [
+    { "slot_id": 31, "meal": "lunch", "kind": "recipe", "recipe": { "id": 12, "title": "Pasta e zucchine", "photo_url": null, "deleted": false }, "can_cook": true },
+    { "slot_id": 32, "meal": "dinner", "kind": "leftover", "recipe": { "id": 9, "title": "Lasagne", "photo_url": null, "deleted": false }, "can_cook": false }
+  ],
+  "questions": [
+    { "item_key": "rice", "name_it": "riso", "name_en": "rice", "reason": "needed_soon" }
+  ],
+  "expiring": [
+    { "item_key": "mozzarella", "name_it": "mozzarella", "name_en": "mozzarella", "expires_on": "2028-06-08" }
+  ],
+  "proposal_week": "2028-06-05",
+  "stock": [
+    { "item_key": "salt", "name_it": "sale", "name_en": "salt", "last_purchase_on": null, "in_list": false }
+  ]
+}
+```
+
+Liste vuote = sezione nascosta (al primo avvio sono tutte vuote).
+
+- `meals` (**1. Cosa si cucina oggi**, `home.today_meals`): pranzo poi cena di `today`, solo slot `recipe` o `leftover` con una ricetta, **non saltati e non ancora cucinati** (un pasto cucinato ha la sua card, sezione 2); vuoti, liberi e fuori non compaiono. `can_cook`: "Cucina ora" pertinente = pasto `recipe` con la ricetta ancora nel ricettario; il link è `/cook/<recipe.id>?slot=<slot_id>` (T52). `recipe.deleted` come in `Slot` (niente link alla scheda).
+- `questions` (**3. Domande urgenti**, `home.home_questions` → `pantry.urgent_questions`, regola 12): al massimo `MAX_URGENT` (2) **al giorno**: ogni prodotto già risposto oggi da una domanda (evento con `source = "question"`) occupa uno dei due posti, quindi rispondere non ne fa comparire una terza. Solo i prodotti che la dispensa conosce (almeno un evento fino a `today`). Prima i prodotti che servono ai pasti di **oggi e domani** (anche se domani è nella settimana dopo; pasti `recipe` non saltati e non cucinati) che `needs_check` manderebbe in "Controlla" (`reason = needed_soon`), poi le scorte con ritmo d'acquisto superato (`rhythm_due`) o stima `basso` (`estimate_zero`). Risposte in un tocco con `POST /api/pantry/product/events?key=<item_key>` e `"source": "question"`: **Abbastanza** = `{"type": "enough"}`, **Sta finendo** = `{"type": "running_low"}`, **Finito** = `{"type": "finished"}`. Ignorarle non cambia nulla (il giorno dopo possono tornare).
+- `expiring` (**4. In scadenza**, `home.expiring`): i prodotti con scadenza **da `today` a `today + EXPIRY_SOON_DAYS`** (D4, 5 giorni), non finiti, senza "da comprare" e con stima non a zero: **gli stessi** `from_pantry` con `reason = expiring_soon` delle voglie (`wishes.to_use`); un prodotto già scaduto non c'è. Dal più vicino. **"Proponimi qualcosa che li usa"** è solo un link dell'app a `/plan` (o `/plan?week=<proposal_week>` se non è la settimana di `today`): gli ingredienti da usare sono già impostati da soli, non si scrive nulla.
+- `proposal_week` (`home.proposal_week`): il lunedì della settimana che quel link apre: quella di `today` se ha ancora un pasto vuoto da `today` in poi (uno slot mai letto è vuoto) o se la settimana dopo è fuori dalla finestra delle scadenze (`wishes.week_in_reach`); altrimenti la settimana dopo. C'è sempre (anche senza scadenze).
+- `stock` (**5. Scorte**, `home.stock_row`): tutte le scorte della dispensa (`is_stock`, almeno un evento), prima quelle **mai comprate**, poi quelle comprate da più tempo (`last_purchase_on`), a parità per chiave. `in_list`: la lista le compra già (`needs_check(stato, fabbisogno fino a domenica) == "buy"`: sta finendo, finita, "da comprare"). **"Aggiungi alla spesa"** = `POST /api/pantry/product/events?key=<item_key>` con `{"type": "running_low"}`: la scorta resta in dispensa ("sta finendo") ed entra da sola tra quelle da comprare.
+
+Il client chiama `invalidateKitchen` dopo ogni risposta (la home sta sotto il prefisso `today`: `[...queryKeys.today, 'home', today]`).
+
 ## Tipi di dominio condivisi (contratto interno, orchestratore, prima dell'ondata 3)
 
 Non è un'API HTTP: è il contratto tra i moduli puri di `backend/app/domain/` che partono in parallelo (T07 parser, T08 porzioni e quantità, poi T10, T40). Definito in `backend/app/domain/types.py`; i campi si aggiungono **solo in modo additivo**, con un default.
