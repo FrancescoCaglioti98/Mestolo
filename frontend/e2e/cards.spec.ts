@@ -6,7 +6,8 @@
  * count as done; on "Oggi" the card of the dinner gets 👍 and a fresh product "finito"
  * (the pantry shows it finished, the recipe page counts the 👍 and the stars); the card
  * of the lunch is ignored: two days after the meal it is gone and its fresh product is
- * "da controllare" in the pantry (incerto), never "finito".
+ * "da controllare" in the pantry (incerto), never "finito", and the list asks to check it
+ * before going out.
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
@@ -20,7 +21,7 @@ import { toast } from './support/toast';
 const DINNER = 'E2E T50 Lasagne della card';
 const LUNCH = 'E2E T50 Frittata dimenticata';
 
-async function goTo(page: Page, section: 'today' | 'pantry' | 'recipes'): Promise<void> {
+async function goTo(page: Page, section: 'today' | 'pantry' | 'recipes' | 'shopping'): Promise<void> {
   const link = page.getByRole('link', {
     name: t(`common:nav.${section}`),
     exact: true,
@@ -30,6 +31,10 @@ async function goTo(page: Page, section: 'today' | 'pantry' | 'recipes'): Promis
 
 function card(page: Page, title: string) {
   return page.getByRole('group', { name: t('cards:label', { title }) });
+}
+
+function checkRow(page: Page, key: string) {
+  return page.getByRole('list', { name: t('shopping:check.label') }).locator(`[data-item="${key}"]`);
 }
 
 async function freshRow(page: Page, name: string) {
@@ -42,27 +47,35 @@ async function freshRow(page: Page, name: string) {
     .filter({ hasText: name });
 }
 
-async function planned(request: APIRequestContext, monday: string, title: string, line: string, meal: string) {
+async function createRecipe(request: APIRequestContext, monday: string, title: string, line: string) {
   const recipe = await request.post(`/api/recipes?today=${monday}`, {
     data: { title, category: 'other', servings: 2, ingredients_text: line },
   });
   expect(recipe.status()).toBe(201);
-  const recipeId = ((await recipe.json()) as { id: number }).id;
-  const plan = await request.get(`/api/plan?today=${monday}&week=${monday}`);
-  const { slots } = (await plan.json()) as {
+  return ((await recipe.json()) as { id: number }).id;
+}
+
+async function plan(request: APIRequestContext, monday: string, recipeId: number, date: string, meal: string) {
+  const week = await request.get(`/api/plan?today=${monday}&week=${monday}`);
+  const { slots } = (await week.json()) as {
     slots: { id: number; date: string; meal: string }[];
   };
-  const slot = slots.find((s) => s.date === monday && s.meal === meal)!.id;
+  const slot = slots.find((s) => s.date === date && s.meal === meal)!.id;
   const patched = await request.patch(`/api/plan/slots/${slot}?today=${monday}`, {
     data: { recipe_id: recipeId, people: 2, servings: 2, skipped: false },
   });
   expect(patched.status()).toBe(200);
 }
 
-/** Monday: the dinner uses marjoram, the lunch dill ("q.b."); both bought on Monday. */
+/**
+ * Monday: the dinner uses marjoram, the lunch dill ("q.b."); both bought on Monday.
+ * The lunch comes back on Thursday, so the shopping list cares about the dill.
+ */
 async function setUp(request: APIRequestContext, monday: string): Promise<void> {
-  await planned(request, monday, DINNER, 'maggiorana q.b.', 'dinner');
-  await planned(request, monday, LUNCH, 'aneto q.b.', 'lunch');
+  await plan(request, monday, await createRecipe(request, monday, DINNER, 'maggiorana q.b.'), monday, 'dinner');
+  const lunch = await createRecipe(request, monday, LUNCH, 'aneto q.b.');
+  await plan(request, monday, lunch, monday, 'lunch');
+  await plan(request, monday, lunch, addDays(monday, 3), 'lunch');
   for (const key of ['marjoram', 'dill']) {
     const bought = await request.post(`/api/pantry/products?today=${monday}`, {
       data: { ingredient_id: key },
@@ -125,6 +138,9 @@ test('@flow 👍 e un fresco finito dalla card; la card ignorata rende incerto i
   await goTo(page, 'pantry');
   await expect(await freshRow(page, 'Maggiorana')).toContainText(t('pantry:state.finished'));
   await expect(await freshRow(page, 'Aneto')).toContainText(t('pantry:state.atHome'));
+  // Fresh at home with a "q.b." need on Thursday: nothing to check yet.
+  await goTo(page, 'shopping');
+  await expect(checkRow(page, 'dill')).toHaveCount(0);
 
   // The recipe page counts the 👍 and the stars.
   await goTo(page, 'recipes');
@@ -150,5 +166,8 @@ test('@flow 👍 e un fresco finito dalla card; la card ignorata rende incerto i
   await expect(dill).toContainText(t('pantry:state.uncertain'));
   await expect(dill).not.toContainText(t('pantry:state.finished'));
   await expect(await freshRow(page, 'Maggiorana')).toContainText(t('pantry:state.finished'));
+  // …and the uncertain dill is in "Controlla prima di uscire" (acceptance step 8).
+  await goTo(page, 'shopping');
+  await expect(checkRow(page, 'dill')).toBeVisible();
   await expectNoReload(page);
 });

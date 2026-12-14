@@ -4,7 +4,8 @@
   the fresh product stays "in casa") and a fresh chip "finito" (the product becomes
   "finito" from an explicit answer); the recipe page counts the 👍.
 - The card of Monday's lunch is ignored: on Wednesday (two days after the meal) it is
-  gone and its fresh product is "incerto" (``card_ignored``), never "finito".
+  gone and its fresh product is "incerto" (``card_ignored``), never "finito", and it is
+  in "Controlla prima di uscire" (the lunch comes back on Thursday).
 
 The checks use **their own week** (``FLOW_WEEK``, 2090) with their own "today", and their
 own recipes (tag ``FLOW_TAG``, recreated at every run) and products (marjoram, dill,
@@ -57,9 +58,9 @@ def _remove_previous_runs(ctx: FlowContext) -> None:
             ctx.expect_status(resp, 204, "DELETE /api/recipes/{id}")
 
 
-def _plan(ctx: FlowContext, recipe_id: int, meal: str) -> int:
+def _plan(ctx: FlowContext, recipe_id: int, meal: str, day: dt.date = FLOW_WEEK) -> int:
     slots = ctx.get_json(f"/api/plan?today={FLOW_WEEK}&week={FLOW_WEEK}")["slots"]
-    slot = next(s for s in slots if s["date"] == FLOW_WEEK.isoformat() and s["meal"] == meal)
+    slot = next(s for s in slots if s["date"] == day.isoformat() and s["meal"] == meal)
     body = {"recipe_id": recipe_id, "people": 2, "servings": 2, "skipped": False}
     resp = ctx.patch(f"/api/plan/slots/{slot['id']}?today={FLOW_WEEK}", body)
     ctx.expect_status(resp, 200, f"PATCH /api/plan/slots/{slot['id']}")
@@ -73,10 +74,13 @@ def _product(ctx: FlowContext, key: str, today: dt.date) -> dict[str, Any]:
 
 
 def _set_up(ctx: FlowContext) -> tuple[int, int]:
-    """Monday: dinner with marjoram "q.b.", lunch with dill "q.b.", both bought on Monday."""
+    """Monday: dinner with marjoram "q.b.", lunch with dill "q.b.", both bought on Monday;
+    the lunch comes back on Thursday (the shopping list needs the dill)."""
     _remove_previous_runs(ctx)
     dinner = _plan(ctx, _create(ctx, DINNER, "maggiorana q.b."), "dinner")
-    lunch = _plan(ctx, _create(ctx, LUNCH, "aneto q.b."), "lunch")
+    lunch_recipe = _create(ctx, LUNCH, "aneto q.b.")
+    lunch = _plan(ctx, lunch_recipe, "lunch")
+    _plan(ctx, lunch_recipe, "lunch", FLOW_WEEK + dt.timedelta(days=3))
     for key in (DINNER_FRESH, LUNCH_FRESH):
         resp = ctx.post(f"/api/pantry/products?today={FLOW_WEEK}", {"ingredient_id": key})
         ctx.expect_status(resp, 201, f"compro {key}")
@@ -132,6 +136,12 @@ def ignored_card_makes_the_fresh_uncertain(ctx: FlowContext) -> None:
     )
     ctx.expect(wednesday["answer"] is None, "una card ignorata ha dato una risposta")
 
+    def to_check(day: dt.date) -> set[str]:
+        return {item["key"] for item in ctx.get_json(f"/api/shopping?today={day}")["check"]}
+
+    ctx.expect(LUNCH_FRESH not in to_check(TUESDAY), "aneto da controllare già martedì")
+    ctx.expect(LUNCH_FRESH in to_check(WEDNESDAY), "aneto incerto non in «Controlla»")
+
 
 CHECKS = [
     Check(
@@ -144,7 +154,7 @@ CHECKS = [
     Check(
         step=8,
         task="T50",
-        name="card ignorata per 2 giorni: il fresco diventa incerto, mai finito (API)",
+        name="card ignorata 2 giorni: fresco incerto, mai finito, in Controlla (API)",
         run=ignored_card_makes_the_fresh_uncertain,
         order=21,
     ),
