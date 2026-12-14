@@ -73,6 +73,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | 6 | `c8fada7` | `4094a5c` | superata, 1 problema → FIX-12 (+ FIX-13 minore) | `make ci` verde (pytest 1237, Vitest 191, E2E 33 + 1 saltato motivato, flow_check contro il container 7 ok / 7 saltati); CA di T12, T21, T31 con prova; FIX-10 e FIX-11 risolti; test del verificatore `31e3677` mergiati (`008a480`: 6 test avversari sulla dispensa verdi + 2 xfail strict = FIX-12, E2E piano → dispensa)
 | 7 | `a1b9d3e` | `17be9a3` | superata, 1 problema → FIX-14 | `make ci` verde (pytest 1369, Vitest 219, E2E 40 + 1 saltato motivato, flow_check contro il container 11 ok / 3 saltati); CA di T23, T41, T50 con prova; FIX-12 e FIX-13 risolti; test del verificatore `2a418bb` mergiati (`b3b7aa4`: 4 test avversari verdi + 1 xfail strict = FIX-14)
 | 8 | `bb72030` | `064387b` | superata, nessun FIX | `make ci` verde (pytest 1517, Vitest 272, E2E 50 + 2 saltati motivati, flow_check contro il container 13 ok / 1 saltato: passo 12 di T60); CA di T25, T32, T43, T52 con prova; FIX-14 risolto; settimana tipo stimata 12 tocchi (13 con Bring!); test del verificatore `89b50b6` mergiati (`a37934a`: 4 test avversari sulla dispensa verdi + E2E Bring! senza credenziali)
+| 9 | `e075a8a` | `a4151f7` | 1 problema → FIX-16 | `make ci` verde (pytest 1571, Vitest 279, E2E 55 + 2 saltati motivati, flow_check contro il container 13 ok / 1 saltato: passo 12 di T60); CA di T51 e T53 con prova; 4 test avversari dispensa → home (3 verdi, 1 xfail strict = FIX-16), mergiati `16fc317`
 
 ## Da fare scoperti
 
