@@ -41,11 +41,13 @@ from app.domain.pantry import Event, EventSource, EventType, Kind, PantryState, 
 from app.domain.pantry_uses import StoredProduct
 from app.domain.shopping import NEVER_SHOPPED, PlannedMeal, convert, horizon, item_key
 from app.domain.types import ParsedLine
+from app.models.cooking import CookingSession
 from app.models.enums import SlotKind
 from app.models.pantry import PantryEvent, PantryProduct
 from app.models.plan import MealSlot
 from app.models.recipes import Recipe
 from app.models.settings import Setting
+from app.services import cooking_state
 from app.services.card_state import card_meals
 from app.services.catalog import get_catalog
 from app.services.recipe_lines import parsed_line, past_doses
@@ -238,16 +240,20 @@ def planned_meals(session: Session, start: dt.date, end: dt.date) -> list[Planne
     return _planned_meals(session, start, end)
 
 
-def _cooking_meals(session: Session, start: dt.date, today: dt.date) -> list[PlannedMeal]:
-    """Off-plan cooking ("Cucina ora" on a recipe not in the plan, PIANO.md §4.10).
+def _cooking_meals(
+    session: Session, start: dt.date, today: dt.date
+) -> list[tuple[CookingSession, PlannedMeal]]:
+    """Off-plan cooking ("Cucina ora" on a recipe not in the plan, PIANO.md §4.10, T52).
 
-    The cooking mode (T52) has no table yet: it adds one and returns its sessions here
-    as ``PlannedMeal(kind="recipe", cooked=True)``; ``pantry_uses.meal_uses`` counts them
-    with ``source="cooking"``. A meal of the plan cooked with the cooking mode needs
-    nothing here: its ``cooked_at`` makes it done.
+    The ``cooking_session`` rows from ``start`` to ``today``, each as a done
+    ``PlannedMeal`` with the dose it used (servings cooked, the recipe as it was, D11);
+    ``pantry_uses`` counts them with ``source="cooking"``. A meal of the plan cooked
+    with the cooking mode needs nothing here: its ``cooked_at`` makes it done.
     """
-    del session, start, today
-    return []
+    return [
+        (row, cooking_state.planned_meal(session, row))
+        for row in cooking_state.sessions(session, start, today)
+    ]
 
 
 def _recipe_of(session: Session, meals: Sequence[PlannedMeal]) -> dict[int, int]:
@@ -278,14 +284,15 @@ def _read(session: Session, today: dt.date, keys: Iterable[str] | None = None) -
     first_day = min((e[0].on for e in events.values() if e), default=today)
     sunday = horizon(today)[1]
     meals = _planned_meals(session, min(first_day, today), sunday)
-    cooking = _cooking_meals(session, first_day, today)
+    cooked = _cooking_meals(session, first_day, today)
     recipe_of = _recipe_of(session, meals)
     kept = past_doses(session, recipe_of)
     by_meal = uses_domain.uses_by_meal(meals, today, catalog, past_doses=kept)
-    uses = uses_domain.join_meal_uses(by_meal, today, catalog, cooking=cooking)
+    uses = uses_domain.join_meal_uses(by_meal, today, catalog, cooking=[meal for _, meal in cooked])
     ignored = _ignored_cards(session, today, meals, by_meal, recipe_of, events, uses)
+    ignored_cooking = _ignored_cooking_cards(session, today, cooked, events, uses)
     return _Reading(
-        events=cards_domain.merge_events(events, ignored),
+        events=cards_domain.merge_events(events, _joined(ignored, ignored_cooking)),
         uses=uses,
         needs=uses_domain.horizon_needs(meals, today, catalog),
     )
@@ -305,13 +312,43 @@ def _ignored_cards(
     done = [m for m in meals if m.slot_id in by_meal]
     if not done:
         return {}
-    keys = {key for uses_of in by_meal.values() for key in uses_of}
-    rows = session.exec(select(PantryProduct).where(col(PantryProduct.item_key).in_(keys)))
-    catalog = get_catalog()
-    products = {row.item_key: domain_product(row, catalog) for row in rows}
     cards = card_meals(
         session, ((m.slot_id, m.on, m.kind, m.skipped, m.cooked) for m in done), recipe_of
     )
+    return _ignored_events(session, today, cards, by_meal, events, uses)
+
+
+def _ignored_cooking_cards(
+    session: Session,
+    today: dt.date,
+    cooked: Sequence[tuple[CookingSession, PlannedMeal]],
+    events: Mapping[str, Sequence[Event]],
+    uses: Mapping[str, Sequence[domain.Use]],
+) -> dict[str, tuple[Event, ...]]:
+    """The same for the final cards of the cookings outside the plan (T52): a final card
+    left without a verdict makes the fresh products it showed "incerto" like a meal card
+    (the session ids are a separate id space: a call of their own)."""
+    if not cooked:
+        return {}
+    by_meal = uses_domain.uses_by_meal([meal for _, meal in cooked], today, get_catalog())
+    cards = [cooking_state.card_meal(row) for row, _ in cooked]
+    return _ignored_events(session, today, cards, by_meal, events, uses)
+
+
+def _ignored_events(
+    session: Session,
+    today: dt.date,
+    cards: Sequence[cards_domain.CardMeal],
+    by_meal: Mapping[int, Mapping[str, Sequence[domain.Use]]],
+    events: Mapping[str, Sequence[Event]],
+    uses: Mapping[str, Sequence[domain.Use]],
+) -> dict[str, tuple[Event, ...]]:
+    keys = {key for uses_of in by_meal.values() for key in uses_of}
+    if not cards or not keys:
+        return {}
+    rows = session.exec(select(PantryProduct).where(col(PantryProduct.item_key).in_(keys)))
+    catalog = get_catalog()
+    products = {row.item_key: domain_product(row, catalog) for row in rows}
     return cards_domain.ignored_card_events(
         cards,
         {slot_id: tuple(uses_of) for slot_id, uses_of in by_meal.items()},
@@ -320,6 +357,15 @@ def _ignored_cards(
         uses,
         today,
     )
+
+
+def _joined(*synthetic: Mapping[str, Sequence[Event]]) -> dict[str, tuple[Event, ...]]:
+    """Synthetic events of several kinds of cards, by product, without duplicates."""
+    found: dict[str, list[Event]] = {}
+    for items in synthetic:
+        for key, extra in items.items():
+            found.setdefault(key, []).extend(extra)
+    return {key: tuple(dict.fromkeys(items)) for key, items in found.items()}
 
 
 def _estimate(row: PantryProduct, reading: _Reading, today: dt.date) -> PantryState:

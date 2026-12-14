@@ -191,7 +191,7 @@ Tag già usati, per i suggerimenti dell'editor e i chip delle voglie (T23). Ordi
 ```
 
 - `difficulty`: `easy|medium|hard` o `null`. `photo_url`: `null` senza foto; l'URL cambia a ogni foto nuova (si può tenere in cache per sempre).
-- `times_cooked` / `last_cooked_on`: pasti fatti con questa ricetta secondo `today` (`0` / `null` se mai).
+- `times_cooked` / `last_cooked_on`: pasti fatti con questa ricetta secondo `today`, più le cotture fuori piano della modalità cottura (T52) (`0` / `null` se mai).
 
 ### Oggetto `Recipe` (scheda ed editor)
 
@@ -764,7 +764,7 @@ Servizio `app.services.pantry` (stessa logica delle rotte, nessuna regola di sti
 - `record_event(session, today, item_key, type, *, amount=None, source="manual") -> PantryProduct`: scrive un evento con le regole di `POST /api/pantry/product/events` (giorno del client, fabbisogno fino a domenica per `have`/`enough`, taratura, scadenza tolta con "finito", prodotto del catalogo creato se manca); `amount` già nell'unità del prodotto. `LookupError` se la chiave non è né in dispensa né nel catalogo.
 - `ensure_product(session, catalog, item_key, *, unit=None) -> PantryProduct`: la riga del prodotto, creata se manca (catalogo, oppure prodotto a testo con `TEXT_PRODUCT_KIND`). **T41**: la spunta di una riga non riconosciuta crea così il prodotto a testo con `item_key` = `ListItem.key`, poi `record_event(..., "purchase", amount=prefill.amount, source="list")`.
 - `needs_until_sunday(session, today) -> dict[item_key, float | None]`: il fabbisogno dell'orizzonte (oggi → domenica) nell'unità del prodotto (`None` = senza quantità).
-- **T52 (modalità cottura)**: un pasto del piano cucinato riceve `cooked_at` e conta subito come fatto (nessun lavoro in dispensa). Un "Cucina ora" **fuori piano** non ha ancora una tabella: T52 aggiunge la sua (es. `cooking_session(recipe_id, servings, at)`, con migrazione) e passa le cotture a `pantry_uses.meal_uses(..., cooking=…)` (`PlannedMeal` con `kind = "recipe"`, `cooked = True`), che le conta come usi con `source = "cooking"`: il punto da toccare è `services.pantry._cooking_meals`.
+- **T52 (modalità cottura)**: un pasto del piano cucinato riceve `cooked_at` e conta subito come fatto (nessun lavoro in dispensa). Un "Cucina ora" **fuori piano** è una riga `cooking_session` (migrazione 0005) con le porzioni cucinate e la dose di quel momento: `services.pantry._cooking_meals` la passa a `pantry_uses.join_meal_uses(..., cooking=…)` (`PlannedMeal` con `kind = "recipe"`, `cooked = True`), che la conta come uso con `source = "cooking"`; la sua card finale ignorata rende incerti i freschi come le card dei pasti ("Modalità cottura (T52)").
 - **T32 (codice a barre)**: dopo la conferma, `POST /api/pantry/products` con `ingredient_id` (o `label`), `quantity` del formato OFF e `source: "barcode"`.
 
 ## Card dei pasti e valutazioni (T50)
@@ -853,6 +853,52 @@ Il client chiama `invalidateKitchen` dopo **ogni** mutazione di una card (il ver
 - **T51 (home)**: la sezione "Card dei pasti appena fatti" è `MealCardsSection` di `src/features/cards/` (si nasconde da sola senza card); oggi la monta la pagina Oggi provvisoria in `src/features/today/TodayPage.tsx`, che T51 sostituisce.
 - **T52 (card finale)**: dopo aver scritto `cooked_at`, `GET /api/cards/{slot_id}` e il componente `MealCardView` (stesse rotte). Una cottura **fuori piano** non ha slot: T52 scrive la sua valutazione con `slot_id = null` (una rotta sua, stessa forma del verdetto), che le statistiche contano già.
 - **T25 (Proponimi)** e **T53**: leggere le valutazioni con `services.card_state.valid_ratings(session)` (stesso filtro delle statistiche), scriverle con le rotte sopra.
+
+## Modalità cottura (T52)
+
+Fine di una cottura (`PIANO.md` §4.10). Router `app/api/cooking.py`, servizio `app/services/cooking.py` (lettura delle cotture fuori piano in `app/services/cooking_state.py`), regole pure in `app/domain/cooking.py`. La modalità cottura (`/cook/:id`, `src/features/cooking/`) legge la ricetta con `GET /api/recipes/{id}?servings=N` e **non scrive nulla fino a "Fine"**: uscire prima non cambia niente.
+
+**`today` obbligatorio** su ogni rotta (`?today=YYYY-MM-DD`, data locale del client; senza o non valida → `422` standard).
+
+**A quale pasto appartiene una cottura.** Entrando da un pasto il client manda il suo `slot_id`. Entrando dalla scheda ricetta ("Cucina ora") il client chiede `GET /api/cooking/plan-meal`: se la ricetta è nel piano di **oggi** in un pasto non saltato e non ancora cucinato (pranzo prima della cena), la cottura è di quel pasto; altrimenti è **fuori piano** ("se la ricetta non era nel piano si registra un uso fuori piano", §4.10).
+
+**Fine della cottura** (`POST /api/cooking/finish`):
+- **pasto del piano**: lo slot riceve `cooked_at` (giorno = `today` del client, ora del server; una seconda fine non lo sposta) e diventa "fatto" anche oggi (dispensa, statistiche, card); `skipped` torna falso; le **porzioni cucinate** diventano le porzioni del pasto (D13, `COOKED_PORTIONS_RULE` in `app/domain/cooking.py`; gli avanzi collegati si ricalcolano e, se non bastano più, vengono segnalati, mai svuotati);
+- **fuori piano**: una riga `cooking_session` (`recipe_id`, `date` = `today`, `cooked_at`, `servings` cucinate, `recipe_servings` e `lines` = la dose della ricetta **in quel momento**, D11). Conta come **uso** in dispensa (`source = "cooking"`, la dose scalata alle porzioni cucinate, `services.pantry._cooking_meals`: la stima scende almeno della dose, mai di più del margine), come **pasto fatto** nelle statistiche della ricetta (`times_cooked`, `last_cooked_on`, filtro "mai cucinate", `services.recipes.meals_by_recipe`) e ha la sua **card finale**. Una modifica successiva della ricetta non cambia la dose contata.
+
+### `GET /api/cooking/plan-meal?today=…&recipe_id=…`
+
+Risposta `200`: `{ "slot": { "id": 31, "date": "2028-04-03", "meal": "dinner", "servings": 2 } }` oppure `{ "slot": null }` (fuori piano). La UI usa `servings` come porzioni iniziali e mostra "Cena di oggi".
+
+### `POST /api/cooking/finish?today=…`
+
+Corpo:
+
+```json
+{ "recipe_id": 12, "servings": 4, "slot_id": 31 }
+```
+
+- `servings` 1…`MAX_SERVINGS` (99): le porzioni cucinate (il selettore della modalità cottura). `slot_id` facoltativo (`null` o assente = fuori piano). Chiave sconosciuta o limiti → `422`.
+- Ricetta inesistente o eliminata → `404` `recipe_not_found` `{"id": 12}`; slot inesistente → `404` `slot_not_found` `{"id": 31}`; lo slot non ha più quella ricetta (cambiata nel frattempo) → `409` `cooking_slot_changed` `{"slot_id": 31}`; slot di un giorno dopo `today` → `400` `cooking_slot_in_future` `{"slot_id": 31}`. Con un errore non si scrive nulla.
+- Risposta `200`: la **card finale** (`CookingCard`, sotto). Il client chiama `invalidateKitchen`.
+
+### Oggetto `CookingCard`
+
+Il `MealCard` di "Card dei pasti e valutazioni" con l'id della card: `slot_id` (pasto del piano, `session_id: null`) **oppure** `session_id` (cottura fuori piano, `slot_id: null`, `meal: null`). Stesse regole: aperta fino a `date + CARD_DAYS` esclusa, chip dei freschi usati (con la dose della cottura), una card senza verdetto scaduta o chiusa con la ✕ è **ignorata** e rende incerti i suoi freschi (§4.8 regola 8, anche per le cotture fuori piano: `services.pantry._ignored_cooking_cards`), mai `finito`, mai una stima più alta.
+
+```json
+{ "slot_id": null, "session_id": 5, "date": "2028-04-10", "meal": null, "recipe": { "id": 12, "title": "Tabbouleh", "photo_url": null, "deleted": false }, "open": true, "expires_on": "2028-04-12", "verdict": null, "details": { "stars": null, "effort": null, "notes": null, "make_again": null }, "fresh": [ { "item_key": "sage", "name_it": "salvia", "name_en": "sage", "finished": false } ] }
+```
+
+La card di un **pasto del piano** si legge e si risponde con le rotte di T50 (`/api/cards/{slot_id}…`). Quella di una **cottura fuori piano** con le rotte sotto, stessa forma e stessi errori di T50 (`card_not_found` e `card_closed` hanno `{"session_id": 5}` nei parametri):
+
+- `GET /api/cooking/sessions/{id}/card?today=…` → `200` `CookingCard` (anche chiusa; `404` `card_not_found` se la sessione non c'è o è di un giorno dopo `today`);
+- `PUT /api/cooking/sessions/{id}/card/verdict?today=…` `{ "verdict": "liked" }` → una valutazione `rating` **senza slot** (riscritta se il verdetto cambia), contata sempre nelle statistiche; nessun evento di dispensa;
+- `PATCH /api/cooking/sessions/{id}/card/details?today=…` (come T50; senza verdetto `409` `card_not_answered`);
+- `POST` / `DELETE /api/cooking/sessions/{id}/card/fresh/finished?today=…&key=…` (fresco finito dalla card, `source = "card"`, e il suo annulla, FIX-14);
+- `POST /api/cooking/sessions/{id}/card/dismiss?today=…` → `204`.
+
+Il client chiama `invalidateKitchen` dopo ogni mutazione. Le card delle cotture fuori piano **non** compaiono in `GET /api/cards` (la home): si vedono solo alla fine della cottura.
 
 ## Tipi di dominio condivisi (contratto interno, orchestratore, prima dell'ondata 3)
 

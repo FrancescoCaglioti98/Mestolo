@@ -198,6 +198,11 @@ EXPECTED_COLUMNS: dict[str, set[str]] = {
     "meal_card": {"id", "slot_id", "answered_at", "dismissed_at"},
     # FIX-12 (D11): the recipe of a done meal as it was before a change.
     "meal_dose": {"id", "slot_id", "recipe_id", "recipe_servings", "lines", "certain"},
+    # T52: a "Cucina ora" outside the plan (PIANO.md §4.10) with the dose it used (D11).
+    "cooking_session": {
+        "id", "recipe_id", "date", "cooked_at", "servings", "recipe_servings", "lines",
+        "rating_id", "dismissed_at",
+    },
     "shopping_manual_item": {"id", "label", "ingredient_id", "aisle", "created_at", "done_at"},
     "shopping_cart": {"id", "item_key", "date", "pantry_event_id"},
     "aisle": {"key", "position"},
