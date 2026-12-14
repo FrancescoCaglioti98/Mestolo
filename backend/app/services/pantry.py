@@ -16,6 +16,9 @@ contract is in ``docs/API.md`` ("Dispensa").
   versions kept in ``meal_dose`` before a change (``recipe_lines.past_doses``) go to
   ``pantry_uses.meal_uses``, which decides which one counts. The need until Sunday
   always uses the current recipe.
+- An ignored meal card (T50) makes the fresh products it showed "incerto": synthetic
+  ``fresh_uncertain`` events, never stored, merged with the real ones at every read
+  (``_ignored_cards``, rule in ``app.domain.cards``).
 - Other tasks use ``pantry_states`` (T41, T50, T51), ``record_event`` and
   ``ensure_product`` (T41, T50, T51), ``needs_until_sunday`` (T41, T51), ``planned_meals``
   (T41).
@@ -30,6 +33,7 @@ from typing import Literal, cast
 
 from sqlmodel import Session, col, select
 
+from app.domain import cards as cards_domain
 from app.domain import pantry as domain
 from app.domain import pantry_uses as uses_domain
 from app.domain.catalog import Catalog, Ingredient, normalize
@@ -42,6 +46,7 @@ from app.models.pantry import PantryEvent, PantryProduct
 from app.models.plan import MealSlot
 from app.models.recipes import Recipe
 from app.models.settings import Setting
+from app.services.card_state import card_meals
 from app.services.catalog import get_catalog
 from app.services.recipe_lines import parsed_line, past_doses
 from app.services.recipes import ingredient_rows
@@ -266,11 +271,46 @@ def _read(session: Session, today: dt.date, keys: Iterable[str] | None = None) -
     sunday = horizon(today)[1]
     meals = _planned_meals(session, min(first_day, today), sunday)
     cooking = _cooking_meals(session, first_day, today)
-    kept = past_doses(session, _recipe_of(session, meals))
+    recipe_of = _recipe_of(session, meals)
+    kept = past_doses(session, recipe_of)
+    by_meal = uses_domain.uses_by_meal(meals, today, catalog, past_doses=kept)
+    uses = uses_domain.join_meal_uses(by_meal, today, catalog, cooking=cooking)
+    ignored = _ignored_cards(session, today, meals, by_meal, recipe_of, events, uses)
     return _Reading(
-        events=events,
-        uses=uses_domain.meal_uses(meals, today, catalog, cooking=cooking, past_doses=kept),
+        events=cards_domain.merge_events(events, ignored),
+        uses=uses,
         needs=uses_domain.horizon_needs(meals, today, catalog),
+    )
+
+
+def _ignored_cards(
+    session: Session,
+    today: dt.date,
+    meals: Sequence[PlannedMeal],
+    by_meal: Mapping[int, Mapping[str, Sequence[domain.Use]]],
+    recipe_of: Mapping[int, int],
+    events: Mapping[str, Sequence[Event]],
+    uses: Mapping[str, Sequence[domain.Use]],
+) -> dict[str, tuple[Event, ...]]:
+    """Synthetic ``fresh_uncertain`` events of the ignored meal cards (T50, PIANO.md §4.8
+    rule 8): never stored, the rule is ``app.domain.cards.ignored_card_events``."""
+    done = [m for m in meals if m.slot_id in by_meal]
+    if not done:
+        return {}
+    keys = {key for uses_of in by_meal.values() for key in uses_of}
+    rows = session.exec(select(PantryProduct).where(col(PantryProduct.item_key).in_(keys)))
+    catalog = get_catalog()
+    products = {row.item_key: domain_product(row, catalog) for row in rows}
+    cards = card_meals(
+        session, ((m.slot_id, m.on, m.kind, m.skipped, m.cooked) for m in done), recipe_of
+    )
+    return cards_domain.ignored_card_events(
+        cards,
+        {slot_id: tuple(uses_of) for slot_id, uses_of in by_meal.items()},
+        products,
+        events,
+        uses,
+        today,
     )
 
 
@@ -294,6 +334,17 @@ def pantry_states(session: Session, today: dt.date) -> dict[str, PantryState]:
     """The estimate of **every** product of the pantry on ``today`` (T41, T50, T51)."""
     reading = _read(session, today)
     return {row.item_key: _estimate(row, reading, today) for row in all_products(session)}
+
+
+def meal_products(
+    session: Session, today: dt.date, start: dt.date, end: dt.date
+) -> dict[int, tuple[str, ...]]:
+    """Slot id → the products used by each **done** meal from ``start`` to ``end`` (the
+    same uses as the estimate, D11 included): the fresh chips of the cards (T50)."""
+    meals = _planned_meals(session, start, end)
+    kept = past_doses(session, _recipe_of(session, meals))
+    by_meal = uses_domain.uses_by_meal(meals, today, get_catalog(), past_doses=kept)
+    return {slot_id: tuple(uses) for slot_id, uses in by_meal.items()}
 
 
 def needs_until_sunday(session: Session, today: dt.date) -> dict[str, float | None]:

@@ -1,0 +1,47 @@
+{
+  "section": "Com'erano?",
+  "label": "Card: {{title}}",
+  "question": "Com'era {{title}}?",
+  "when": {
+    "lunch_today": "Pranzo di oggi",
+    "dinner_today": "Cena di oggi",
+    "lunch_yesterday": "Pranzo di ieri",
+    "dinner_yesterday": "Cena di ieri",
+    "lunch_other": "Pranzo di {{day}}",
+    "dinner_other": "Cena di {{day}}"
+  },
+  "verdict": {
+    "label": "Ti è piaciuta?",
+    "liked": "Buona",
+    "disliked": "Non mi è piaciuta"
+  },
+  "fresh": {
+    "label": "È finito qualcosa? Tocca quello che non c'è più",
+    "finished": "{{name}}: finito",
+    "undone": "{{name}}: non più finito"
+  },
+  "dismiss": "Chiudi la card di {{title}}",
+  "undo": "Annulla",
+  "details": {
+    "open": "Dettagli",
+    "title": "Dettagli: {{title}}",
+    "description": "Tutto facoltativo.",
+    "stars": "Stelle",
+    "star_one": "{{count}} stella",
+    "star_other": "{{count}} stelle",
+    "effort": "Com'è stata da preparare?",
+    "effortOptions": {
+      "easy": "Facile",
+      "right": "Giusta",
+      "too_complex": "Troppo complicata"
+    },
+    "makeAgain": "Da rifare",
+    "notes": "Note",
+    "save": "Salva",
+    "saved": "Dettagli salvati"
+  },
+  "errors": {
+    "save": "Non è stato possibile salvare. Riprova.",
+    "closed": "Questa card non c'è più."
+  }
+}

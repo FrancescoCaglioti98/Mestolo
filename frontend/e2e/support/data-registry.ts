@@ -100,6 +100,11 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
       'carrot',
     ],
   },
+  // T50: the meal cards of Monday 2027-11-01 (dinner 👍 + marjoram finished, lunch ignored).
+  'cards.spec.ts': {
+    weeks: ['2027-11-01'],
+    names: ['E2E T50 Lasagne della card', 'E2E T50 Frittata dimenticata', 'marjoram', 'dill'],
+  },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;

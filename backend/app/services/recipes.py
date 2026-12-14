@@ -57,7 +57,8 @@ from app.domain.types import IngredientId
 from app.models.base import utcnow
 from app.models.enums import MappingSource, SlotKind
 from app.models.plan import MealSlot
-from app.models.recipes import IngredientAlias, Rating, Recipe, RecipeIngredient, RecipeStep
+from app.models.recipes import IngredientAlias, Recipe, RecipeIngredient, RecipeStep
+from app.services.card_state import valid_ratings
 from app.services.recipe_lines import (
     keep_past_doses,
     load_aliases,
@@ -142,8 +143,11 @@ def meals_by_recipe(session: Session, recipe_id: int | None = None) -> dict[int,
 
 
 def rating_records(session: Session, recipe_id: int) -> list[RatingRecord]:
-    statement = select(Rating).where(Rating.recipe_id == recipe_id)
-    return [RatingRecord(verdict=r.verdict, stars=r.stars) for r in session.exec(statement)]
+    """The ratings of the recipe that count (T50: not those of a meal skipped afterwards
+    or whose recipe changed, ``card_state.valid_ratings``)."""
+    return [
+        RatingRecord(verdict=r.verdict, stars=r.stars) for r in valid_ratings(session, recipe_id)
+    ]
 
 
 def tags_in_use(session: Session) -> tuple[str, ...]:

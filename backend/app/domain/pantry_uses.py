@@ -171,6 +171,44 @@ def _done_meal_uses(
         into.setdefault(key, []).extend(join_uses(versions, meal.on, source))
 
 
+def uses_by_meal(
+    meals: Iterable[PlannedMeal],
+    today: date,
+    catalog: ShoppingCatalog,
+    *,
+    past_doses: Mapping[SlotId, Sequence[PastDose]] | None = None,
+) -> dict[SlotId, dict[str, tuple[Use, ...]]]:
+    """Slot id → ``item_key`` → the uses of that **done** meal (the cards of T50 need to
+    know which products each meal used). ``meal_uses`` is the same, joined by product."""
+    doses = past_doses or {}
+    found: dict[SlotId, dict[str, tuple[Use, ...]]] = {}
+    for meal in meals:
+        if is_done(MealRecord(meal.on, meal.kind, meal.skipped, meal.cooked), today):
+            own: dict[str, list[Use]] = {}
+            _done_meal_uses(meal, doses.get(meal.slot_id, ()), catalog, "plan", own)
+            found[meal.slot_id] = {key: tuple(uses) for key, uses in own.items()}
+    return found
+
+
+def join_meal_uses(
+    by_meal: Mapping[SlotId, Mapping[str, Sequence[Use]]],
+    today: date,
+    catalog: ShoppingCatalog,
+    *,
+    cooking: Iterable[PlannedMeal] = (),
+) -> dict[str, tuple[Use, ...]]:
+    """``item_key`` → the uses of every done meal of ``by_meal`` and of the off-plan
+    cooking (``source="cooking"``), by day."""
+    found: dict[str, list[Use]] = {}
+    for uses in by_meal.values():
+        for key, items in uses.items():
+            found.setdefault(key, []).extend(items)
+    for meal in cooking:
+        if meal.on <= today:
+            _done_meal_uses(meal, (), catalog, "cooking", found)
+    return {key: tuple(sorted(uses, key=lambda u: u.on)) for key, uses in found.items()}
+
+
 def meal_uses(
     meals: Iterable[PlannedMeal],
     today: date,
@@ -183,15 +221,8 @@ def meal_uses(
 
     ``past_doses``: the versions of the recipe kept for a meal before a change (D11).
     """
-    doses = past_doses or {}
-    found: dict[str, list[Use]] = {}
-    for meal in meals:
-        if is_done(MealRecord(meal.on, meal.kind, meal.skipped, meal.cooked), today):
-            _done_meal_uses(meal, doses.get(meal.slot_id, ()), catalog, "plan", found)
-    for meal in cooking:
-        if meal.on <= today:
-            _done_meal_uses(meal, (), catalog, "cooking", found)
-    return {key: tuple(sorted(uses, key=lambda u: u.on)) for key, uses in found.items()}
+    by_meal = uses_by_meal(meals, today, catalog, past_doses=past_doses)
+    return join_meal_uses(by_meal, today, catalog, cooking=cooking)
 
 
 def horizon_needs(
