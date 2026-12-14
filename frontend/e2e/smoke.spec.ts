@@ -37,3 +37,33 @@ test('l’API risponde in JSON e i percorsi /api sconosciuti non sono la SPA', a
   expect(missing.headers()['content-type']).toContain('application/json');
   expect(await missing.json()).toEqual({ detail: 'Not Found' });
 });
+
+/**
+ * The web manifest of the installation on Android Chrome (PIANO.md §2, §4.13, D7; T60):
+ * linked by the page, served with its content type, parsed by Chrome without errors, with
+ * the 192 and 512 px icons. Chrome's full installability check needs the complete Chromium
+ * in a normal profile (the headless shell of the E2E always answers "no error"): it runs in
+ * `make lighthouse` (`scripts/lighthouse/run.mjs`).
+ */
+test('il manifest per installare l’app: collegato, valido, con le icone', async ({ page, request }) => {
+  await openApp(page, '/');
+  const cdp = await page.context().newCDPSession(page);
+  const manifest = await cdp.send('Page.getAppManifest');
+  expect(new URL(manifest.url).pathname).toBe('/manifest.webmanifest');
+  expect(manifest.errors).toEqual([]);
+
+  const served = await request.get('/manifest.webmanifest');
+  expect(served.headers()['content-type']).toContain('application/manifest+json');
+  const { icons, display, start_url: startUrl } = (await served.json()) as {
+    icons: { src: string; sizes: string }[];
+    display: string;
+    start_url: string;
+  };
+  expect({ display, startUrl }).toEqual({ display: 'standalone', startUrl: '/' });
+  for (const icon of icons) {
+    const image = await request.get(icon.src);
+    expect(image.status(), icon.src).toBe(200);
+    expect(image.headers()['content-type']).toBe('image/png');
+  }
+  expect(icons.map((icon) => icon.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
+});

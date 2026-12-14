@@ -1,0 +1,16 @@
+{
+  "name": "mestolo-lighthouse",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "make lighthouse (T60): Lighthouse on the mobile profile and Chrome's installability check against a running Mestolo",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "audit": "node run.mjs"
+  },
+  "devDependencies": {
+    "lighthouse": "13.8.0"
+  }
+}

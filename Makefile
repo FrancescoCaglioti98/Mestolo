@@ -19,7 +19,7 @@ FRONTEND := frontend
 
 .PHONY: help install dev lint lint-backend lint-frontend test test-backend test-frontend \
 	format e2e e2e-install build build-multiarch ci ci-container flow-check seed-demo precommit \
-	hooks
+	hooks lighthouse perf
 
 help: ## List the available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -74,6 +74,18 @@ e2e: install e2e-install ## Playwright, mobile + desktop (dedicated server, temp
 
 e2e-install: $(FRONTEND)/node_modules ## Download Playwright's Chromium into the user cache (once)
 	cd $(FRONTEND) && npm run --silent e2e:install
+
+# Lighthouse on the mobile profile (accessibility >= 90 on every page, empty and with the
+# demo data) and Chrome's installability check, against the production build of the SPA
+# served by FastAPI (scripts/lighthouse/run.mjs, its own package.json with Lighthouse pinned:
+# not in the frontend's dependencies nor in the image). It starts its own server on
+# MESTOLO_LIGHTHOUSE_PORT (default MESTOLO_E2E_PORT; that port + 2 and + 3 too), or audits
+# MESTOLO_LIGHTHOUSE_URL (e.g. a container). Needs the full Chromium of Playwright (cache).
+# Example: MESTOLO_LIGHTHOUSE_PORT=18100 make lighthouse
+lighthouse: install ## Lighthouse (mobile) + installability against the production build
+	cd $(FRONTEND) && npx playwright install chromium
+	cd scripts/lighthouse && npm ci --no-audit --no-fund
+	cd scripts/lighthouse && node run.mjs
 
 # Acceptance test via API against a live instance (make dev, the container, ...).
 # Example: MESTOLO_FLOW_BASE_URL=http://127.0.0.1:18101 make flow-check
@@ -156,3 +168,13 @@ ci-container: ## flow_check against a container of the already built MESTOLO_CI_
 
 seed-demo: $(BACKEND)/.venv ## Demo data on MESTOLO_SEED_URL (default: the backend of make dev)
 	cd $(BACKEND) && uv run --locked python ../scripts/seed_demo.py
+
+# --- performance -------------------------------------------------------------------
+# `make perf` (T60): server time of the shopping list and of the home with 500 recipes and
+# a year of plan and pantry events, generated through the API on a temporary data folder,
+# in process (no port). Fails if a median or p95 reaches 500 ms. About half an hour (the
+# year is written through the API): not part of `make test` (backend/tests/test_perf_check.py
+# runs it on a tiny kitchen). --data-dir keeps the data: a second run only measures them.
+# Example: make perf PERF_ARGS="--data-dir .cache/perf --json .cache/perf.json"
+perf: $(BACKEND)/.venv ## Shopping list and home server time with 500 recipes and a year of events
+	cd $(BACKEND) && uv run --locked python ../scripts/perf_check.py $(PERF_ARGS)

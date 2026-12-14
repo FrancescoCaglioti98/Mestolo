@@ -146,7 +146,30 @@ def join_uses(versions: Sequence[Sequence[Use]], on: date, source: UseSource) ->
     return joined
 
 
+#: The uses of a dose of a recipe, without their day: (lines, recipe servings, meal
+#: servings, source) → ``item_key`` → uses (T60: a year of meals repeats the same recipes).
+_UsesCache = dict[tuple[tuple[ParsedLine, ...], int, int, UseSource], dict[str, list[Use]]]
+
+
 def _uses_of(
+    meal: PlannedMeal,
+    catalog: ShoppingCatalog,
+    source: UseSource,
+    cache: _UsesCache | None = None,
+) -> dict[str, list[Use]]:
+    """The uses of one meal. They depend only on the dose (lines and servings), not on the
+    meal: with ``cache`` (one per call, the catalog does not change) each dose is computed
+    once and dated with the day of the meal."""
+    if cache is None:
+        return _dose_uses(meal, catalog, source)
+    key = (meal.lines, meal.recipe_servings, meal.servings, source)
+    found = cache.get(key)
+    if found is None:
+        found = cache[key] = _dose_uses(meal, catalog, source)
+    return {item: [replace(use, on=meal.on) for use in uses] for item, uses in found.items()}
+
+
+def _dose_uses(
     meal: PlannedMeal, catalog: ShoppingCatalog, source: UseSource
 ) -> dict[str, list[Use]]:
     found: dict[str, list[Use]] = {}
@@ -166,8 +189,11 @@ def _done_meal_uses(
     catalog: ShoppingCatalog,
     source: UseSource,
     into: dict[str, list[Use]],
+    cache: _UsesCache | None = None,
 ) -> None:
-    by_version = [_uses_of(version, catalog, source) for version in dose_versions(meal, doses)]
+    by_version = [
+        _uses_of(version, catalog, source, cache) for version in dose_versions(meal, doses)
+    ]
     for key in dict.fromkeys(k for uses in by_version for k in uses):
         versions = [uses.get(key, []) for uses in by_version]
         into.setdefault(key, []).extend(join_uses(versions, meal.on, source))
@@ -183,11 +209,12 @@ def uses_by_meal(
     """Slot id → ``item_key`` → the uses of that **done** meal (the cards of T50 need to
     know which products each meal used). ``meal_uses`` is the same, joined by product."""
     doses = past_doses or {}
+    cache: _UsesCache = {}
     found: dict[SlotId, dict[str, tuple[Use, ...]]] = {}
     for meal in meals:
         if is_done(MealRecord(meal.on, meal.kind, meal.skipped, meal.cooked), today):
             own: dict[str, list[Use]] = {}
-            _done_meal_uses(meal, doses.get(meal.slot_id, ()), catalog, "plan", own)
+            _done_meal_uses(meal, doses.get(meal.slot_id, ()), catalog, "plan", own, cache)
             found[meal.slot_id] = {key: tuple(uses) for key, uses in own.items()}
     return found
 
@@ -205,9 +232,10 @@ def join_meal_uses(
     for uses in by_meal.values():
         for key, items in uses.items():
             found.setdefault(key, []).extend(items)
+    cache: _UsesCache = {}
     for meal in cooking:
         if meal.on <= today:
-            _done_meal_uses(meal, (), catalog, "cooking", found)
+            _done_meal_uses(meal, (), catalog, "cooking", found, cache)
     return {key: tuple(sorted(uses, key=lambda u: u.on)) for key, uses in found.items()}
 
 

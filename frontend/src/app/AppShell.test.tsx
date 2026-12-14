@@ -63,13 +63,11 @@ describe('AppShell', () => {
     expect(nav.getByRole('link', { name: 'Oggi' })).not.toHaveAttribute('aria-current');
   });
 
-  it('has no placeholder left: every section is built, each with its h1', () => {
-    // Built sections: Oggi (T51), Piano (T21), Ricette (T11), Spesa (T41), Dispensa (T31).
+  it('opens every section with its h1 (Oggi T51, Piano T21, Ricette T11, Spesa T41, Dispensa T31)', () => {
     for (const section of NAV_SECTIONS) {
       const { unmount } = renderApp(section.path);
       const main = within(screen.getByRole('main'));
       expect(main.getByRole('heading', { level: 1, name: label(section.id) })).toBeInTheDocument();
-      expect(main.queryByRole('heading', { level: 2, name: 'In arrivo' })).toBeNull();
       unmount();
     }
   });

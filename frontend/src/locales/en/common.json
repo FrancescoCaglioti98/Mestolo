@@ -15,10 +15,6 @@
     "skipToContent": "Skip to content",
     "mainNav": "Sections"
   },
-  "placeholder": {
-    "title": "Coming soon",
-    "description": "This section is under construction and will arrive with the next updates."
-  },
   "actions": {
     "close": "Close",
     "cancel": "Cancel",

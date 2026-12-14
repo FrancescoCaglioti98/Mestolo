@@ -96,7 +96,7 @@ function StockProposal({ proposal }: { proposal: PantryData['stock_proposal'] })
     <Card className="mt-6">
       <CardBody className="flex flex-col gap-3">
         <div>
-          <CardTitle>{t('proposal.title')}</CardTitle>
+          <CardTitle level={2}>{t('proposal.title')}</CardTitle>
           <CardDescription>{t('proposal.description')}</CardDescription>
         </div>
         <div role="group" aria-label={t('proposal.label')} className="flex flex-wrap gap-2">

@@ -6,7 +6,6 @@
     "dinner": "Today's dinner"
   },
   "view": {
-    "label": "How to see the steps",
     "step": "One at a time",
     "list": "All"
   },
