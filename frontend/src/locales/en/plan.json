@@ -92,6 +92,7 @@
   },
   "repeat": {
     "open": "Repeat a week",
+    "short": "Repeat",
     "title": "Repeat a past week",
     "description": "The meals go into the empty slots of the week {{week}}, same day and meal.",
     "weeks": "Past weeks",
@@ -127,6 +128,34 @@
     "not_enough_servings": "{{spare}} servings left over, {{people}} needed.",
     "no_slot_for_leftovers": "No empty meal before {{until}}.",
     "same_week": "Choose another week.",
-    "week_not_monday": "Invalid week."
+    "week_not_monday": "Invalid week.",
+    "slot_not_proposable": "This meal can no longer get a suggestion: reload the plan."
+  },
+  "proposals": {
+    "propose": "Suggest meals",
+    "proposeHint": "A suggestion for every meal still to decide, from today to Sunday.",
+    "acceptAll": "Accept all",
+    "discard": "Discard suggestions",
+    "tapToAccept": "Tap to accept it",
+    "change": "Change",
+    "changeFor": "Change the suggestion: {{meal}}",
+    "reasons": "Why",
+    "noOther": "No other suggestion",
+    "outcome": {
+      "no_empty_slots": "No meal left to decide this week.",
+      "no_recipes": "The recipe book is empty: add a few recipes."
+    },
+    "reason": {
+      "to_try": "To try",
+      "wish": "Craving: {{wish}}",
+      "uses_ingredient": "Use up: {{name}}",
+      "favorite": "Favourite",
+      "liked": "You liked it",
+      "not_cooked_lately_one": "Not made for {{count}} day",
+      "not_cooked_lately_other": "Not made for {{count}} days",
+      "never_cooked": "Never tried"
+    },
+    "mealDraft": "{{meal}} · suggestion",
+    "acceptOne": "Accept the suggestion: {{title}}, {{meal}}"
   }
 }

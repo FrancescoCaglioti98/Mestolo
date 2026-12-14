@@ -105,6 +105,22 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
     weeks: ['2027-11-01'],
     names: ['E2E T50 Lasagne della card', 'E2E T50 Frittata dimenticata', 'marjoram', 'dill'],
   },
+  // T25: Proponimi (accept all, one tap and "Scarta", computer drag), the recipes, the tag of
+  // the week's wish and the unrecognized line that shows up in the shopping list.
+  'proposals.spec.ts': {
+    weeks: ['2028-01-03', '2028-01-10', '2028-01-17'],
+    names: [
+      'E2E T25 Minestra del giovedì',
+      'E2E T25 Orzotto ai funghi',
+      'E2E T25 Frittata di erbe',
+      'E2E T25 Pasta fredda',
+      'E2E T25 Polenta e spezzatino',
+      'E2E T25 Vellutata di ceci',
+      'E2E T25 Torta rustica',
+      'e2e-t25',
+      'E2E T25 mix della casa',
+    ],
+  },
   // T32: the products added with a barcode (the OFF fixture "Penne rigate" → catalog penne,
   // an unknown code named by hand, a code read while OFF does not answer).
   'barcode.spec.ts': {

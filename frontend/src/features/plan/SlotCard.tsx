@@ -1,10 +1,11 @@
-import { AlertTriangle, Undo2, UtensilsCrossed } from 'lucide-react';
+import { AlertTriangle, Shuffle, Sparkles, Undo2, UtensilsCrossed } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Chip } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { longMealRef, shortMealRef } from './format';
+import { draftReasonText } from './proposals';
 import type { Slot } from './types';
 
 /** Data type of a dragged meal (desktop grid). */
@@ -19,6 +20,10 @@ export interface SlotActions {
   chooseLeftoverTarget: (slot: Slot) => void;
   /** "Saltato" / "Annulla". */
   setSkipped: (slot: Slot, skipped: boolean) => void;
+  /** A tap on a Proponimi draft accepts it. */
+  acceptDraft: (slot: Slot) => void;
+  /** "cambia" on a Proponimi draft. */
+  changeDraft: (slot: Slot) => void;
   /** A dragged meal dropped on this (empty) slot; `null` when dragging is off. */
   drop: ((sourceId: number, target: Slot) => void) | null;
   /** Whether a dragged meal may be dropped on this slot. */
@@ -61,11 +66,35 @@ function useSlotMeta(slot: Slot, household: number): string {
   return parts.join(' · ');
 }
 
+/** The "perché" chips of a draft: only positive reasons, written from codes + params. */
+function DraftReasons({ slot }: { slot: Slot }) {
+  const { t, i18n } = useTranslation('plan');
+  const texts = (slot.draft?.reasons ?? [])
+    .map((reason) => draftReasonText(t, i18n.language, reason))
+    .filter((text): text is string => text !== null);
+  if (texts.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-1" aria-label={t('proposals.reasons')}>
+      {texts.map((text) => (
+        <li key={text} className="max-w-full">
+          <Chip tone="accent" className="bg-surface/80">
+            {text}
+          </Chip>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * A meal of the plan (PIANO.md §4.5). The card opens the slot sheet; under it, only the
  * one-tap actions the plan asks for: "Avanzano N porzioni → Metti negli avanzi" and
  * "Saltato" (today and the 7 days before, undoable). A leftover slot whose origin changed
  * shows a warning (the sheet has the actions): it is never emptied silently.
+ *
+ * A Proponimi draft (T25) is a dashed, tinted card with the recipe and its "perché"
+ * chips: a tap accepts it, "Cambia" asks for the next proposal; on the computer it can
+ * be dragged (accepted where it is dropped).
  */
 export function SlotCard({
   slot,
@@ -86,6 +115,7 @@ export function SlotCard({
   const spare = leftovers?.spare_servings ?? 0;
   const draggable = actions.drop !== null && actions.canDrag(slot);
   const droppable = actions.drop !== null && actions.canDrop(slot);
+  const draft = slot.draft;
 
   const dragHandlers = {
     draggable: draggable || undefined,
@@ -120,37 +150,75 @@ export function SlotCard({
       aria-label={longMealRef(t, i18n.language, slot)}
       data-slot={`${slot.date}:${slot.meal}`}
       data-kind={slot.kind}
+      data-draft={draft ? 'true' : undefined}
       {...dragHandlers}
       className={cn(
         'flex min-w-0 flex-col rounded-2xl border bg-surface shadow-card',
         slot.kind === 'empty' ? 'border-dashed border-border' : 'border-border/70',
+        draft && 'border-2 border-primary/70 bg-accent/40',
         slot.date < today && 'bg-muted/40',
         draggable && 'cursor-grab active:cursor-grabbing',
         dropping && 'border-primary ring-2 ring-ring',
       )}
     >
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        onClick={() => actions.open(slot)}
-        className="flex min-h-touch w-full min-w-0 items-start gap-2 rounded-2xl p-3 text-left hover:bg-muted/60"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {t(`meal.${slot.meal}`)}
+      {draft ? (
+        <button
+          type="button"
+          disabled={actions.busy}
+          title={t('proposals.tapToAccept')}
+          aria-label={t('proposals.acceptOne', { title: draft.recipe.title, meal: longMealRef(t, i18n.language, slot) })}
+          onClick={() => actions.acceptDraft(slot)}
+          className="flex min-h-touch w-full min-w-0 items-start gap-2 rounded-2xl p-3 pb-1 text-left hover:bg-accent/60 disabled:opacity-60"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-accent-foreground">
+              <Sparkles aria-hidden className="size-3.5 shrink-0" />
+              {t('proposals.mealDraft', { meal: t(`meal.${slot.meal}`) })}
+            </span>
+            <span className="mt-0.5 block break-words font-semibold leading-snug">{draft.recipe.title}</span>
+            {meta && <span className="mt-0.5 block break-words text-sm text-muted-foreground">{meta}</span>}
           </span>
-          <span
-            className={cn(
-              'mt-0.5 block break-words font-semibold leading-snug',
-              title.muted && 'font-normal text-muted-foreground',
-              slot.skipped && 'line-through decoration-2',
-            )}
+        </button>
+      ) : (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => actions.open(slot)}
+          className="flex min-h-touch w-full min-w-0 items-start gap-2 rounded-2xl p-3 text-left hover:bg-muted/60"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              {t(`meal.${slot.meal}`)}
+            </span>
+            <span
+              className={cn(
+                'mt-0.5 block break-words font-semibold leading-snug',
+                title.muted && 'font-normal text-muted-foreground',
+                slot.skipped && 'line-through decoration-2',
+              )}
+            >
+              {title.text}
+            </span>
+            {meta && <span className="mt-0.5 block break-words text-sm text-muted-foreground">{meta}</span>}
+          </span>
+        </button>
+      )}
+
+      {draft && (
+        <div className="mt-auto flex flex-col gap-2 px-3 pb-3">
+          <DraftReasons slot={slot} />
+          <Button
+            variant="secondary"
+            className="w-full justify-start px-3"
+            disabled={actions.busy}
+            aria-label={t('proposals.changeFor', { meal: longMealRef(t, i18n.language, slot) })}
+            onClick={() => actions.changeDraft(slot)}
           >
-            {title.text}
-          </span>
-          {meta && <span className="mt-0.5 block break-words text-sm text-muted-foreground">{meta}</span>}
-        </span>
-      </button>
+            <Shuffle aria-hidden />
+            {t('proposals.change')}
+          </Button>
+        </div>
+      )}
 
       {slot.leftover_issue && (
         <p className="mx-3 mb-3 flex items-start gap-1.5 rounded-xl bg-warning-soft px-2.5 py-2 text-sm text-warning">

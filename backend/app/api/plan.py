@@ -8,7 +8,7 @@ Thin router over ``app.services.plan`` (rules in ``app.domain.plan`` and
 from __future__ import annotations
 
 import datetime as dt
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Body, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
@@ -18,7 +18,9 @@ from app.db import SessionDep
 from app.domain.limits import MAX_SERVINGS
 from app.domain.plan import MAX_GUEST_NAME_LENGTH, MAX_GUEST_NAMES, clean_guest_names, week_start
 from app.domain.recipes import total_minutes
+from app.models.recipes import Recipe
 from app.services import plan as service
+from app.services.catalog import get_catalog
 from app.services.plan import PlanError, SlotView
 from app.services.recipes import photo_url
 
@@ -48,6 +50,41 @@ class SlotRecipeOut(BaseModel):
     deleted: bool
 
 
+class DraftOut(BaseModel):
+    """The Proponimi draft of an empty slot (T25): the recipe and the positive reasons."""
+
+    recipe: SlotRecipeOut
+    reasons: list[dict[str, Any]]
+
+
+def _recipe_out(recipe: Recipe) -> SlotRecipeOut:
+    assert recipe.id is not None
+    deleted = recipe.deleted_at is not None
+    return SlotRecipeOut(
+        id=recipe.id,
+        title=recipe.title,
+        category=recipe.category,
+        photo_url=None if deleted else photo_url(recipe),
+        total_min=total_minutes(recipe.prep_min, recipe.cook_min),
+        deleted=deleted,
+    )
+
+
+def _reason_out(reason: Any) -> dict[str, Any]:
+    """A stored reason ``{"code", "params"}``; an ingredient of the catalog gets its names
+    (data for the UI's sentence, never a sentence)."""
+    code = str(reason.get("code", "")) if isinstance(reason, dict) else ""
+    raw = reason.get("params") if isinstance(reason, dict) else None
+    params: dict[str, Any] = dict(raw) if isinstance(raw, dict) else {}
+    ingredient_id = params.get("ingredient_id")
+    if isinstance(ingredient_id, str):
+        ingredient = get_catalog().get(ingredient_id)
+        if ingredient is not None:
+            params["name_it"] = ingredient.name_it
+            params["name_en"] = ingredient.name_en
+    return {"code": code, "params": params}
+
+
 class LeftoversOut(BaseModel):
     spare_servings: int
     until: dt.date
@@ -73,6 +110,7 @@ class SlotOut(BaseModel):
     leftover_issue: str | None
     draft_recipe_id: int | None
     draft_reasons: list[object]
+    draft: DraftOut | None
 
     @classmethod
     def of(cls, view: SlotView) -> SlotOut:
@@ -80,14 +118,12 @@ class SlotOut(BaseModel):
         assert slot.id is not None
         recipe_out = None
         if recipe is not None and recipe.id is not None:
-            deleted = recipe.deleted_at is not None
-            recipe_out = SlotRecipeOut(
-                id=recipe.id,
-                title=recipe.title,
-                category=recipe.category,
-                photo_url=None if deleted else photo_url(recipe),
-                total_min=total_minutes(recipe.prep_min, recipe.cook_min),
-                deleted=deleted,
+            recipe_out = _recipe_out(recipe)
+        draft = None
+        if view.draft is not None:
+            draft = DraftOut(
+                recipe=_recipe_out(view.draft),
+                reasons=[_reason_out(reason) for reason in slot.draft_reasons],
             )
         leftovers = None
         if view.leftovers is not None:
@@ -119,6 +155,7 @@ class SlotOut(BaseModel):
             leftover_issue=view.leftover_issue,
             draft_recipe_id=slot.draft_recipe_id,
             draft_reasons=list(slot.draft_reasons),
+            draft=draft,
         )
 
 
