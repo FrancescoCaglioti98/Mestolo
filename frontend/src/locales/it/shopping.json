@@ -1,0 +1,114 @@
+{
+  "title": "Spesa",
+  "updating": "Aggiornamento…",
+  "loadError": "Non riesco a caricare la lista della spesa.",
+  "retry": "Riprova",
+  "saveError": "Non è stato possibile salvare. Riprova.",
+  "empty": {
+    "title": "Niente da comprare",
+    "description": "La lista si scrive da sola quando pianifichi i pasti. Se ti serve altro, aggiungilo qui sopra."
+  },
+  "add": {
+    "label": "Aggiungi alla lista",
+    "placeholder": "Aggiungi (es. detersivo, 1 l di latte)",
+    "submit": "Aggiungi",
+    "done": "Aggiunto: {{name}}"
+  },
+  "check": {
+    "title": "Controlla prima di uscire",
+    "hint": "Se non rispondi, si compra.",
+    "label": "Voci da controllare",
+    "needed": "serve {{quantity}}",
+    "answers": "Risposte per {{name}}",
+    "have": "Ce l'ho",
+    "toBuy": "Da comprare"
+  },
+  "toBuy": {
+    "label": "Da comprare: {{aisle}}"
+  },
+  "tick": {
+    "action": "Comprato: {{name}}",
+    "done": "Nel carrello: {{name}}"
+  },
+  "item": {
+    "details": "{{name}}: a cosa serve"
+  },
+  "uses": {
+    "title": "A cosa serve",
+    "meal": "{{recipe}} ({{day}} · {{meal}}) {{quantity}}",
+    "toTaste": "q.b.",
+    "manual": "Aggiunta a mano",
+    "stock": "Scorta da ricomprare o da controllare"
+  },
+  "meals": {
+    "lunch": "pranzo",
+    "dinner": "cena"
+  },
+  "removeManual": "Togli dalla lista",
+  "removed": "Tolto dalla lista: {{name}}",
+  "cart": {
+    "title": "Nel carrello",
+    "label": "Voci nel carrello",
+    "undo": "Annulla",
+    "undoItem": "Annulla: {{name}}",
+    "edit": "Cambia la quantità comprata di {{name}}",
+    "noQuantity": "senza quantità"
+  },
+  "purchase": {
+    "title": "Quanto hai comprato?",
+    "quantity": "Quantità comprata",
+    "packSize": "Pezzi per confezione (facoltativo)",
+    "save": "Salva",
+    "clear": "Senza quantità",
+    "invalid": "Scrivi un numero maggiore di zero.",
+    "hint": "La dispensa parte da questa quantità: è solo un'indicazione.",
+    "done": "{{name}}: quantità aggiornata"
+  },
+  "move": {
+    "action": "Sposta in un altro reparto",
+    "title": "Sposta {{name}}",
+    "label": "Reparti",
+    "done": "{{name}} → {{aisle}}"
+  },
+  "bulk": {
+    "open": "Ho fatto la spesa",
+    "title": "Ho fatto la spesa",
+    "description": "Togli con un tocco quello che non hai trovato. Il resto entra in dispensa.",
+    "label": "Voci comprate",
+    "confirm": "Conferma ({{count}})",
+    "done_one": "{{count}} voce comprata",
+    "done_other": "{{count}} voci comprate"
+  },
+  "aisles": {
+    "open": "Reparti",
+    "title": "Reparti",
+    "description": "L'ordine in cui li trovi al supermercato.",
+    "label": "Ordine dei reparti",
+    "up": "Sposta su: {{aisle}}",
+    "down": "Sposta giù: {{aisle}}",
+    "produce": "Frutta e verdura",
+    "bakery": "Pane e forno",
+    "meat": "Carne",
+    "fish": "Pesce",
+    "dairy": "Latte, uova e formaggi",
+    "deli": "Gastronomia",
+    "frozen": "Surgelati",
+    "pantry": "Pasta, riso e scatolame",
+    "spices": "Spezie e condimenti",
+    "drinks": "Bevande",
+    "household": "Casa e pulizia",
+    "other": "Altro"
+  },
+  "errors": {
+    "quantity_not_convertible": "Questa unità non va bene per questo prodotto.",
+    "item_not_in_list": "Questa voce non è più in lista.",
+    "item_already_in_cart": "È già nel carrello.",
+    "item_not_in_check": "Questa voce non è più da controllare.",
+    "cart_item_not_found": "Questa spunta non si può più annullare.",
+    "purchase_not_tracked": "Questa voce non è in dispensa.",
+    "manual_item_not_found": "Questa voce non c'è più.",
+    "aisle_not_found": "Reparto sconosciuto.",
+    "aisle_order_invalid": "Ordine dei reparti non valido.",
+    "bulk_purchase_disabled": "\"Ho fatto la spesa\" non è attivo."
+  }
+}

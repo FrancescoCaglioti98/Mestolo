@@ -22,7 +22,7 @@ const SECTIONS = [
 ] as const;
 
 /** Sections that are no longer a placeholder (their own specs test them). */
-const BUILT_SECTIONS: ReadonlySet<string> = new Set(['recipes', 'plan', 'pantry']);
+const BUILT_SECTIONS: ReadonlySet<string> = new Set(['recipes', 'plan', 'shopping', 'pantry']);
 
 const DEFAULT_SETTINGS = { household_size: 1, language: 'it', bring_list: null };
 
