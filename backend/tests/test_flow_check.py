@@ -287,8 +287,11 @@ def test_green_against_the_real_backend(live_backend: str) -> None:
         assert output.count("ok      [T43]") == 1, output
         # Step 11 (T51, API): an expiry typed by hand is a notice on the home.
         assert output.count("ok      [T51]") == 1, output
-        # Step 12: no task enabling it is merged yet (it adds its checks).
-        assert output.count("[saltato]") == LAST_STEP - 12, output
+        # Step 12 (T60, API): the typical week of §5.3, within the budget of 15 actions.
+        assert re.search(r"^\[ok\]\s+12\. ", output, re.M), output
+        assert output.count("ok      [T60]") == 1, output
+        # Every step of the acceptance test is enabled: none is skipped any more.
+        assert "[saltato]" not in output, output
 
 
 @pytest.fixture

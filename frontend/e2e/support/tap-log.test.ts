@@ -15,14 +15,17 @@ describe('conteggio dei tocchi (PIANO.md §5.3)', () => {
     log.setMoment('Al supermercato');
     log.record('type', 'quantità');
     log.record('tap', 'Conferma');
+    log.setMoment('Durante la settimana');
     expect(log.total).toBe(4);
     expect(log.tapCount).toBe(3);
     expect(log.byMoment()).toEqual([
       { moment: 'Domenica, pianificazione', count: 2 },
       { moment: 'Al supermercato', count: 2 },
+      { moment: 'Durante la settimana', count: 0 },
     ]);
     expect(log.report()).toContain('Totale: 4 (budget 15)');
     expect(log.report()).toContain('  - digitazione: quantità');
+    expect(log.report()).toContain('Durante la settimana: 0');
   });
 
   it('fallisce solo sopra il budget', () => {

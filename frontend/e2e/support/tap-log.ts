@@ -27,12 +27,15 @@ export const DEFAULT_MOMENT = '-';
 
 export class TapLog {
   private readonly entries: CountedAction[] = [];
+  /** Moments in the order they were started (a moment with no action counts 0). */
+  private readonly moments: string[] = [];
   private current = DEFAULT_MOMENT;
 
   /** Start a moment of §5.3 ("Domenica, pianificazione", "Al supermercato", ...). */
   setMoment(moment: string): void {
     if (moment.trim() === '') throw new Error('a moment needs a name');
     this.current = moment;
+    if (!this.moments.includes(moment)) this.moments.push(moment);
   }
 
   record(kind: ActionKind, label: string): void {
@@ -53,9 +56,12 @@ export class TapLog {
     return this.entries.filter((entry) => entry.kind === 'tap').length;
   }
 
-  /** Totals per moment, in the order the moments were first used. */
+  /**
+   * Totals per moment, in the order the moments were first started or used; a started
+   * moment without actions counts 0 ("Durante la settimana: 0", §5.3).
+   */
   byMoment(): MomentTotal[] {
-    const totals = new Map<string, number>();
+    const totals = new Map<string, number>(this.moments.map((moment) => [moment, 0]));
     for (const entry of this.entries) {
       totals.set(entry.moment, (totals.get(entry.moment) ?? 0) + 1);
     }
