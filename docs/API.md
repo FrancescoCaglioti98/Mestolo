@@ -765,7 +765,43 @@ Servizio `app.services.pantry` (stessa logica delle rotte, nessuna regola di sti
 - `ensure_product(session, catalog, item_key, *, unit=None) -> PantryProduct`: la riga del prodotto, creata se manca (catalogo, oppure prodotto a testo con `TEXT_PRODUCT_KIND`). **T41**: la spunta di una riga non riconosciuta crea così il prodotto a testo con `item_key` = `ListItem.key`, poi `record_event(..., "purchase", amount=prefill.amount, source="list")`.
 - `needs_until_sunday(session, today) -> dict[item_key, float | None]`: il fabbisogno dell'orizzonte (oggi → domenica) nell'unità del prodotto (`None` = senza quantità).
 - **T52 (modalità cottura)**: un pasto del piano cucinato riceve `cooked_at` e conta subito come fatto (nessun lavoro in dispensa). Un "Cucina ora" **fuori piano** non ha ancora una tabella: T52 aggiunge la sua (es. `cooking_session(recipe_id, servings, at)`, con migrazione) e passa le cotture a `pantry_uses.meal_uses(..., cooking=…)` (`PlannedMeal` con `kind = "recipe"`, `cooked = True`), che le conta come usi con `source = "cooking"`: il punto da toccare è `services.pantry._cooking_meals`.
-- **T32 (codice a barre)**: dopo la conferma, `POST /api/pantry/products` con `ingredient_id` (o `label`), `quantity` del formato OFF e `source: "barcode"`.
+- **T32 (codice a barre)**: la conferma passa da `POST /api/barcodes/{code}/pantry` (sezione "Codice a barre"), che chiama `add_product(..., source="barcode")` e conserva il codice.
+
+## Codice a barre (T32)
+
+Prodotti comprati fuori lista (`PIANO.md` §4.11), dalla pagina Dispensa ("Aggiungi" → "Codice a barre"). Router `app/api/barcode.py`, servizio `app/services/barcode.py`, regole pure in `app/domain/barcode.py`. Il telefono legge il codice (fotocamera o foto); **è il server a chiedere a Open Food Facts** (mai il browser): `GET <MESTOLO_OFF_BASE_URL>/api/v2/product/<code>.json?fields=…` con `User-Agent: Mestolo/<versione>` (nessun dato personale) e timeout breve (`MESTOLO_OFF_TIMEOUT_SECONDS`, default 4 s). Cache locale nella tabella `product` (§3): un codice già visto non si chiede più a OFF. Nessuna chiamata mentre si digita: solo dopo una lettura.
+
+**Codice valido**: solo cifre (spazi tolti), lunghezza 8, 12, 13 o 14 (EAN-8, UPC-A, EAN-13, GTIN-14). Altrimenti `400` `{"code": "invalid_barcode", "params": {"barcode": "…"}}` su entrambe le rotte, senza chiedere nulla a OFF.
+
+### `GET /api/barcodes/{code}`
+
+Cosa è il prodotto. Nessun `today` (non dipende dal giorno). Risposta `200`:
+
+```json
+{ "barcode": "2000320000016", "status": "found", "name": "Penne rigate",
+  "ingredient": { "id": "penne", "name_it": "penne", "...": "oggetto Ingredient del catalogo" },
+  "quantity": { "amount": 500, "unit": "g" } }
+{ "barcode": "2000320000023", "status": "unknown", "name": null, "ingredient": null, "quantity": null }
+```
+
+- `status`: `found` (dalla cache o da OFF) o `unknown` (OFF non lo conosce: `404`, `status: 0` o senza nome). Un prodotto `unknown` **non** si mette in cache (OFF potrebbe impararlo); uno `found` sì.
+- `name`: il nome OFF (italiano se c'è: `product_name_it`, poi `product_name`, `generic_name_it`, …; al massimo 80 caratteri), oppure quello scritto dall'utente per un codice sconosciuto.
+- `ingredient`: la voce del catalogo riconosciuta col parser (`Ingredient` di "Catalogo"), **solo se il suo nome è all'inizio del nome del prodotto** ("Tonno all'olio d'oliva" → tonno, non olio; "Sugo al basilico" → nessuna voce), oppure quella scelta dall'utente l'ultima volta per questo codice. `null` = non riconosciuto: il client propone il nome come testo, con "Cambia".
+- `quantity`: il formato della confezione in `g`, `ml` o `piece` (da `product_quantity`/`product_quantity_unit` o dal testo `quantity`: "1 kg", "6 x 125 g", "75 cl", "6 uova"), **solo se** si converte nell'unità della voce riconosciuta (per un prodotto a testo sempre). Il client lo precompila, modificabile; la dispensa lo converte quando salva.
+- OFF non raggiungibile (rete, timeout, errore, risposta non JSON) → `502` `{"code": "off_unavailable", "params": {}}`: niente cambia; il client propone l'aggiunta a mano, che conserva comunque il codice.
+
+### `POST /api/barcodes/{code}/pantry?today=…`
+
+"Aggiungi" del prodotto letto. Corpo come `POST /api/pantry/products` ("Dispensa"), senza `source` (è sempre `barcode`):
+
+```json
+{ "ingredient_id": "penne", "quantity": { "amount": 500, "unit": "g" }, "expires_on": "2028-03-01" }
+{ "label": "Biscotti della nonna", "quantity": { "amount": 400, "unit": "g" } }
+```
+
+- Stesse regole e stessi errori di "Aggiungi" (`422`, `404` `ingredient_not_found`, `400` `quantity_not_convertible`): crea il prodotto se manca e scrive un evento **`purchase`** con la quantità e `source: "barcode"`.
+- Poi il codice **resta associato** alla scelta dell'utente nella cache `product`: la voce del catalogo (`ingredient_id`, il nome OFF resta) o il nome scritto (codice sconosciuto o prodotto a testo); per un codice mai visto anche la quantità (`g|ml|piece`) come formato. Alla lettura successiva `GET` propone lo stesso prodotto senza chiedere a OFF. Se l'aggiunta fallisce, nulla viene salvato.
+- Risposta `201`: il `PantryItem` aggiornato. Il client chiama `invalidateKitchen`.
 
 ## Card dei pasti e valutazioni (T50)
 

@@ -69,6 +69,9 @@ def backend_env(
             # Import from a link (T12): the backend refuses loopback/private addresses
             # except the fixture server of the E2E tests (that exact host:port).
             "MESTOLO_IMPORT_ALLOWED_HOSTS": f"127.0.0.1:{fixture_port}",
+            # Barcode (T32): Open Food Facts is the fixture server, which serves the
+            # hand-written answers of backend/tests/fixtures/pages/off/.
+            "MESTOLO_OFF_BASE_URL": f"http://127.0.0.1:{fixture_port}/off",
             "HTTP_PROXY": DEAD_PROXY,
             "HTTPS_PROXY": DEAD_PROXY,
             "ALL_PROXY": DEAD_PROXY,
