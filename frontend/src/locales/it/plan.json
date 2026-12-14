@@ -92,6 +92,7 @@
   },
   "repeat": {
     "open": "Ripeti una settimana",
+    "short": "Ripeti",
     "title": "Ripeti una settimana passata",
     "description": "I pasti vanno negli spazi vuoti della settimana {{week}}, stesso giorno e pasto.",
     "weeks": "Settimane passate",

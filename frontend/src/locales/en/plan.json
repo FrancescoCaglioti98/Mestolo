@@ -92,6 +92,7 @@
   },
   "repeat": {
     "open": "Repeat a week",
+    "short": "Repeat",
     "title": "Repeat a past week",
     "description": "The meals go into the empty slots of the week {{week}}, same day and meal.",
     "weeks": "Past weeks",
