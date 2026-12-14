@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-11 · FIX-12 (D11 a) e FIX-13 mergiati, `make ci` verde. **In pausa su richiesta del proprietario**: alla ripresa, ondata 7 (T23, T41, T50). FIX-12 e FIX-13 vanno ricontrollati dal verificatore dell'ondata 7
+Ultimo aggiornamento: 2026-12-14 · il proprietario ha dato il via a tutte le ondate fino al collaudo finale; ondata 7 in corso (T23, T41, T50)
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -29,9 +29,9 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T12 | Import da link | 6 | T10, T11 | mergiato | `task/T12-import-link` | merge `6c5f163`: `make lint test e2e` verdi sul branch e su `main` (pytest 1169, Vitest 183, E2E 31 + 1 saltato motivato); E2E e flow_check passo 1 (import). Vedi `docs/pr/T12.md` |
 | T21 | UI del piano | 6 | T20, T11, T04 | mergiato | `task/T21-ui-piano` | merge `8d33462`: `make lint test e2e` verdi sul branch e su `main` (pytest 978, Vitest 179, E2E 30 + 1 saltato motivato: trascinamento solo desktop); E2E passo 4 (UI, senza Proponimi). Vedi `docs/pr/T21.md` |
 | T31 | Dispensa: API e pagina | 6 | T30, T20, T05, T04 | mergiato | `task/T31-dispensa` | merge `6deb1bd`: `make lint test e2e` verdi sul branch e su `main` (pytest 1237, Vitest 191, E2E 33 + 1 saltato motivato); E2E mozzarella e scorta che sta finendo, saltato → stima ripristinata; flow_check passi 8, 9, 11 (parte dispensa). Vedi `docs/pr/T31.md` |
-| T23 | Voglie | 7 | T20, T21, T10, T31 | da fare | | |
-| T41 | Lista della spesa: API e UI | 7 | T40, T31, T21 | da fare | | |
-| T50 | Card dei pasti e valutazioni | 7 | T20, T31, T21 | da fare | | |
+| T23 | Voglie | 7 | T20, T21, T10, T31 | in corso | `task/T23-voglie` | |
+| T41 | Lista della spesa: API e UI | 7 | T40, T31, T21 | in corso | `task/T41-spesa` | |
+| T50 | Card dei pasti e valutazioni | 7 | T20, T31, T21 | in corso | `task/T50-card` | |
 | T25 | Proponimi: API e UI | 8 | T24, T21, T23 | da fare | | |
 | T32 | Codice a barre | 8 | T31 | da fare | | |
 | T43 | Bring! | 8 | T41 | da fare | | |
