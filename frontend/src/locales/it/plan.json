@@ -127,6 +127,34 @@
     "not_enough_servings": "Avanzano {{spare}} porzioni, ne servono {{people}}.",
     "no_slot_for_leftovers": "Nessun pasto vuoto prima di {{until}}.",
     "same_week": "Scegli un'altra settimana.",
-    "week_not_monday": "Settimana non valida."
+    "week_not_monday": "Settimana non valida.",
+    "slot_not_proposable": "Questo pasto non si può più proporre: ricarica il piano."
+  },
+  "proposals": {
+    "propose": "Proponimi",
+    "proposeHint": "Una proposta per ogni pasto ancora da decidere, da oggi a domenica.",
+    "acceptAll": "Accetta tutto",
+    "discard": "Scarta le proposte",
+    "tapToAccept": "Tocca per accettarla",
+    "change": "Cambia",
+    "changeFor": "Cambia la proposta: {{meal}}",
+    "reasons": "Perché",
+    "noOther": "Nessun'altra proposta",
+    "outcome": {
+      "no_empty_slots": "Nessun pasto da decidere in questa settimana.",
+      "no_recipes": "Il ricettario è vuoto: aggiungi qualche ricetta."
+    },
+    "reason": {
+      "to_try": "Da provare",
+      "wish": "Voglia: {{wish}}",
+      "uses_ingredient": "Da usare: {{name}}",
+      "favorite": "Preferita",
+      "liked": "Ti è piaciuta",
+      "not_cooked_lately_one": "Non la fai da {{count}} giorno",
+      "not_cooked_lately_other": "Non la fai da {{count}} giorni",
+      "never_cooked": "Mai provata"
+    },
+    "mealDraft": "{{meal}} · proposta",
+    "acceptOne": "Accetta la proposta: {{title}}, {{meal}}"
   }
 }

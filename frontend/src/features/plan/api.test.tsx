@@ -4,7 +4,16 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { queryKeys } from '../../lib/queryKeys';
-import { planKeys, usePatchSlot, usePutLeftovers, useRepeatWeek } from './api';
+import {
+  planKeys,
+  useAcceptDrafts,
+  useChangeDraft,
+  useDiscardDrafts,
+  usePatchSlot,
+  useProposeWeek,
+  usePutLeftovers,
+  useRepeatWeek,
+} from './api';
 import type { Slot, Week } from './types';
 
 const TODAY = '2026-12-15';
@@ -28,6 +37,7 @@ function slot(extra: Partial<Slot> = {}): Slot {
     leftover_issue: null,
     draft_recipe_id: null,
     draft_reasons: [],
+    draft: null,
     ...extra,
   };
 }
@@ -130,6 +140,48 @@ describe('plan mutations and the cache rule (plan → home, shopping, pantry, re
       const mutate = run(wrapper);
       await act(mutate);
       expect(client.getQueryData<Week>(keys.week)?.slots[0]?.kind).toBe('leftover');
+      expectKitchenInvalidated(client, keys);
+    }
+  });
+
+  it('Proponimi, "cambia", "Accetta tutto" and "Scarta" call their routes and invalidate the kitchen', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 15, 12) });
+    const draft = { recipe: { id: 7, title: 'Lasagne', category: 'first_course', photo_url: null, total_min: 60, deleted: false }, reasons: [] };
+    const drafted = slot({ draft, draft_recipe_id: 7 });
+    const week = { week_start: '2026-12-14', slots: [drafted] };
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
+      Promise.resolve(
+        String(input).includes('/change')
+          ? json({ outcome: 'proposed', slot: drafted })
+          : json({ outcome: 'proposed', proposed: 1, accepted: 1, discarded: 1, week }),
+      ),
+    );
+    const cases: [string, string, (wrapper: (props: { children: ReactNode }) => ReactNode) => () => Promise<unknown>][] = [
+      ['POST', '/api/plan/proposals?today=2026-12-15&week=2026-12-14', (wrapper) => {
+        const { result } = renderHook(() => useProposeWeek(), { wrapper });
+        return () => result.current.mutateAsync('2026-12-14');
+      }],
+      ['POST', '/api/plan/proposals/slots/31/change?today=2026-12-15', (wrapper) => {
+        const { result } = renderHook(() => useChangeDraft(), { wrapper });
+        return () => result.current.mutateAsync(31);
+      }],
+      ['POST', '/api/plan/proposals/accept?today=2026-12-15&week=2026-12-14', (wrapper) => {
+        const { result } = renderHook(() => useAcceptDrafts(), { wrapper });
+        return () => result.current.mutateAsync('2026-12-14');
+      }],
+      ['DELETE', '/api/plan/proposals?today=2026-12-15&week=2026-12-14', (wrapper) => {
+        const { result } = renderHook(() => useDiscardDrafts(), { wrapper });
+        return () => result.current.mutateAsync('2026-12-14');
+      }],
+    ];
+    for (const [method, url, run] of cases) {
+      fetch.mockClear();
+      const { client, keys, wrapper } = seeded();
+      const mutate = run(wrapper);
+      await act(mutate);
+      const [called, init] = fetch.mock.calls[0]!;
+      expect([init?.method, String(called)]).toEqual([method, url]);
+      expect(client.getQueryData<Week>(keys.week)?.slots[0]?.draft?.recipe.id).toBe(7);
       expectKitchenInvalidated(client, keys);
     }
   });

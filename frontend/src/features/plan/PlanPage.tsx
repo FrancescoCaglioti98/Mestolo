@@ -12,6 +12,8 @@ import { usePlanWeek } from './api';
 import { addDays, formatLongDay, formatWeek, isMondayDay, mondayOf, weekDays } from './dates';
 import { shortMealRef } from './format';
 import { leftoverTargets } from './leftovers';
+import { ProposeActions } from './ProposeActions';
+import { hasDrafts } from './proposals';
 import { RepeatWeekSheet } from './RepeatWeekSheet';
 import { SlotCard, type SlotActions } from './SlotCard';
 import { SlotSheet } from './SlotSheet';
@@ -179,10 +181,8 @@ function WeekView({
 /**
  * `/plan` (`?week=YYYY-MM-DD` for another week): the weekly plan (PIANO.md §4.5).
  *
- * Room left for the next tasks (see docs/STATO.md, "Note per gli agenti"):
- * - T25 "Proponimi": the primary button goes first in `PageHeader` actions, "Accetta tutto"
- *   and "Scarta le proposte" next to it when the week has drafts; drafts are shown by
- *   `SlotCard` (dashed card with the "perché" chip) from `draft_recipe_id`/`draft_reasons`.
+ * - "Proponimi" (T25): first in the `PageHeader` actions, with "Accetta tutto" and "Scarta le
+ *   proposte" next to it when the week has drafts; `SlotCard` draws the drafts (`slot.draft`).
  * - T23 "Voglie della settimana": the collapsible `WishesRow` right under `WeekNav` (not on
  *   past weeks: wishes only steer the proposals of the days to come).
  */
@@ -210,13 +210,17 @@ export function PlanPage() {
     putLeftovers: (slot) => actions.putLeftovers(slot),
     chooseLeftoverTarget: (slot) => setChooseFrom(slot.id),
     setSkipped: (slot, skipped) => actions.update(slot, { skipped }),
+    acceptDraft: (slot) => actions.acceptDraft(slot),
+    changeDraft: (slot) => actions.changeDraft(slot),
     drop: desktop
       ? (sourceId, target) => {
           const source = find(sourceId);
           if (source) actions.move(source, target, household);
         }
       : null,
-    canDrag: (slot) => slot.kind === 'recipe' && slot.recipe !== null && !slot.recipe.deleted && isFuture(slot),
+    canDrag: (slot) =>
+      isFuture(slot) &&
+      ((slot.kind === 'recipe' && slot.recipe !== null && !slot.recipe.deleted) || Boolean(slot.draft)),
     canDrop: (slot) => slot.kind === 'empty' && isFuture(slot),
     busy: actions.busy,
   };
@@ -224,7 +228,17 @@ export function PlanPage() {
   const pastWeek = addDays(monday, 6) < today;
   return (
     <>
-      <PageHeader title={t('common:nav.plan')} actions={!pastWeek && <RepeatWeekSheet targetWeek={monday} actions={actions} />} />
+      <PageHeader
+        title={t('common:nav.plan')}
+        actions={
+          !pastWeek && (
+            <>
+              <ProposeActions monday={monday} drafts={hasDrafts(slots)} actions={actions} />
+              <RepeatWeekSheet targetWeek={monday} actions={actions} />
+            </>
+          )
+        }
+      />
       <WeekNav monday={monday} thisWeek={thisWeek} updating={week.isFetching && !week.isPending} />
       {!pastWeek && <WishesRow monday={monday} />}
       {week.isError && slots.length === 0 ? (

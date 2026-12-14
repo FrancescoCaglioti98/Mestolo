@@ -272,5 +272,8 @@ def test_green_against_the_real_backend(live_backend: str) -> None:
         for step in (5, 6, 7):
             assert re.search(rf"^\[ok\]\s+{step}\. ", output, re.M), output
         assert output.count("ok      [T41]") == 3, output
+        # Steps 4, 11 (T25, API): Proponimi → cambia → Scarta → Accetta tutto; an expiring
+        # product of the pantry is an ingredient to use in the proposals.
+        assert output.count("ok      [T25]") == 2, output
         # Steps 10, 12, 13: no task enabling them is merged yet (each adds its checks).
         assert output.count("[saltato]") == LAST_STEP - 10, output
