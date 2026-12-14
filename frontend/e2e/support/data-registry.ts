@@ -121,6 +121,12 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
       'E2E T25 mix della casa',
     ],
   },
+  // T32: the products added with a barcode (the OFF fixture "Penne rigate" → catalog penne,
+  // an unknown code named by hand, a code read while OFF does not answer).
+  'barcode.spec.ts': {
+    weeks: ['2028-02-07'],
+    names: ['penne', 'E2E T32 Biscotti della nonna', 'E2E T32 Grissini'],
+  },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;

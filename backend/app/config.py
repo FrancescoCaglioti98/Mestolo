@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     # fetched even if they resolve to a private or loopback address. Only for the fixture
     # servers of the E2E tests, flow_check and the CI container; empty in production.
     import_allowed_hosts: str = ""
+    # Barcode (T32, PIANO.md §4.11): address of Open Food Facts (the E2E tests and
+    # flow_check point it at their fixture server) and the timeout of one lookup.
+    off_base_url: str = "https://world.openfoodfacts.org"
+    off_timeout_seconds: float = 4.0
 
 
 @lru_cache
