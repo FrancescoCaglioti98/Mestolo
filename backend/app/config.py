@@ -10,6 +10,7 @@ Tasks add their own ``MESTOLO_*`` settings here.
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -32,6 +33,10 @@ class Settings(BaseSettings):
     # fetched even if they resolve to a private or loopback address. Only for the fixture
     # servers of the E2E tests, flow_check and the CI container; empty in production.
     import_allowed_hosts: str = ""
+    # Bring! (T43): ``bring-api`` = the real Bring! (unofficial library); ``fake`` = the
+    # fake client of ``app.services.bring_fake`` (E2E tests, flow_check, development: the
+    # real Bring! is never called). Either way the button needs BRING_EMAIL/BRING_PASSWORD.
+    bring_client: Literal["bring-api", "fake"] = "bring-api"
 
 
 @lru_cache
