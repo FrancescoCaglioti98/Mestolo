@@ -1,0 +1,5 @@
+{
+  "load": "Load sample data",
+  "done": "Sample data loaded: recipes, plan, shopping and pantry",
+  "failed": "The sample data could not be loaded. Try again."
+}

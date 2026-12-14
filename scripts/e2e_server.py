@@ -15,7 +15,10 @@ Standard library only. It:
    fake client (``MESTOLO_BRING_CLIENT=fake``): the main backend has no credentials, as a
    fresh install, and the real Bring! is never called; the main backend starts only when
    this one answers, so Playwright (which waits for the main one) finds both ready;
-5. on SIGTERM/SIGINT (or if uvicorn exits) stops them and removes the data folders.
+5. a third backend for the demo data (T53) on ``127.0.0.1:$MESTOLO_E2E_DEMO_PORT`` (default
+   ``MESTOLO_E2E_PORT + 3``) with its own empty data folder: "Carica dati di esempio" is
+   shown only with an empty recipe book, which the shared database never has;
+6. on SIGTERM/SIGINT (or if uvicorn exits) stops them and removes the data folders.
 """
 
 from __future__ import annotations
@@ -140,8 +143,10 @@ def main(argv: list[str]) -> int:
     port = _port("MESTOLO_E2E_PORT", DEFAULT_E2E_PORT)
     fixture_port = _port("MESTOLO_E2E_FIXTURE_PORT", DEFAULT_FIXTURE_PORT)
     bring_port = _port("MESTOLO_E2E_BRING_PORT", str(int(port) + 2))
+    demo_port = _port("MESTOLO_E2E_DEMO_PORT", str(int(port) + 3))
     data_dir = Path(os.environ.get("MESTOLO_E2E_DATA_DIR") or DEFAULT_DATA_DIR).resolve()
     bring_data_dir = data_dir.with_name(data_dir.name + "-bring")
+    demo_data_dir = data_dir.with_name(data_dir.name + "-demo")
 
     if "--no-build" not in argv:
         print("[e2e] building the SPA (npm run build)", flush=True)
@@ -151,7 +156,8 @@ def main(argv: list[str]) -> int:
 
     prepare_data_dir(data_dir)
     prepare_data_dir(bring_data_dir)
-    print(f"[e2e] data dirs {data_dir}, {bring_data_dir} (recreated)", flush=True)
+    prepare_data_dir(demo_data_dir)
+    print(f"[e2e] data dirs {data_dir}, {bring_data_dir}, {demo_data_dir} (recreated)", flush=True)
 
     def backend_cmd(on_port: str) -> list[str]:
         cmd = ["uv", "run", "--locked", "uvicorn", "app.main:app", "--host", "127.0.0.1"]
@@ -166,10 +172,18 @@ def main(argv: list[str]) -> int:
         ),
         **FAKE_BRING_ENVIRONMENT,
     }
+    demo_env = backend_env(
+        dict(os.environ), data_dir=demo_data_dir, static_dir=DIST, fixture_port=fixture_port
+    )
     print(f"[e2e] Bring! (fake) backend on http://127.0.0.1:{bring_port}", flush=True)
-    servers = {"bring backend": _start(backend_cmd(bring_port), BACKEND, bring_env)}
+    print(f"[e2e] demo-data backend on http://127.0.0.1:{demo_port}", flush=True)
+    servers = {
+        "bring backend": _start(backend_cmd(bring_port), BACKEND, bring_env),
+        "demo backend": _start(backend_cmd(demo_port), BACKEND, demo_env),
+    }
     try:
         _wait_for_health(bring_port, servers["bring backend"])
+        _wait_for_health(demo_port, servers["demo backend"])
     except SystemExit:
         _stop(list(servers.values()))
         raise
@@ -196,6 +210,7 @@ def main(argv: list[str]) -> int:
         _stop(list(servers.values()))
         shutil.rmtree(data_dir, ignore_errors=True)
         shutil.rmtree(bring_data_dir, ignore_errors=True)
+        shutil.rmtree(demo_data_dir, ignore_errors=True)
     return code
 
 

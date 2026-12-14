@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigationType, useSearchParams } from 'react-rou
 
 import { Button, Card, Chip, ChipButton, EmptyState, Input, PageHeader, Skeleton } from '../../components/ui';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { LoadDemoButton } from '../demo/LoadDemoButton';
 import { ImportFromLinkButton } from '../recipeImport/ImportRecipePage';
 import {
   EMPTY_FILTERS,
@@ -31,7 +32,9 @@ function RecipeRow({ recipe }: { recipe: RecipeSummary }) {
   const meta = [t(`categories.${recipe.category}`)];
   if (recipe.total_min !== null) meta.push(formatMinutes(t, recipe.total_min));
   return (
-    <li>
+    // min-w-0: a grid item is as wide as its content, and a long title (truncated, no
+    // wrap) would widen the whole page on the phone (found with the demo data, T53).
+    <li className="min-w-0">
       <Card asChild>
         <Link to={`/recipes/${recipe.id}`} className="flex min-h-touch items-center gap-3 p-2 pr-3">
           <div className="size-16 shrink-0 overflow-hidden rounded-xl bg-muted">
@@ -175,7 +178,7 @@ export function RecipeListPage() {
       </div>
     );
   } else if (items.length === 0 && hasNoFilters(filters) && !updating) {
-    // "Carica dati di esempio" (T53) joins here when its flow exists.
+    // "Carica dati di esempio" (T53): only here, with an empty recipe book.
     content = (
       <EmptyState
         icon={<BookOpen aria-hidden />}
@@ -190,6 +193,7 @@ export function RecipeListPage() {
                 {t('empty.write')}
               </Link>
             </Button>
+            <LoadDemoButton />
           </>
         }
       />

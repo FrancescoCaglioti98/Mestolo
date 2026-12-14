@@ -1,6 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 
-import { APP_URL, BRING_E2E_PORT, E2E_PORT, FIXTURE_PAGES_DIR, FIXTURE_PORT, FIXTURE_URL } from './e2e/support/env';
+import {
+  APP_URL,
+  BRING_E2E_PORT,
+  DEMO_E2E_PORT,
+  E2E_PORT,
+  FIXTURE_PAGES_DIR,
+  FIXTURE_PORT,
+  FIXTURE_URL,
+} from './e2e/support/env';
 
 /**
  * Playwright E2E (PIANO.md §6, T03). Run with `make e2e`.
@@ -10,7 +18,9 @@ import { APP_URL, BRING_E2E_PORT, E2E_PORT, FIXTURE_PAGES_DIR, FIXTURE_PORT, FIX
  * - A dedicated server (`scripts/e2e_server.py`): SPA build + backend on MESTOLO_E2E_PORT,
  *   with a data folder recreated at every run.
  * - The same server also runs a second backend on MESTOLO_E2E_BRING_PORT (default
- *   MESTOLO_E2E_PORT + 2) with the fake Bring! account (T43, `e2e/bring.spec.ts`).
+ *   MESTOLO_E2E_PORT + 2) with the fake Bring! account (T43, `e2e/bring.spec.ts`), and a
+ *   third one on MESTOLO_E2E_DEMO_PORT (default MESTOLO_E2E_PORT + 3) with an empty
+ *   recipe book for the demo data (T53, `e2e/demo.spec.ts`).
  * - A static server for the hand-written fixture pages on MESTOLO_E2E_FIXTURE_PORT.
  * - Every browser request to other hosts is aborted (`e2e/support/test.ts`).
  * - The database is shared: tests run one at a time (workers: 1), every spec declares
@@ -65,6 +75,7 @@ export default defineConfig({
         MESTOLO_E2E_PORT: String(E2E_PORT),
         MESTOLO_E2E_FIXTURE_PORT: String(FIXTURE_PORT),
         MESTOLO_E2E_BRING_PORT: String(BRING_E2E_PORT),
+        MESTOLO_E2E_DEMO_PORT: String(DEMO_E2E_PORT),
       },
       reuseExistingServer: false,
       timeout: 180_000,

@@ -1,0 +1,5 @@
+{
+  "load": "Carica dati di esempio",
+  "done": "Dati di esempio caricati: ricette, piano, spesa e dispensa",
+  "failed": "Non è stato possibile caricare i dati di esempio. Riprova."
+}
