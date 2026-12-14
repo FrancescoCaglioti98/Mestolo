@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-14 · ondata 7 verificata; FIX-14 in corso; poi ondata 8 (T25, T32, T43, T52)
+Ultimo aggiornamento: 2026-12-14 · FIX-14 mergiato; ondata 8 in corso (T25, T32, T43, T52)
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -32,10 +32,10 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T23 | Voglie | 7 | T20, T21, T10, T31 | mergiato | `task/T23-voglie` | merge `1ed4cba`: `make lint test e2e` verdi sul branch e su `main` (pytest 1307, Vitest 197, E2E 36 + 1 saltato motivato); E2E e flow_check passo 3; D12 aggiunta in §0 (da confermare). Vedi `docs/pr/T23.md` |
 | T41 | Lista della spesa: API e UI | 7 | T40, T31, T21 | mergiato | `task/T41-spesa` | merge `48fcab2`: `make lint test e2e` verdi sul branch e su `main` (pytest 1335, Vitest 211, E2E 39 + 1 saltato motivato); E2E e flow_check passi 5, 6, 7; spesa tipica 8 tocchi. Vedi `docs/pr/T41.md` |
 | T50 | Card dei pasti e valutazioni | 7 | T20, T31, T21 | mergiato | `task/T50-card` | merge `77caf8c`: `make lint test e2e` verdi sul branch e su `main` (pytest 1369, Vitest 219, E2E 40 + 1 saltato motivato); E2E 👍 e fresco finito dalla card; flow_check passo 8 (card); pagina Oggi provvisoria per T51. Vedi `docs/pr/T50.md` |
-| T25 | Proponimi: API e UI | 8 | T24, T21, T23 | da fare | | |
-| T32 | Codice a barre | 8 | T31 | da fare | | |
-| T43 | Bring! | 8 | T41 | da fare | | |
-| T52 | Modalità cottura | 8 | T11, T08, T50 | da fare | | |
+| T25 | Proponimi: API e UI | 8 | T24, T21, T23 | in corso | `task/T25-proponimi` | |
+| T32 | Codice a barre | 8 | T31 | in corso | `task/T32-codice-a-barre` | |
+| T43 | Bring! | 8 | T41 | in corso | `task/T43-bring` | |
+| T52 | Modalità cottura | 8 | T11, T08, T50 | in corso | `task/T52-cottura` | |
 | T51 | Home "Oggi" | 9 | T50, T41, T31 | da fare | | |
 | T53 | Dati di esempio | 9 | T25, T41, T50 | da fare | | |
 | T60 | Settimana tipo e rifinitura | 10 | tutti gli altri task | da fare | | |
@@ -57,7 +57,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | FIX-11 | T40 (effetto su D10) | `backend/app/domain/shopping.py:165-176` `line_label` lascia "q.b." nel testo delle righe non riconosciute: "erbette di campo q.b." e "200 g di erbette di campo" diventano due voci con chiavi diverse, e il pasto fatto con la riga q.b. non conta come uso per D10 (la voce comprata resta "in casa"). Test `test_d10_a_used_unrecognized_q_b_line_also_counts_as_a_use` (xfail strict) | mergiato (`7953188`, `make lint test` verdi) — consegnato (`9d30169`, `task/FIX-11-qb-non-riconosciute`; `make lint test` verdi: pytest 978, Vitest 165, nessun xfail; vedi `docs/pr/FIX-11.md`) |
 | FIX-12 | T31 | `backend/app/services/pantry.py:170` (`_planned_meals`, righe 192 e 206): gli usi dei pasti già fatti si ricalcolano a ogni lettura dalle righe e porzioni **attuali** della ricetta: modificare la ricetta dopo averla cucinata (dose minore o più porzioni) **alza** la stima (riso 540 g → 770 g). Viola §4.8 "mai di più". **Decisione D11 (a) del proprietario** (`PIANO.md` §0): i pasti fatti contano con la ricetta com'era quando sono stati cucinati; riguarda anche correzione di alias e ri-analisi all'avvio. Test `test_verify_ondata6.py::test_editing_the_recipe_of_a_done_meal_does_not_raise_the_estimate` [smaller-dose, more-servings] (xfail strict) | mergiato (`3c93ed9`, `make lint test e2e` verdi: pytest 1272, Vitest 191, E2E 35 + 1 saltato motivato; migrazione 0003 `meal_dose`; `make ci` verde su main, flow_check contro il container 7 ok / 7 saltati) — consegnato (`362800c`) | `task/FIX-12-dosi-pasti-fatti` (tabella `meal_dose`, migrazione 0003; alias con `?today=`; dopo `git merge main` `make lint test e2e` verdi: pytest 1272, Vitest 191, E2E 35 + 1 saltato motivato; `docs/pr/FIX-12.md`)
 | FIX-13 | T31 | `scripts/flow_check/flow_steps/t31_pantry.py:29` ridefinisce `MARGIN_MAX = 2.0` fuori da `app/domain/pantry.py` (regola: ogni costante della stima una sola volta); importarla o leggerla dall'API | mergiato (`2eaf65c`, `make lint test` verdi; `make ci` verde su main dopo FIX-12) — consegnato (`e0eff64`, `task/FIX-13-costante-flow-check`) |
-| FIX-14 | T50 | Annullare il "finito" di un fresco dalla card cancella la scadenza scritta a mano: `backend/app/services/pantry.py:459` (`record_event` azzera `expires_on` per ogni evento di `FINISHED_ANSWERS`, anche `fresh_finished` della card) e `backend/app/services/cards.py:260-276` (`undo_fresh` toglie solo l'evento). Mozzarella in scadenza mercoledì, tocco + "Annulla" martedì → giovedì è `in_casa` e fuori da "Controlla" (senza il tocco sarebbe `incerto`, scaduta). Viola §4.8 "mai di più"; tocca anche §4.4. Test `test_verify_ondata7.py::test_a_card_finished_tap_undone_keeps_the_expiry_date` (xfail strict) | consegnato (`bcb79f2`) | `task/FIX-14-annulla-finito-scadenza` (migrazione 0004: `pantry_event.margin_before`/`expires_on_before`; `services.pantry.undo_event` per l'annulla della card e della spunta; `make lint test e2e` verdi: pytest 1381, Vitest 219, E2E 40 + 1 saltato motivato; `docs/pr/FIX-14.md`)
+| FIX-14 | T50 | Annullare il "finito" di un fresco dalla card cancella la scadenza scritta a mano: `backend/app/services/pantry.py:459` (`record_event` azzera `expires_on` per ogni evento di `FINISHED_ANSWERS`, anche `fresh_finished` della card) e `backend/app/services/cards.py:260-276` (`undo_fresh` toglie solo l'evento). Mozzarella in scadenza mercoledì, tocco + "Annulla" martedì → giovedì è `in_casa` e fuori da "Controlla" (senza il tocco sarebbe `incerto`, scaduta). Viola §4.8 "mai di più"; tocca anche §4.4. Test `test_verify_ondata7.py::test_a_card_finished_tap_undone_keeps_the_expiry_date` (xfail strict) | mergiato (`7c4ae0c`, `make lint test e2e` verdi: pytest 1381, Vitest 219, E2E 40 + 1 saltato motivato; migrazione 0004) — consegnato (`bcb79f2`) | `task/FIX-14-annulla-finito-scadenza` (migrazione 0004: `pantry_event.margin_before`/`expires_on_before`; `services.pantry.undo_event` per l'annulla della card e della spunta; `make lint test e2e` verdi: pytest 1381, Vitest 219, E2E 40 + 1 saltato motivato; `docs/pr/FIX-14.md`)
 
 ## Verifiche di ondata
 
