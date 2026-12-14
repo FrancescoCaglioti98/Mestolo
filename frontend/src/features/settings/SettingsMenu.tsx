@@ -1,8 +1,9 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ChipButton, Input, Sheet, Skeleton, Stepper } from '../../components/ui';
+import { ChipButton, Sheet, Skeleton, Stepper } from '../../components/ui';
 import { SUPPORTED_LANGUAGES } from '../../lib/i18n';
+import { BringListChoice } from '../bring/BringListChoice';
 import { useSettings, useUpdateSettings, type Settings } from './api';
 
 /**
@@ -90,40 +91,15 @@ function SettingsFields({ settings }: { settings: Settings }) {
         </div>
       </Field>
       {settings.bring_available && (
-        <BringListField
-          // A new saved value (from the server) resets the field.
-          key={settings.bring_list ?? ''}
-          saved={settings.bring_list}
-          onSave={(bring_list) => update.mutate({ bring_list })}
-        />
+        <Field title={t('bring.label')} hint={t('bring.hint')}>
+          {/* A list of the account (T43), saved at once by its id. */}
+          <BringListChoice
+            saved={settings.bring_list}
+            label={t('bring.label')}
+            onChoose={(bring_list) => update.mutate({ bring_list })}
+          />
+        </Field>
       )}
     </div>
-  );
-}
-
-/** Name of the Bring! list (T43 sends the shopping there): saved when leaving the field or with Enter. */
-function BringListField({ saved, onSave }: { saved: string | null; onSave: (name: string | null) => void }) {
-  const { t } = useTranslation('settings');
-  const [value, setValue] = useState(saved ?? '');
-  const save = () => {
-    const name = value.trim() || null;
-    if (name !== saved) onSave(name);
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    save();
-  };
-  return (
-    <form onSubmit={submit}>
-      <Input
-        label={t('bring.label')}
-        hint={t('bring.hint')}
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        onBlur={save}
-        autoComplete="off"
-        enterKeyHint="done"
-      />
-    </form>
   );
 }

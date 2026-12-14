@@ -18,7 +18,7 @@
   },
   "bring": {
     "label": "Bring! list",
-    "hint": "The name of the Bring! list to send the shopping to."
+    "hint": "Where “Send to Bring!” puts the shopping."
   },
   "loadError": "Cannot read the settings. Try again in a moment.",
   "saveError": "Setting not saved. Try again."

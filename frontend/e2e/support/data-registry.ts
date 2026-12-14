@@ -133,6 +133,9 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
     weeks: ['2028-02-07'],
     names: ['penne', 'E2E T32 Biscotti della nonna', 'E2E T32 Grissini'],
   },
+  // T43: runs on the second app server (fake Bring! account, its own database): the week
+  // of the list sent to Bring!, the recipe and the manual item.
+  'bring.spec.ts': { weeks: ['2028-03-06'], names: ['E2E T43 Frittata di zucchine', 'E2E T43 detersivo'] },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;

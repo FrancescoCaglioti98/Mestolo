@@ -1,9 +1,12 @@
-import { ChevronDown, Circle, CircleCheck, Pencil, Plus, ShoppingBasket } from 'lucide-react';
+import { ChevronDown, Circle, CircleCheck, Pencil, Plus, ShoppingBasket, WifiOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, CardBody, EmptyState, Input, PageHeader, Skeleton, useToast } from '../../components/ui';
+import { ApiError } from '../../lib/api';
 import { cn } from '../../lib/cn';
+import { useOnline } from '../../lib/online';
+import { SendToBring } from '../bring/SendToBring';
 import {
   useAddManual,
   useAnswerCheck,
@@ -340,6 +343,20 @@ function ListContent({ list }: { list: ShoppingList }) {
   );
 }
 
+/** §4.13: no offline mode; the last list stays readable and this says why nothing can change. */
+function OfflineBanner() {
+  const { t } = useTranslation('shopping');
+  return (
+    <p
+      role="status"
+      className="mb-3 flex items-center gap-2 rounded-2xl bg-warning-soft px-3 py-2 text-sm text-warning [&_svg]:size-4 [&_svg]:shrink-0"
+    >
+      <WifiOff aria-hidden />
+      {t('offline')}
+    </p>
+  );
+}
+
 /**
  * `/shopping` (PIANO.md §4.6, §4.7, D1): the list writes itself from the plan and the
  * pantry (no "genera" or "rigenera"). Short: "Ho fatto la spesa", "Reparti" and
@@ -352,6 +369,12 @@ export function ShoppingPage() {
   const list = shopping.data;
   const updating = shopping.isFetching && !shopping.isLoading;
   const toBuy = list ? itemsToBuy(list) : [];
+  // §4.13: offline for the browser, or the server no longer reachable (a fetch that
+  // failed without an HTTP answer) while the last list is still shown. Every change is
+  // disabled (the fieldsets below) until the network comes back: no queue of changes.
+  const online = useOnline();
+  const unreachable = list !== undefined && shopping.isError && !(shopping.error instanceof ApiError);
+  const readOnly = !online || unreachable;
 
   let content;
   if (list === undefined) {
@@ -379,19 +402,23 @@ export function ShoppingPage() {
       <PageHeader
         title={t('title')}
         actions={
-          <>
+          <fieldset disabled={readOnly} className="contents">
             {list?.bulk_purchase && <BulkPurchaseSheet items={toBuy} />}
             <AislesSheet />
-          </>
+          </fieldset>
         }
         className="mb-3"
       />
-      <AddItemForm />
-      {/* Always present, so the page does not jump while the data are refreshed (Lezioni §5). */}
-      <p role="status" className="-mt-2 mb-1 min-h-5 text-sm text-muted-foreground">
-        {updating ? t('updating') : null}
-      </p>
-      {content}
+      {readOnly && <OfflineBanner />}
+      <fieldset disabled={readOnly} className="min-w-0">
+        <SendToBring items={toBuy} />
+        <AddItemForm />
+        {/* Always present, so the page does not jump while the data are refreshed (Lezioni §5). */}
+        <p role="status" className="-mt-2 mb-1 min-h-5 text-sm text-muted-foreground">
+          {updating ? t('updating') : null}
+        </p>
+        {content}
+      </fieldset>
     </>
   );
 }

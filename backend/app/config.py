@@ -10,6 +10,7 @@ Tasks add their own ``MESTOLO_*`` settings here.
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -36,6 +37,10 @@ class Settings(BaseSettings):
     # flow_check point it at their fixture server) and the timeout of one lookup.
     off_base_url: str = "https://world.openfoodfacts.org"
     off_timeout_seconds: float = 4.0
+    # Bring! (T43): ``bring-api`` = the real Bring! (unofficial library); ``fake`` = the
+    # fake client of ``app.services.bring_fake`` (E2E tests, flow_check, development: the
+    # real Bring! is never called). Either way the button needs BRING_EMAIL/BRING_PASSWORD.
+    bring_client: Literal["bring-api", "fake"] = "bring-api"
 
 
 @lru_cache

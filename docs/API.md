@@ -113,7 +113,7 @@ Le tre impostazioni di `PIANO.md` §3 ("Impostazioni"), lette e cambiate dal **m
 
 - `household_size`: persone di casa, intero da 1 a `MAX_SERVINGS` (99, `app/domain/limits.py`; lo stesso massimo dello stepper delle porzioni nel frontend, `src/lib/limits.ts`). Default 1. È il default di `meal_slot.people` (T20): cambiandolo, gli slot vuoti che avevano ancora il vecchio default lo seguono (sezione "Piano").
 - `language`: `it|en`, lingua della UI. Default `it`. Il client la applica all'avvio (la copia in `localStorage` serve solo a disegnare la prima schermata già nella lingua giusta).
-- `bring_list`: nome della lista di Bring! a cui inviare la spesa (T43), oppure `null` (non scelta).
+- `bring_list`: la lista di Bring! a cui inviare la spesa, oppure `null` (non scelta). Dal menu (T43) si salva l'**id** della lista scelta tra quelle dell'account (`GET /api/bring/lists`); un nome scritto prima di T43 vale ancora (confronto senza maiuscole e spazi doppi). Regole in "Bring! (T43)".
 - `bring_available`: **sola lettura**, vero se sul server sono impostate entrambe le variabili d'ambiente `BRING_EMAIL` e `BRING_PASSWORD` (non vuote). Senza credenziali la riga della lista nel menu e il pulsante "Invia a Bring!" (T43) non si vedono. Le credenziali non compaiono mai nella risposta.
 
 ### `GET /api/settings`
@@ -1242,3 +1242,35 @@ Servizio `app.services.shopping` (nessuna regola della lista: solo ingressi e sc
 - `read_list(session, today) -> ListReading`: `.shopping` è la `ShoppingList` del dominio (`items_to_buy` = da comprare + "Controlla" senza risposta, con `ListItem.quantity` come specifica: è ciò che invia **T43**), `.cart_rows` le righe del carrello di oggi per chiave.
 - `tick(session, today, key, quantity=None, *, source="list")`, `bulk_purchase(session, today, items)`, `answer_check(session, today, key, answer)`, `add_manual(session, label)`: le stesse operazioni delle rotte (sollevano `ShoppingError` con `status`, `code`, `params`).
 - **T51**: "aggiungi alla spesa" di una scorta = evento `running_low` della dispensa (`POST /api/pantry/product/events`), niente voce a mano (nota di T40): la scorta entra da sola tra quelle da comprare.
+
+## Bring! (T43)
+
+"Invia a Bring!" (`PIANO.md` §4.12, D2): **a senso unico** e **best effort**. Router `app/api/bring.py`, servizio `app/services/bring.py` (client `BringApiClient` sulla libreria non ufficiale `bring-api`), scelta della lista in `app/domain/bring.py` (`choose_list`). Mestolo **aggiunge** le voci a una lista dell'account; ciò che si spunta in Bring! non torna indietro (la dispensa si aggiorna con "Ho fatto la spesa", D1). Nessuna scrittura in Mestolo, qualunque cosa risponda Bring!.
+
+- **Credenziali solo dall'ambiente**: `BRING_EMAIL`, `BRING_PASSWORD` (mai nel DB, nei log o nelle risposte). Senza una delle due, `GET /api/settings` dice `bring_available: false` (la pagina non mostra il pulsante né la riga del menu) e ogni rotta qui sotto risponde `404` `{"code": "bring_not_configured"}`.
+- **Client finto**: con `MESTOLO_BRING_CLIENT=fake` (default `bring-api`) il server usa `app/services/bring_fake.py` invece di Bring!: un account con le liste `Casa` (`fake-home`, riceve le voci in memoria) e `Non risponde` (`fake-broken`, fallisce come una rete assente). Solo per E2E, `flow_check` e sviluppo; servono comunque le due variabili (un valore qualunque).
+- **Errori di Bring!** → `502` `{"code": "bring_failed", "params": {"reason": "network" | "auth" | "response"}}`: `network` = Bring! non raggiungibile (rete, DNS, timeout di 15 s), `auth` = credenziali rifiutate, `response` = risposta con un errore o illeggibile. La lista di Mestolo resta com'è e continua a funzionare.
+
+### `GET /api/bring/lists`
+
+Le liste dell'account (il menu impostazioni sceglie dove va la spesa). Risposta `200`:
+
+```json
+{ "lists": [ { "id": "9b3ba561-…", "name": "Casa" } ] }
+```
+
+`id` è il `listUuid` di Bring!: è il valore da salvare in `bring_list` con `PATCH /api/settings`.
+
+### `POST /api/bring/send?today=…` — "Invia a Bring!"
+
+Corpo: le voci **da comprare più quelle di "Controlla" senza risposta** (`ShoppingList.items_to_buy`: `check` + le voci di `aisles` di `GET /api/shopping`), con i testi scritti dal client nella lingua della UI (gli stessi della pagina):
+
+```json
+{ "items": [ { "key": "zucchini", "name": "Zucchine", "spec": "circa 600 g" }, { "key": "salt", "name": "Sale", "spec": "" } ] }
+```
+
+- `key`: `ShoppingItem.key`; `name`: il nome mostrato (1–200 caratteri dopo aver tolto gli spazi); `spec`: la quantità indicativa (`quantity`) formattata, `""` se non c'è (q.b., scorte). Lista vuota, chiavi ripetute o nome vuoto → `422`.
+- Il server decide **cosa** si invia: le chiavi devono essere **esattamente** quelle di `items_to_buy` di `today`; altrimenti (la lista è cambiata da quando la pagina l'ha letta) `409` `{"code": "shopping_list_changed"}` e non si invia nulla.
+- **Lista di destinazione** (`choose_list`): quella di `bring_list` (per id o, per un valore scritto prima di T43, per nome); se non è scelta e l'account ha **una sola** lista, quella. Altrimenti `400` con `bring_list_not_chosen` (più liste, nessuna scelta), `bring_list_not_found` (la lista scelta non c'è più) o `bring_no_lists` (account senza liste); non si invia nulla. Mai un'altra lista in silenzio.
+- Le voci si **aggiungono** alla lista ("da comprare"); una voce già presente in Bring! dovrebbe essere aggiornata con la nuova specifica (comportamento di Bring!, verificato solo con dati finti). Le voci tolte da Mestolo dopo un invio restano in Bring!.
+- Risposta `200`: `{ "sent": 5, "list": { "id": "9b3ba561-…", "name": "Casa" } }`. Non cambia piano, lista, dispensa né card: il client **non** chiama `invalidateKitchen`.

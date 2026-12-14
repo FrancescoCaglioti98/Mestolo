@@ -110,5 +110,6 @@
     "aisle_not_found": "Unknown aisle.",
     "aisle_order_invalid": "Invalid order of the aisles.",
     "bulk_purchase_disabled": "\"I went shopping\" is off."
-  }
+  },
+  "offline": "You are offline: changes are not available."
 }

@@ -282,5 +282,46 @@ def test_green_against_the_real_backend(live_backend: str) -> None:
         # Step 10 (T52, API): a meal cooked with more servings → final card; off-plan use.
         assert re.search(r"^\[ok\]\s+10\. ", output, re.M), output
         assert output.count("ok      [T52]") == 2, output
-        # Steps 12, 13: no task enabling them is merged yet (each adds its checks).
-        assert output.count("[saltato]") == LAST_STEP - 11, output
+        # Step 13 (T43, API): without credentials there is no Bring! and the list stays.
+        assert re.search(r"^\[ok\]\s+13\. ", output, re.M), output
+        assert output.count("ok      [T43]") == 1, output
+        # Step 12: no task enabling it is merged yet (it adds its checks).
+        assert output.count("[saltato]") == LAST_STEP - 12, output
+
+
+@pytest.fixture
+def fake_bring_instance(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The instance has (fake) Bring! credentials and the fake client; flow_check knows it."""
+    monkeypatch.setenv("BRING_EMAIL", "flow@example.invalid")
+    monkeypatch.setenv("BRING_PASSWORD", "flow-fake-password")
+    monkeypatch.setenv("MESTOLO_BRING_CLIENT", "fake")
+    monkeypatch.setenv("MESTOLO_FLOW_BRING_FAKE", "1")
+
+
+def test_step_13_sends_to_the_fake_bring_account(
+    fake_bring_instance: None, live_backend: str
+) -> None:
+    """With the fake Bring! client the items reach "Casa" and "Non risponde" fails (twice)."""
+    from app.services.bring_fake import FAKE_HOME, FakeBringClient
+
+    FakeBringClient.received.clear()
+    for run in (1, 2):
+        code, output = _run("--base-url", live_backend, "--only", "13")
+        assert code == 0, output
+        assert re.search(r"^\[ok\]\s+13\. ", output, re.M), output
+        names = [item.name for item in FakeBringClient.received[FAKE_HOME.id]]
+        assert names.count("Flow T43 detersivo") == run, names
+
+
+def test_step_13_never_calls_bring_without_the_fake_flag(
+    fake_bring_instance: None, live_backend: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Credentials but no ``MESTOLO_FLOW_BRING_FAKE`` (maybe a real account): nothing is sent."""
+    from app.services.bring_fake import FakeBringClient
+
+    monkeypatch.delenv("MESTOLO_FLOW_BRING_FAKE")
+    FakeBringClient.received.clear()
+    code, output = _run("--base-url", live_backend, "--only", "13")
+    assert code == 0, output
+    assert re.search(r"^\[ok\]\s+13\. ", output, re.M), output
+    assert FakeBringClient.received == {}
