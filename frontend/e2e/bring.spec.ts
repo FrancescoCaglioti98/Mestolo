@@ -110,6 +110,7 @@ test.describe('Bring! e senza rete', () => {
     await expect(toast(page, t('bring:errors.bring_list_not_chosen'))).toBeVisible();
 
     // Chosen in the settings menu: "Casa" receives every item to buy (Controlla included).
+    await dismissToasts(page);
     await chooseList(page, 'Casa', () => captureScreenshot('bring-settings'));
     const sent = page.waitForResponse((r) => r.url().includes('/api/bring/send'));
     await sendButton(page).click();
