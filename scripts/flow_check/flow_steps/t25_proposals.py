@@ -3,7 +3,8 @@
 - Step 4: "Proponimi → cambia → Accetta tutto" on a week with a free meal, a planned
   meal and its leftovers, a meal out and past days: drafts only on the empty meals from
   "today", "cambia" gives another recipe, "Scarta le proposte" removes the drafts,
-  "Accetta tutto" turns them into meals.
+  "Accetta tutto" turns them into meals. A dessert as strong as the others (wish, to
+  try, favourite) is never a draft (D14 a, FIX-15).
 - Step 11: a product with an expiry date typed by hand is an ingredient to use in
   Proponimi: the recipe that uses it wins the week after (no wish there) and its draft
   says why ("uses_ingredient").
@@ -27,6 +28,7 @@ NEXT_WEEK = FLOW_WEEK + dt.timedelta(weeks=1)
 FLOW_TAG = "flowcheck-t25"
 TITLES = ("Flow T25 orzotto", "Flow T25 frittata", "Flow T25 vellutata", "Flow T25 polenta")
 PLANNED = "Flow T25 minestra"
+DESSERT = "Flow T25 tiramisù"
 CHEESE = "Flow T25 robiola dei controlli"
 CHEESE_RECIPE = "Flow T25 torta di robiola"
 
@@ -86,10 +88,10 @@ def _wishes(ctx: FlowContext, monday: dt.date, tags: list[str]) -> None:
     ctx.expect_status(resp, 200, "PUT /api/wishes")
 
 
-def _recipe(ctx: FlowContext, title: str, ingredients: str) -> int:
+def _recipe(ctx: FlowContext, title: str, ingredients: str, category: str = "single_course") -> int:
     body = {
         "title": title,
-        "category": "single_course",
+        "category": category,
         "servings": 2,
         "tags": [FLOW_TAG],
         "ingredients_text": ingredients,
@@ -107,6 +109,7 @@ def propose_change_discard_accept(ctx: FlowContext) -> None:
     _reset(ctx)
     own = {_recipe(ctx, title, "200 g di riso") for title in TITLES}
     planned = _recipe(ctx, PLANNED, "200 g di riso")
+    _recipe(ctx, DESSERT, "250 g di mascarpone", category="dessert")
     today = _day(FLOW_WEEK, 3)  # Thursday: Monday to Wednesday are past
     friday = _day(FLOW_WEEK, 4)
     week = _week(ctx, FLOW_WEEK, today)
@@ -126,6 +129,7 @@ def propose_change_discard_accept(ctx: FlowContext) -> None:
         (data["outcome"], data["proposed"], set(drafts)) == ("proposed", 4, weekend),
         f"bozze: {data['outcome']} {data['proposed']} {sorted(drafts)}",
     )
+    # Never the dessert (D14 a), though it has the wish, "da provare" and the star too.
     ctx.expect(set(drafts.values()) <= own, f"proposte non delle ricette dei controlli: {drafts}")
     keys = ("kind", "recipe", "people", "servings", "leftover_of", "skipped")
     for old, new in zip(before, data["week"]["slots"], strict=True):

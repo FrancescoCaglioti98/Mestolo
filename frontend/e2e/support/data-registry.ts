@@ -130,6 +130,8 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
       'E2E T25 Torta rustica',
       'e2e-t25',
       'E2E T25 mix della casa',
+      // FIX-15 (D14 a): a dessert as strong as the others, never a draft.
+      'E2E T25 Tiramisù della domenica',
     ],
   },
   // T32: the products added with a barcode (the OFF fixture "Penne rigate" → catalog penne,
