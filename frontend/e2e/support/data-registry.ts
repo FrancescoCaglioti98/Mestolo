@@ -69,6 +69,11 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
   'verify-ondata6.spec.ts': { weeks: ['2027-06-07'], names: ['E2E V6 Focaccia della verifica', 'flour'] },
   // FIX-12 (D11): a recipe edited after its meal does not raise the pantry estimate.
   'pantry-dose.spec.ts': { weeks: ['2027-07-05'], names: ['E2E FIX-12 Insalata di quinoa', 'quinoa'] },
+  // T50: the meal cards of Monday 2027-11-01 (dinner 👍 + marjoram finished, lunch ignored).
+  'cards.spec.ts': {
+    weeks: ['2027-11-01'],
+    names: ['E2E T50 Lasagne della card', 'E2E T50 Frittata dimenticata', 'marjoram', 'dill'],
+  },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;

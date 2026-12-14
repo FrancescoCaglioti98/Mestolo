@@ -263,5 +263,7 @@ def test_green_against_the_real_backend(live_backend: str) -> None:
         # Steps 8, 9, 11 (T31, API): the pantry scales, a skipped meal restores it, expiry.
         assert re.search(r"^\[ok\]\s+11\. ", output, re.M), output
         assert output.count("ok      [T31]") == 3, output
+        # Step 8 (T50, API): 👍 and a fresh product finished from the card; an ignored card.
+        assert output.count("ok      [T50]") == 2, output
         # Steps 3, 5-7, 10, 12, 13: no task enabling them is merged yet (each adds its checks).
         assert output.count("[saltato]") == LAST_STEP - 6, output

@@ -1,0 +1,47 @@
+{
+  "section": "How was it?",
+  "label": "Card: {{title}}",
+  "question": "How was {{title}}?",
+  "when": {
+    "lunch_today": "Today's lunch",
+    "dinner_today": "Today's dinner",
+    "lunch_yesterday": "Yesterday's lunch",
+    "dinner_yesterday": "Yesterday's dinner",
+    "lunch_other": "{{day}}'s lunch",
+    "dinner_other": "{{day}}'s dinner"
+  },
+  "verdict": {
+    "label": "Did you like it?",
+    "liked": "Good",
+    "disliked": "Didn't like it"
+  },
+  "fresh": {
+    "label": "Anything finished? Tap what is gone",
+    "finished": "{{name}}: finished",
+    "undone": "{{name}}: no longer finished"
+  },
+  "dismiss": "Close the card of {{title}}",
+  "undo": "Undo",
+  "details": {
+    "open": "Details",
+    "title": "Details: {{title}}",
+    "description": "All optional.",
+    "stars": "Stars",
+    "star_one": "{{count}} star",
+    "star_other": "{{count}} stars",
+    "effort": "How was it to make?",
+    "effortOptions": {
+      "easy": "Easy",
+      "right": "Just right",
+      "too_complex": "Too complicated"
+    },
+    "makeAgain": "Make again",
+    "notes": "Notes",
+    "save": "Save",
+    "saved": "Details saved"
+  },
+  "errors": {
+    "save": "Could not save. Try again.",
+    "closed": "This card is gone."
+  }
+}

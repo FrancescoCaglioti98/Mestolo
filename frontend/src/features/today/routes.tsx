@@ -1,6 +1,6 @@
 import type { RouteObject } from 'react-router-dom';
 
-import { PlaceholderPage } from '../../app/PlaceholderPage';
+import { TodayPage } from './TodayPage';
 
-/** Placeholder of the section (T04): the task that builds it replaces the element. */
-export const routes: RouteObject[] = [{ path: '/', element: <PlaceholderPage section="today" /> }];
+/** "Oggi": provisional page with the meal cards (T50); the home is T51's (PIANO.md §4.9). */
+export const routes: RouteObject[] = [{ path: '/', element: <TodayPage /> }];

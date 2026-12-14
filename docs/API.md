@@ -789,7 +789,7 @@ Il client chiama `invalidateKitchen` dopo **ogni** mutazione di una card (il ver
 
 - **T51 (home)**: la sezione "Card dei pasti appena fatti" è `MealCardsSection` di `src/features/cards/` (si nasconde da sola senza card); oggi la monta la pagina Oggi provvisoria in `src/features/today/TodayPage.tsx`, che T51 sostituisce.
 - **T52 (card finale)**: dopo aver scritto `cooked_at`, `GET /api/cards/{slot_id}` e il componente `MealCardView` (stesse rotte). Una cottura **fuori piano** non ha slot: T52 scrive la sua valutazione con `slot_id = null` (una rotta sua, stessa forma del verdetto), che le statistiche contano già.
-- **T25 (Proponimi)** e **T53**: leggere le valutazioni con `services.cards.valid_ratings(session)` (stesso filtro delle statistiche), scriverle con le rotte sopra.
+- **T25 (Proponimi)** e **T53**: leggere le valutazioni con `services.card_state.valid_ratings(session)` (stesso filtro delle statistiche), scriverle con le rotte sopra.
 
 ## Tipi di dominio condivisi (contratto interno, orchestratore, prima dell'ondata 3)
 
