@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-14 · ondata 7 mergiata (T23, T41, T50); verifica dell'ondata 7 in corso
+Ultimo aggiornamento: 2026-12-14 · ondata 7 verificata; FIX-14 in corso; poi ondata 8 (T25, T32, T43, T52)
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -57,6 +57,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | FIX-11 | T40 (effetto su D10) | `backend/app/domain/shopping.py:165-176` `line_label` lascia "q.b." nel testo delle righe non riconosciute: "erbette di campo q.b." e "200 g di erbette di campo" diventano due voci con chiavi diverse, e il pasto fatto con la riga q.b. non conta come uso per D10 (la voce comprata resta "in casa"). Test `test_d10_a_used_unrecognized_q_b_line_also_counts_as_a_use` (xfail strict) | mergiato (`7953188`, `make lint test` verdi) — consegnato (`9d30169`, `task/FIX-11-qb-non-riconosciute`; `make lint test` verdi: pytest 978, Vitest 165, nessun xfail; vedi `docs/pr/FIX-11.md`) |
 | FIX-12 | T31 | `backend/app/services/pantry.py:170` (`_planned_meals`, righe 192 e 206): gli usi dei pasti già fatti si ricalcolano a ogni lettura dalle righe e porzioni **attuali** della ricetta: modificare la ricetta dopo averla cucinata (dose minore o più porzioni) **alza** la stima (riso 540 g → 770 g). Viola §4.8 "mai di più". **Decisione D11 (a) del proprietario** (`PIANO.md` §0): i pasti fatti contano con la ricetta com'era quando sono stati cucinati; riguarda anche correzione di alias e ri-analisi all'avvio. Test `test_verify_ondata6.py::test_editing_the_recipe_of_a_done_meal_does_not_raise_the_estimate` [smaller-dose, more-servings] (xfail strict) | mergiato (`3c93ed9`, `make lint test e2e` verdi: pytest 1272, Vitest 191, E2E 35 + 1 saltato motivato; migrazione 0003 `meal_dose`; `make ci` verde su main, flow_check contro il container 7 ok / 7 saltati) — consegnato (`362800c`) | `task/FIX-12-dosi-pasti-fatti` (tabella `meal_dose`, migrazione 0003; alias con `?today=`; dopo `git merge main` `make lint test e2e` verdi: pytest 1272, Vitest 191, E2E 35 + 1 saltato motivato; `docs/pr/FIX-12.md`)
 | FIX-13 | T31 | `scripts/flow_check/flow_steps/t31_pantry.py:29` ridefinisce `MARGIN_MAX = 2.0` fuori da `app/domain/pantry.py` (regola: ogni costante della stima una sola volta); importarla o leggerla dall'API | mergiato (`2eaf65c`, `make lint test` verdi; `make ci` verde su main dopo FIX-12) — consegnato (`e0eff64`, `task/FIX-13-costante-flow-check`) |
+| FIX-14 | T50 | Annullare il "finito" di un fresco dalla card cancella la scadenza scritta a mano: `backend/app/services/pantry.py:459` (`record_event` azzera `expires_on` per ogni evento di `FINISHED_ANSWERS`, anche `fresh_finished` della card) e `backend/app/services/cards.py:260-276` (`undo_fresh` toglie solo l'evento). Mozzarella in scadenza mercoledì, tocco + "Annulla" martedì → giovedì è `in_casa` e fuori da "Controlla" (senza il tocco sarebbe `incerto`, scaduta). Viola §4.8 "mai di più"; tocca anche §4.4. Test `test_verify_ondata7.py::test_a_card_finished_tap_undone_keeps_the_expiry_date` (xfail strict) | in corso (`task/FIX-14-annulla-finito-scadenza`) |
 
 ## Verifiche di ondata
 
@@ -68,7 +69,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | 4 | `b75f270` | `2cdfed4` | 4 problemi → FIX-6…FIX-9 | `make ci` verde (pytest 851, Vitest 128, E2E 24, flow_check contro il container 3 ok / 11 saltati); CA di T10, T24, T40 con prova; FIX-2, FIX-3, FIX-4, FIX-5 risolti; test del verificatore `3e90a76` mergiati (3 avversari sulla dispensa attraverso la lista + 5 xfail strict = FIX-6, FIX-7, FIX-9)
 | 5 | `c0cc14b` | `44983f2` | superata, 2 problemi minori → FIX-10, FIX-11 | `make ci` verde (pytest 961, Vitest 165, E2E 26, flow_check contro il container 6 ok / 8 saltati; i passi 8–9 "ok" coprono solo la parte di T20); CA di T11 e T20 con prova; FIX-6, FIX-7, FIX-8, FIX-9 risolti; test del verificatore `817a8f4` mergiati (3 verdi + 1 xfail strict = FIX-11)
 | 6 | `c8fada7` | `4094a5c` | superata, 1 problema → FIX-12 (+ FIX-13 minore) | `make ci` verde (pytest 1237, Vitest 191, E2E 33 + 1 saltato motivato, flow_check contro il container 7 ok / 7 saltati); CA di T12, T21, T31 con prova; FIX-10 e FIX-11 risolti; test del verificatore `31e3677` mergiati (`008a480`: 6 test avversari sulla dispensa verdi + 2 xfail strict = FIX-12, E2E piano → dispensa)
-| 7 | `a1b9d3e` | `17be9a3` | in corso | |
+| 7 | `a1b9d3e` | `17be9a3` | superata, 1 problema → FIX-14 | `make ci` verde (pytest 1369, Vitest 219, E2E 40 + 1 saltato motivato, flow_check contro il container 11 ok / 3 saltati); CA di T23, T41, T50 con prova; FIX-12 e FIX-13 risolti; test del verificatore `2a418bb` mergiati (`b3b7aa4`: 4 test avversari verdi + 1 xfail strict = FIX-14)
 
 ## Da fare scoperti
 
