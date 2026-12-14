@@ -7,6 +7,8 @@ import { queryKeys } from '../../lib/queryKeys';
 import { cardKeys, useCardDetails, useDismissCard, useFreshFinished, useVerdict } from './api';
 
 const TODAY = '2027-11-02';
+const SLOT = { slot_id: 31 };
+const SESSION = { slot_id: null, session_id: 5 };
 
 function json(body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -46,21 +48,34 @@ afterEach(() => {
 describe('card mutations and the cache rule (cards → plan, shopping, pantry, home, recipes)', () => {
   /** Each case: a hook that returns "send the mutation". */
   const cases: [string, () => () => Promise<unknown>, string, string][] = [
-    ['verdict', () => sender(useVerdict(31), 'liked' as const), 'PUT', '/api/cards/31/verdict?today=2027-11-02'],
-    ['details', () => sender(useCardDetails(31), { stars: 4 }), 'PATCH', '/api/cards/31/details?today=2027-11-02'],
+    ['verdict', () => sender(useVerdict(SLOT), 'liked' as const), 'PUT', '/api/cards/31/verdict?today=2027-11-02'],
+    ['details', () => sender(useCardDetails(SLOT), { stars: 4 }), 'PATCH', '/api/cards/31/details?today=2027-11-02'],
     [
       'fresh finished',
-      () => sender(useFreshFinished(31), { key: 'basil', finished: true }),
+      () => sender(useFreshFinished(SLOT), { key: 'basil', finished: true }),
       'POST',
       '/api/cards/31/fresh/finished?today=2027-11-02&key=basil',
     ],
     [
       'fresh undone',
-      () => sender(useFreshFinished(31), { key: 'basil', finished: false }),
+      () => sender(useFreshFinished(SLOT), { key: 'basil', finished: false }),
       'DELETE',
       '/api/cards/31/fresh/finished?today=2027-11-02&key=basil',
     ],
-    ['dismiss', () => sender(useDismissCard(31), undefined), 'POST', '/api/cards/31/dismiss?today=2027-11-02'],
+    ['dismiss', () => sender(useDismissCard(SLOT), undefined), 'POST', '/api/cards/31/dismiss?today=2027-11-02'],
+    // The final card of a cooking outside the plan (T52): same answers, its own routes.
+    [
+      'verdict of a cooking outside the plan',
+      () => sender(useVerdict(SESSION), 'liked' as const),
+      'PUT',
+      '/api/cooking/sessions/5/card/verdict?today=2027-11-02',
+    ],
+    [
+      'fresh finished of a cooking outside the plan',
+      () => sender(useFreshFinished(SESSION), { key: 'sage', finished: true }),
+      'POST',
+      '/api/cooking/sessions/5/card/fresh/finished?today=2027-11-02&key=sage',
+    ],
   ];
 
   it.each(cases)('%s sends the client today and invalidates the whole kitchen', async (_, hook, method, url) => {

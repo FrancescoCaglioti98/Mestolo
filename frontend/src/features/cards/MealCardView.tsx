@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, ChipButton, useToast } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { localToday } from '../../lib/today';
-import { useDismissCard, useFreshFinished, useVerdict } from './api';
+import { cardId, useDismissCard, useFreshFinished, useVerdict } from './api';
 import { DetailsSheet } from './DetailsSheet';
 import { chipName, errorKey, weekday, whenKey } from './format';
 import type { FreshChip, MealCard, Verdict } from './types';
@@ -19,9 +19,10 @@ import type { FreshChip, MealCard, Verdict } from './types';
 export function MealCardView({ card, onClosed }: { card: MealCard; onClosed?: () => void }) {
   const { t, i18n } = useTranslation('cards');
   const { toast } = useToast();
-  const verdict = useVerdict(card.slot_id);
-  const fresh = useFreshFinished(card.slot_id);
-  const dismiss = useDismissCard(card.slot_id);
+  const verdict = useVerdict(card);
+  const fresh = useFreshFinished(card);
+  const dismiss = useDismissCard(card);
+  const id = cardId(card);
   const [details, setDetails] = useState(false);
   const title = card.recipe.title;
   const onError = (error: unknown) => toast({ title: t(errorKey(error)), tone: 'danger' });
@@ -56,7 +57,7 @@ export function MealCardView({ card, onClosed }: { card: MealCard; onClosed?: ()
   });
 
   return (
-    <Card role="group" aria-label={t('label', { title })} data-card={card.slot_id} className="p-4">
+    <Card role="group" aria-label={t('label', { title })} data-card={id} className="p-4">
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className="text-sm text-muted-foreground">{when}</p>
@@ -98,10 +99,10 @@ export function MealCardView({ card, onClosed }: { card: MealCard; onClosed?: ()
 
       {card.fresh.length > 0 && (
         <div className="mt-3 flex flex-col gap-2">
-          <p id={`card-fresh-${card.slot_id}`} className="text-sm text-muted-foreground">
+          <p id={`card-fresh-${id}`} className="text-sm text-muted-foreground">
             {t('fresh.label')}
           </p>
-          <div role="group" aria-labelledby={`card-fresh-${card.slot_id}`} className="flex flex-wrap gap-2">
+          <div role="group" aria-labelledby={`card-fresh-${id}`} className="flex flex-wrap gap-2">
             {card.fresh.map((chip) => (
               <ChipButton
                 key={chip.item_key}

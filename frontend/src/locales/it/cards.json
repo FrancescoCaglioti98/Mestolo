@@ -8,7 +8,10 @@
     "lunch_yesterday": "Pranzo di ieri",
     "dinner_yesterday": "Cena di ieri",
     "lunch_other": "Pranzo di {{day}}",
-    "dinner_other": "Cena di {{day}}"
+    "dinner_other": "Cena di {{day}}",
+    "cooked_today": "Cucinata oggi",
+    "cooked_yesterday": "Cucinata ieri",
+    "cooked_other": "Cucinata {{day}}"
   },
   "verdict": {
     "label": "Ti è piaciuta?",

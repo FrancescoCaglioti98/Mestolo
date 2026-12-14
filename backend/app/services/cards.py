@@ -89,7 +89,7 @@ def _meal(session: Session, slot: MealSlot) -> rules.CardMeal:
     )
 
 
-def _finished_events(session: Session, today: dt.date, keys: Sequence[str]) -> dict[str, Event]:
+def finished_events(session: Session, today: dt.date, keys: Sequence[str]) -> dict[str, Event]:
     """The last "finished" answer (up to ``today``) of each product of ``keys``."""
     if not keys:
         return {}
@@ -108,7 +108,7 @@ def _finished_events(session: Session, today: dt.date, keys: Sequence[str]) -> d
     return found
 
 
-def _chips(
+def fresh_chips(
     keys: Sequence[str],
     meal: rules.CardMeal,
     states: Mapping[str, PantryState],
@@ -141,7 +141,7 @@ def _views(session: Session, today: dt.date, slots: Sequence[MealSlot]) -> list[
     products = pantry_service.meal_products(session, today, first, last)
     states = pantry_service.pantry_states(session, today)
     keys = sorted({key for slot, _ in meals for key in products.get(cast(int, slot.id), ())})
-    finished = _finished_events(session, today, keys)
+    finished = finished_events(session, today, keys)
     views: list[CardView] = []
     for slot, meal in meals:
         recipe = session.get(Recipe, slot.recipe_id) if slot.recipe_id is not None else None
@@ -155,7 +155,7 @@ def _views(session: Session, today: dt.date, slots: Sequence[MealSlot]) -> list[
                 meal=meal,
                 open=rules.is_open(meal, today),
                 rating=ratings.get(meal.slot_id) if meal.answered else None,
-                fresh=_chips(products.get(meal.slot_id, ()), meal, states, finished),
+                fresh=fresh_chips(products.get(meal.slot_id, ()), meal, states, finished),
             )
         )
     return views
@@ -263,6 +263,14 @@ def undo_fresh(session: Session, today: dt.date, slot_id: int, key: str) -> Card
     view = _open_card(session, today, slot_id)
     if not any(chip.item_key == key and chip.finished for chip in view.fresh):
         raise CardError("card_fresh_not_finished", {"key": key})
+    undo_card_finished(session, key, view.meal.on, today)
+    return read_card(session, today, slot_id)
+
+
+def undo_card_finished(session: Session, key: str, meal_on: dt.date, today: dt.date) -> None:
+    """Remove the last "finished" written by a card for ``key`` from ``meal_on`` to
+    ``today`` and put the product back as it was (``pantry.undo_event``); commits.
+    Shared with the final card of a cooking outside the plan (T52)."""
     statement = (
         select(PantryEvent)
         .where(
@@ -273,11 +281,10 @@ def undo_fresh(session: Session, today: dt.date, slot_id: int, key: str) -> Card
         .order_by(col(PantryEvent.at).desc(), col(PantryEvent.id).desc())
     )
     for row in session.exec(statement):
-        if view.meal.on <= local_day(row.at) <= today:
+        if meal_on <= local_day(row.at) <= today:
             pantry_service.undo_event(session, row)
             session.commit()
             break
-    return read_card(session, today, slot_id)
 
 
 def dismiss(session: Session, today: dt.date, slot_id: int) -> None:

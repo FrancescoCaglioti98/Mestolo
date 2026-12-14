@@ -85,7 +85,8 @@
     "flagError": "Modifica non salvata. Riprova.",
     "notFound": "Ricetta non trovata",
     "notFoundDescription": "Forse è stata eliminata.",
-    "loadError": "Non è stato possibile caricare la ricetta."
+    "loadError": "Non è stato possibile caricare la ricetta.",
+    "cookNow": "Cucina ora"
   },
   "delete": {
     "title": "Eliminare «{{title}}»?",

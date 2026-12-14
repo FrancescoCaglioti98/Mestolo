@@ -13,7 +13,8 @@ export function chipName(chip: Pick<FreshChip, 'name_it' | 'name_en'>, language:
 export function whenKey(card: Pick<MealCard, 'date' | 'meal'>, today: string): string {
   const days = Math.round((parseDay(today).getTime() - parseDay(card.date).getTime()) / 86_400_000);
   const day = days === 0 ? 'today' : days === 1 ? 'yesterday' : 'other';
-  return `when.${card.meal}_${day}`;
+  // A cooking outside the plan (T52) is neither lunch nor dinner.
+  return `when.${card.meal ?? 'cooked'}_${day}`;
 }
 
 /** The weekday of the meal (for `when.*_other`). */

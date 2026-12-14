@@ -85,7 +85,8 @@
     "flagError": "Change not saved. Try again.",
     "notFound": "Recipe not found",
     "notFoundDescription": "Maybe it was deleted.",
-    "loadError": "The recipe could not be loaded."
+    "loadError": "The recipe could not be loaded.",
+    "cookNow": "Cook now"
   },
   "delete": {
     "title": "Delete “{{title}}”?",

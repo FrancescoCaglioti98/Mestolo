@@ -58,6 +58,7 @@ from app.models.base import utcnow
 from app.models.enums import MappingSource, SlotKind
 from app.models.plan import MealSlot
 from app.models.recipes import IngredientAlias, Recipe, RecipeIngredient, RecipeStep
+from app.services import cooking_state
 from app.services.card_state import valid_ratings
 from app.services.recipe_lines import (
     keep_past_doses,
@@ -131,7 +132,10 @@ def _meal_record(slot: MealSlot) -> MealRecord:
 
 
 def meals_by_recipe(session: Session, recipe_id: int | None = None) -> dict[int, list[MealRecord]]:
-    """The plan meals with a recipe, grouped by recipe (one recipe if ``recipe_id``)."""
+    """The plan meals with a recipe, grouped by recipe (one recipe if ``recipe_id``),
+    plus the cookings outside the plan (T52, always done: they count in the statistics,
+    "mai cucinate" and the history of Proponimi like a meal cooked with the cooking mode).
+    """
     statement = select(MealSlot).where(col(MealSlot.recipe_id).is_not(None))
     if recipe_id is not None:
         statement = statement.where(MealSlot.recipe_id == recipe_id)
@@ -139,6 +143,8 @@ def meals_by_recipe(session: Session, recipe_id: int | None = None) -> dict[int,
     for slot in session.exec(statement):
         assert slot.recipe_id is not None
         grouped[slot.recipe_id].append(_meal_record(slot))
+    for cooked_id, records in cooking_state.meal_records(session, recipe_id).items():
+        grouped[cooked_id].extend(records)
     return grouped
 
 

@@ -279,11 +279,14 @@ def test_green_against_the_real_backend(live_backend: str) -> None:
         # Steps 4, 11 (T25, API): Proponimi → cambia → Scarta → Accetta tutto; an expiring
         # product of the pantry is an ingredient to use in the proposals.
         assert output.count("ok      [T25]") == 2, output
+        # Step 10 (T52, API): a meal cooked with more servings → final card; off-plan use.
+        assert re.search(r"^\[ok\]\s+10\. ", output, re.M), output
+        assert output.count("ok      [T52]") == 2, output
         # Step 13 (T43, API): without credentials there is no Bring! and the list stays.
         assert re.search(r"^\[ok\]\s+13\. ", output, re.M), output
         assert output.count("ok      [T43]") == 1, output
-        # Steps 10, 12: no task enabling them is merged yet (each adds its checks).
-        assert output.count("[saltato]") == LAST_STEP - 11, output
+        # Step 12: no task enabling it is merged yet (it adds its checks).
+        assert output.count("[saltato]") == LAST_STEP - 12, output
 
 
 @pytest.fixture

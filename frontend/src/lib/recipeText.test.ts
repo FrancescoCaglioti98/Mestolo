@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { highlightSegments } from './recipeText';
+import { durationSeconds, highlightSegments, stepMentions, stepTimers } from './recipeText';
 
 function marked(text: string): string[] {
   return highlightSegments(text)
@@ -40,5 +40,54 @@ describe('highlightSegments', () => {
     'Ora aggiungete il sale',
   ])('does not mark quantities or words: %s', (text) => {
     expect(marked(text)).toEqual([]);
+  });
+});
+
+describe('durationSeconds (timers of the cooking mode)', () => {
+  it.each([
+    ['10 minuti', 600],
+    ['1 minuto', 60],
+    ['2 ore', 7200],
+    ['1 ora e mezza', 5400],
+    ['1,5 ore', 5400],
+    ['30 sec', 30],
+    ['10-12 minuti', 600],
+    ['25 minutes', 1500],
+    ["un'ora", 3600],
+    ['un’ora e mezza', 5400],
+    ["mezz'ora", 1800],
+    ['un paio di minuti', 120],
+    ['an hour and a half', 5400],
+    ['half an hour', 1800],
+  ])('%s → %i s', (text, seconds) => {
+    expect(durationSeconds(text)).toBe(seconds);
+  });
+
+  it.each(['qualche minuto', 'pochi minuti', '180°C', 'zucchine'])('%s → no timer', (text) => {
+    expect(durationSeconds(text)).toBeNull();
+  });
+});
+
+describe('stepTimers', () => {
+  it('offers a timer for every duration with a number, once', () => {
+    expect(stepTimers('Cuocete 10 minuti a 180°C, girate e ancora 10 minuti; poi riposo 2 ore.')).toEqual([
+      { text: '10 minuti', seconds: 600 },
+      { text: '2 ore', seconds: 7200 },
+    ]);
+    expect(stepTimers('Mescolate per qualche minuto.')).toEqual([]);
+  });
+});
+
+describe('stepMentions', () => {
+  it('finds a name in the step, singular or plural, without accents', () => {
+    expect(stepMentions('Tagliate le zucchine a rondelle.', ['zucchina'])).toBe(true);
+    expect(stepMentions('Sbattete le uova.', ['uovo', 'egg'])).toBe(true);
+    expect(stepMentions('Unite i funghi porcini.', ['funghi porcini'])).toBe(true);
+    expect(stepMentions('Aggiungete il caffè.', ['caffe'])).toBe(true);
+  });
+
+  it('ignores short words and names not in the step', () => {
+    expect(stepMentions('Tagliate le zucchine.', ['farina 00'])).toBe(false);
+    expect(stepMentions('Mettete il sale.', ['di'])).toBe(false);
   });
 });

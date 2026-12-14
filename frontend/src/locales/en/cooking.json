@@ -1,0 +1,46 @@
+{
+  "page": "Cooking mode: {{title}}",
+  "exit": "Leave the cooking mode",
+  "planMeal": {
+    "lunch": "Today's lunch",
+    "dinner": "Today's dinner"
+  },
+  "view": {
+    "label": "How to see the steps",
+    "step": "One at a time",
+    "list": "All"
+  },
+  "ingredients": {
+    "open": "Ingredients",
+    "title": "Ingredients",
+    "inStep": "In this step",
+    "none": "This recipe has no ingredients."
+  },
+  "progress": "Step {{current}} of {{total}}",
+  "section": "{{section}} · {{current}}/{{count}}",
+  "steps": "Steps",
+  "goToStep": "Go to step {{number}}",
+  "prev": "Back",
+  "next": "Next",
+  "finish": "Done",
+  "noSteps": "This recipe has no steps: “Done” marks it as cooked.",
+  "timers": {
+    "label": "Timers",
+    "start": "Timer {{duration}}",
+    "startLabel": "Start a {{duration}} timer",
+    "item": "Step {{step}} · {{duration}}",
+    "done": "Done!",
+    "remove": "Remove the timer of step {{step}}"
+  },
+  "errors": {
+    "finish": "The cooking could not be saved. Try again.",
+    "slotChanged": "The meal in the plan changed meanwhile: the cooking was not saved.",
+    "notFound": "Recipe not found."
+  },
+  "done": {
+    "title": "Enjoy your meal!",
+    "description": "If you like, tell us how it went: it is all optional.",
+    "close": "Close",
+    "noCard": "The cooking is saved."
+  }
+}
