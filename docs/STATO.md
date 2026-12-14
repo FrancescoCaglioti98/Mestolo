@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-14 · il proprietario ha dato il via a tutte le ondate fino al collaudo finale; ondata 7 in corso (T23, T41, T50)
+Ultimo aggiornamento: 2026-12-14 · ondata 7 mergiata (T23, T41, T50); verifica dell'ondata 7 in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -31,7 +31,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T31 | Dispensa: API e pagina | 6 | T30, T20, T05, T04 | mergiato | `task/T31-dispensa` | merge `6deb1bd`: `make lint test e2e` verdi sul branch e su `main` (pytest 1237, Vitest 191, E2E 33 + 1 saltato motivato); E2E mozzarella e scorta che sta finendo, saltato → stima ripristinata; flow_check passi 8, 9, 11 (parte dispensa). Vedi `docs/pr/T31.md` |
 | T23 | Voglie | 7 | T20, T21, T10, T31 | mergiato | `task/T23-voglie` | merge `1ed4cba`: `make lint test e2e` verdi sul branch e su `main` (pytest 1307, Vitest 197, E2E 36 + 1 saltato motivato); E2E e flow_check passo 3; D12 aggiunta in §0 (da confermare). Vedi `docs/pr/T23.md` |
 | T41 | Lista della spesa: API e UI | 7 | T40, T31, T21 | mergiato | `task/T41-spesa` | merge `48fcab2`: `make lint test e2e` verdi sul branch e su `main` (pytest 1335, Vitest 211, E2E 39 + 1 saltato motivato); E2E e flow_check passi 5, 6, 7; spesa tipica 8 tocchi. Vedi `docs/pr/T41.md` |
-| T50 | Card dei pasti e valutazioni | 7 | T20, T31, T21 | consegnato | `task/T50-card` | API `/api/cards` (contratto in `docs/API.md`), dominio `app/domain/cards.py`, card ignorate applicate da `services.pantry`; pagina Oggi provvisoria con le card. Vedi `docs/pr/T50.md` |
+| T50 | Card dei pasti e valutazioni | 7 | T20, T31, T21 | mergiato | `task/T50-card` | merge `77caf8c`: `make lint test e2e` verdi sul branch e su `main` (pytest 1369, Vitest 219, E2E 40 + 1 saltato motivato); E2E 👍 e fresco finito dalla card; flow_check passo 8 (card); pagina Oggi provvisoria per T51. Vedi `docs/pr/T50.md` |
 | T25 | Proponimi: API e UI | 8 | T24, T21, T23 | da fare | | |
 | T32 | Codice a barre | 8 | T31 | da fare | | |
 | T43 | Bring! | 8 | T41 | da fare | | |
