@@ -45,13 +45,12 @@ from app.models.cooking import CookingSession
 from app.models.enums import SlotKind
 from app.models.pantry import PantryEvent, PantryProduct
 from app.models.plan import MealSlot
-from app.models.recipes import Recipe
+from app.models.recipes import Recipe, RecipeIngredient
 from app.models.settings import Setting
 from app.services import cooking_state
 from app.services.card_state import card_meals
 from app.services.catalog import get_catalog
 from app.services.recipe_lines import parsed_line, past_doses
-from app.services.recipes import ingredient_rows
 
 #: ``setting`` row that remembers the stock proposal was closed ("Fatto").
 PROPOSAL_CLOSED_KEY = "internal.pantry_stock_proposal_closed"
@@ -188,6 +187,26 @@ def _events(
     return found
 
 
+def _recipes_with_lines(
+    session: Session, ids: set[int]
+) -> dict[int, tuple[Recipe, tuple[ParsedLine, ...]]]:
+    """The recipes ``ids`` (deleted ones too) with their lines in order: two queries for
+    all of them (T60: a year of meals reads hundreds of recipes)."""
+    if not ids:
+        return {}
+    found = {
+        recipe.id: recipe
+        for recipe in session.exec(select(Recipe).where(col(Recipe.id).in_(ids)))
+        if recipe.id is not None
+    }
+    lines: dict[int, list[ParsedLine]] = {recipe_id: [] for recipe_id in found}
+    rows = select(RecipeIngredient).where(col(RecipeIngredient.recipe_id).in_(list(found)))
+    ordered = rows.order_by(col(RecipeIngredient.recipe_id), col(RecipeIngredient.position))
+    for row in session.exec(ordered):
+        lines[row.recipe_id].append(parsed_line(row))
+    return {key: (recipe, tuple(lines[key])) for key, recipe in found.items()}
+
+
 def _planned_meals(session: Session, start: dt.date, end: dt.date) -> list[PlannedMeal]:
     """The ``recipe`` slots from ``start`` to ``end`` with their recipe lines.
 
@@ -199,21 +218,12 @@ def _planned_meals(session: Session, start: dt.date, end: dt.date) -> list[Plann
         MealSlot.kind == SlotKind.RECIPE.value,
         col(MealSlot.recipe_id).is_not(None),
     )
-    recipes: dict[int, tuple[Recipe, tuple[ParsedLine, ...]] | None] = {}
+    slots = list(session.exec(statement))
+    recipes = _recipes_with_lines(session, {slot.recipe_id for slot in slots if slot.recipe_id})
     meals: list[PlannedMeal] = []
-    for slot in session.exec(statement):
+    for slot in slots:
         assert slot.id is not None and slot.recipe_id is not None
-        if slot.recipe_id not in recipes:
-            recipe = session.get(Recipe, slot.recipe_id)
-            recipes[slot.recipe_id] = (
-                None
-                if recipe is None
-                else (
-                    recipe,
-                    tuple(parsed_line(r) for r in ingredient_rows(session, slot.recipe_id)),
-                )
-            )
-        found = recipes[slot.recipe_id]
+        found = recipes.get(slot.recipe_id)
         if found is None:
             continue
         recipe, lines = found

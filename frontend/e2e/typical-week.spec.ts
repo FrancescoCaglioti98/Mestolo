@@ -191,7 +191,9 @@ async function walkTheWeek(page: Page, taps: TapCounter, variant: WeekVariant): 
   await advanceDays(page, 4); // Sunday: the cards of Tuesday expired without an answer
   await taps.navigate(navLink(page, 'plan'), '/plan');
   await taps.navigate(navLink(page, 'today'), '/');
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // Sunday's meals of the planned week, ready to cook: nothing asked first.
+  const meals = page.getByRole('region', { name: t('today:meals.title') });
+  await expect(meals.getByText(/E2E T60/).first()).toBeVisible();
 }
 
 test.describe('Settimana tipo (§5.3, passo 12)', () => {

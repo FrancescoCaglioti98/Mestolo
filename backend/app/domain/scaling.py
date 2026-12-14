@@ -40,6 +40,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import lru_cache
 from typing import Protocol
 
 from app.domain.types import IngredientId, ParsedLine
@@ -414,6 +415,12 @@ def _clean_label(text: str) -> str:
     return " ".join(text.split()).strip(f" ,;:-{_DASHES}")
 
 
+#: ``split_amount`` is pure and the same lines come back for every meal of the plan, of
+#: the list and of the pantry estimate (T60: a year of meals): its results are kept.
+SPLIT_CACHE_SIZE = 8192
+
+
+@lru_cache(maxsize=SPLIT_CACHE_SIZE)
 def split_amount(raw_text: str, quantity: float | None, unit: str | None) -> AmountSplit | None:
     """Take the amount out of the text of a line, if it is unambiguous.
 
