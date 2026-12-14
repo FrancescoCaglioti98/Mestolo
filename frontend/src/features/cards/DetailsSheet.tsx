@@ -17,7 +17,7 @@ const EFFORTS: readonly Effort[] = ['easy', 'right', 'too_complex'];
 export function DetailsSheet({ card, onClose }: { card: MealCard; onClose: () => void }) {
   const { t } = useTranslation('cards');
   const { toast } = useToast();
-  const save = useCardDetails(card.slot_id);
+  const save = useCardDetails(card);
   const [values, setValues] = useState<CardDetails>(card.details);
   const set = (changes: Partial<CardDetails>) => setValues((current) => ({ ...current, ...changes }));
 

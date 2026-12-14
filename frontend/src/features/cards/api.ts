@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiSend } from '../../lib/api';
 import { invalidateKitchen, queryKeys } from '../../lib/queryKeys';
 import { localToday } from '../../lib/today';
-import type { DetailsPatch, MealCard, Verdict } from './types';
+import type { CardRef, DetailsPatch, MealCard, Verdict } from './types';
 
 export const cardKeys = {
   all: [...queryKeys.today, 'cards'] as const,
@@ -32,6 +32,20 @@ export function useMealCards() {
   });
 }
 
+/**
+ * The API path of a card: `/cards/{slot_id}` for a meal of the plan (T50),
+ * `/cooking/sessions/{id}/card` for the final card of a cooking outside the plan (T52).
+ */
+export function cardPath(card: CardRef): string {
+  if (card.session_id != null) return `/cooking/sessions/${card.session_id}/card`;
+  return `/cards/${card.slot_id}`;
+}
+
+/** The DOM id of a card (`31` or `session-5`). */
+export function cardId(card: CardRef): string {
+  return card.session_id != null ? `session-${card.session_id}` : String(card.slot_id);
+}
+
 function useCardMutation<TInput>(send: (input: TInput) => Promise<MealCard | null>) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -40,30 +54,30 @@ function useCardMutation<TInput>(send: (input: TInput) => Promise<MealCard | nul
   });
 }
 
-export function useVerdict(slotId: number) {
+export function useVerdict(card: CardRef) {
   return useCardMutation((verdict: Verdict) =>
-    apiSend<MealCard>('PUT', withToday(`/cards/${slotId}/verdict`), {
+    apiSend<MealCard>('PUT', withToday(`${cardPath(card)}/verdict`), {
       verdict,
     }),
   );
 }
 
-export function useCardDetails(slotId: number) {
+export function useCardDetails(card: CardRef) {
   return useCardMutation((patch: DetailsPatch) =>
-    apiSend<MealCard>('PATCH', withToday(`/cards/${slotId}/details`), patch),
+    apiSend<MealCard>('PATCH', withToday(`${cardPath(card)}/details`), patch),
   );
 }
 
 /** A fresh chip: `finished: true` marks the product finished, `false` undoes the tap. */
-export function useFreshFinished(slotId: number) {
+export function useFreshFinished(card: CardRef) {
   return useCardMutation(({ key, finished }: { key: string; finished: boolean }) =>
-    apiSend<MealCard>(finished ? 'POST' : 'DELETE', withToday(`/cards/${slotId}/fresh/finished`, { key })),
+    apiSend<MealCard>(finished ? 'POST' : 'DELETE', withToday(`${cardPath(card)}/fresh/finished`, { key })),
   );
 }
 
-export function useDismissCard(slotId: number) {
+export function useDismissCard(card: CardRef) {
   return useCardMutation(async () => {
-    await apiSend<string>('POST', withToday(`/cards/${slotId}/dismiss`));
+    await apiSend<string>('POST', withToday(`${cardPath(card)}/dismiss`));
     return null;
   });
 }

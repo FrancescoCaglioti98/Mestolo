@@ -1,0 +1,46 @@
+{
+  "page": "Modalità cottura: {{title}}",
+  "exit": "Esci dalla cottura",
+  "planMeal": {
+    "lunch": "Pranzo di oggi",
+    "dinner": "Cena di oggi"
+  },
+  "view": {
+    "label": "Come vedere i passaggi",
+    "step": "Uno alla volta",
+    "list": "Tutti"
+  },
+  "ingredients": {
+    "open": "Ingredienti",
+    "title": "Ingredienti",
+    "inStep": "In questo passaggio",
+    "none": "Questa ricetta non ha ingredienti."
+  },
+  "progress": "Passaggio {{current}} di {{total}}",
+  "section": "{{section}} · {{current}}/{{count}}",
+  "steps": "Passaggi",
+  "goToStep": "Vai al passaggio {{number}}",
+  "prev": "Indietro",
+  "next": "Avanti",
+  "finish": "Fine",
+  "noSteps": "Questa ricetta non ha passaggi: con «Fine» la segni come cucinata.",
+  "timers": {
+    "label": "Timer",
+    "start": "Timer {{duration}}",
+    "startLabel": "Avvia un timer di {{duration}}",
+    "item": "Passaggio {{step}} · {{duration}}",
+    "done": "Fatto!",
+    "remove": "Togli il timer del passaggio {{step}}"
+  },
+  "errors": {
+    "finish": "Non è stato possibile salvare la cottura. Riprova.",
+    "slotChanged": "Il pasto del piano è cambiato nel frattempo: la cottura non è stata salvata.",
+    "notFound": "Ricetta non trovata."
+  },
+  "done": {
+    "title": "Buon appetito!",
+    "description": "Se vuoi, dicci com'è andata: è tutto facoltativo.",
+    "close": "Chiudi",
+    "noCard": "La cottura è salvata."
+  }
+}

@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ChefHat,
   ChevronDown,
+  CookingPot,
   Clock,
   Gauge,
   Heart,
@@ -100,10 +101,12 @@ function DeleteRecipe({ recipe }: { recipe: Recipe }) {
  * (PIANO.md §4.1). Only the actions that have a flow today are shown.
  *
  * - "Aggiungi al piano" (T21) is the **first, primary** button: it opens the sheet with
- *   the next 14 meals; T52 adds "Cucina ora" right after it.
+ *   the next 14 meals; "Cucina ora" (T52) right after it opens the cooking mode with the
+ *   servings chosen on the page (`servings`, `null` = the recipe's own: then the cooking
+ *   mode uses the servings of today's plan meal, if the recipe is in today's plan).
  * - The row wraps on narrow screens: keep at most two labelled buttons plus the icons.
  */
-function QuickActions({ recipe }: { recipe: Recipe }) {
+function QuickActions({ recipe, servings }: { recipe: Recipe; servings: number | null }) {
   const { t } = useTranslation('recipes');
   const { toast } = useToast();
   const patch = usePatchRecipe(recipe.id);
@@ -114,7 +117,12 @@ function QuickActions({ recipe }: { recipe: Recipe }) {
   return (
     <div role="group" aria-label={t('detail.actions')} data-testid="recipe-actions" className="flex flex-wrap items-center gap-2">
       <AddToPlanSheet recipeId={recipe.id} />
-      {/* T52: "Cucina ora" goes here, right after "Aggiungi al piano". */}
+      <Button asChild variant="secondary">
+        <Link to={servings === null ? `/cook/${recipe.id}` : `/cook/${recipe.id}?servings=${servings}`}>
+          <CookingPot aria-hidden />
+          {t('detail.cookNow')}
+        </Link>
+      </Button>
       <Button
         variant="secondary"
         aria-pressed={recipe.is_favorite}
@@ -160,7 +168,7 @@ function QuickActions({ recipe }: { recipe: Recipe }) {
   );
 }
 
-function Header({ recipe }: { recipe: Recipe }) {
+function Header({ recipe, servings }: { recipe: Recipe; servings: number | null }) {
   const { t } = useTranslation('recipes');
   const facts: { icon: typeof Clock; text: string; label?: string }[] = [];
   if (recipe.total_min !== null) {
@@ -203,7 +211,7 @@ function Header({ recipe }: { recipe: Recipe }) {
             </li>
           ))}
         </ul>
-        <QuickActions recipe={recipe} />
+        <QuickActions recipe={recipe} servings={servings} />
       </div>
     </section>
   );
@@ -434,7 +442,7 @@ export function RecipeDetailPage() {
   return (
     <article className="flex flex-col">
       <BackToRecipes />
-      <Header recipe={data} />
+      <Header recipe={data} servings={servings} />
       <div className="grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Ingredients
           recipe={data}

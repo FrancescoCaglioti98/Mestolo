@@ -10,6 +10,8 @@ describe('card display helpers', () => {
     expect(whenKey({ date: '2027-10-30', meal: 'lunch' }, '2027-11-02')).toBe('when.lunch_other');
     // Across the change of daylight saving time (last Sunday of October).
     expect(whenKey({ date: '2027-10-30', meal: 'dinner' }, '2027-10-31')).toBe('when.dinner_yesterday');
+    // A cooking outside the plan (T52) has no meal.
+    expect(whenKey({ date: '2027-11-02', meal: null }, '2027-11-02')).toBe('when.cooked_today');
   });
 
   it('capitalizes the product name in the UI language', () => {

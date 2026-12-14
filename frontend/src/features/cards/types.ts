@@ -19,10 +19,16 @@ export interface FreshChip {
 }
 
 export interface MealCard {
-  /** The id of the plan slot of the meal: the id of the card. */
-  slot_id: number;
+  /** The id of the plan slot of the meal: the id of the card (`null` for a cooking outside the plan). */
+  slot_id: number | null;
+  /**
+   * The final card of a cooking outside the plan (T52, docs/API.md "Modalità cottura"):
+   * the id of its session; absent or `null` for the card of a meal of the plan.
+   */
+  session_id?: number | null;
   date: string;
-  meal: 'lunch' | 'dinner';
+  /** `null` for a cooking outside the plan (neither lunch nor dinner). */
+  meal: 'lunch' | 'dinner' | null;
   recipe: {
     id: number;
     title: string;
@@ -38,3 +44,6 @@ export interface MealCard {
 }
 
 export type DetailsPatch = Partial<CardDetails>;
+
+/** What addresses a card: its plan slot or, for a cooking outside the plan, its session. */
+export type CardRef = Pick<MealCard, 'slot_id' | 'session_id'>;
