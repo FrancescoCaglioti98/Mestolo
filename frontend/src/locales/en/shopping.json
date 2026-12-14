@@ -1,0 +1,114 @@
+{
+  "title": "Shopping",
+  "updating": "Updating…",
+  "loadError": "I can't load the shopping list.",
+  "retry": "Try again",
+  "saveError": "Could not save. Try again.",
+  "empty": {
+    "title": "Nothing to buy",
+    "description": "The list writes itself when you plan your meals. If you need something else, add it above."
+  },
+  "add": {
+    "label": "Add to the list",
+    "placeholder": "Add (e.g. dish soap, 1 l milk)",
+    "submit": "Add",
+    "done": "Added: {{name}}"
+  },
+  "check": {
+    "title": "Check before you go",
+    "hint": "If you don't answer, it gets bought.",
+    "label": "Items to check",
+    "needed": "{{quantity}} needed",
+    "answers": "Answers for {{name}}",
+    "have": "I have it",
+    "toBuy": "To buy"
+  },
+  "toBuy": {
+    "label": "To buy: {{aisle}}"
+  },
+  "tick": {
+    "action": "Bought: {{name}}",
+    "done": "In the cart: {{name}}"
+  },
+  "item": {
+    "details": "{{name}}: what it's for"
+  },
+  "uses": {
+    "title": "What it's for",
+    "meal": "{{recipe}} ({{day}} · {{meal}}) {{quantity}}",
+    "toTaste": "to taste",
+    "manual": "Added by hand",
+    "stock": "Staple to buy again or to check"
+  },
+  "meals": {
+    "lunch": "lunch",
+    "dinner": "dinner"
+  },
+  "removeManual": "Remove from the list",
+  "removed": "Removed from the list: {{name}}",
+  "cart": {
+    "title": "In the cart",
+    "label": "Items in the cart",
+    "undo": "Undo",
+    "undoItem": "Undo: {{name}}",
+    "edit": "Change the bought quantity of {{name}}",
+    "noQuantity": "no quantity"
+  },
+  "purchase": {
+    "title": "How much did you buy?",
+    "quantity": "Bought quantity",
+    "packSize": "Pieces per pack (optional)",
+    "save": "Save",
+    "clear": "No quantity",
+    "invalid": "Type a number greater than zero.",
+    "hint": "The pantry starts from this quantity: it is only an indication.",
+    "done": "{{name}}: quantity updated"
+  },
+  "move": {
+    "action": "Move to another aisle",
+    "title": "Move {{name}}",
+    "label": "Aisles",
+    "done": "{{name}} → {{aisle}}"
+  },
+  "bulk": {
+    "open": "I went shopping",
+    "title": "I went shopping",
+    "description": "Tap to remove what you didn't find. The rest goes to the pantry.",
+    "label": "Bought items",
+    "confirm": "Confirm ({{count}})",
+    "done_one": "{{count}} item bought",
+    "done_other": "{{count}} items bought"
+  },
+  "aisles": {
+    "open": "Aisles",
+    "title": "Aisles",
+    "description": "The order you find them in at the supermarket.",
+    "label": "Order of the aisles",
+    "up": "Move up: {{aisle}}",
+    "down": "Move down: {{aisle}}",
+    "produce": "Fruit and vegetables",
+    "bakery": "Bakery",
+    "meat": "Meat",
+    "fish": "Fish",
+    "dairy": "Dairy and eggs",
+    "deli": "Deli",
+    "frozen": "Frozen",
+    "pantry": "Pasta, rice and tins",
+    "spices": "Spices and condiments",
+    "drinks": "Drinks",
+    "household": "Household",
+    "other": "Other"
+  },
+  "errors": {
+    "quantity_not_convertible": "This unit doesn't work for this product.",
+    "item_not_in_list": "This item is no longer in the list.",
+    "item_already_in_cart": "It is already in the cart.",
+    "item_not_in_check": "This item no longer needs a check.",
+    "cart_item_not_found": "This tick can no longer be undone.",
+    "purchase_not_tracked": "This item is not in the pantry.",
+    "manual_item_not_found": "This item is gone.",
+    "aisle_not_found": "Unknown aisle.",
+    "aisle_order_invalid": "Invalid order of the aisles.",
+    "bulk_purchase_disabled": "\"I went shopping\" is off."
+  }
+}

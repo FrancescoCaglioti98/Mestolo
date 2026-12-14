@@ -20,7 +20,8 @@ contract is in ``docs/API.md`` ("Dispensa").
   ``fresh_uncertain`` events, never stored, merged with the real ones at every read
   (``_ignored_cards``, rule in ``app.domain.cards``).
 - Other tasks use ``pantry_states`` (T41, T50, T51), ``record_event`` and
-  ``ensure_product`` (T41, T50, T51), ``needs_until_sunday`` (T41, T51).
+  ``ensure_product`` (T41, T50, T51), ``needs_until_sunday`` (T41, T51), ``planned_meals``
+  (T41).
 """
 
 from __future__ import annotations
@@ -221,6 +222,12 @@ def _planned_meals(session: Session, start: dt.date, end: dt.date) -> list[Plann
             )
         )
     return meals
+
+
+def planned_meals(session: Session, start: dt.date, end: dt.date) -> list[PlannedMeal]:
+    """The ``recipe`` slots from ``start`` to ``end`` with their **current** recipe lines
+    (T41: the slots of ``shopping.plan_window`` for ``build_list``)."""
+    return _planned_meals(session, start, end)
 
 
 def _cooking_meals(session: Session, start: dt.date, today: dt.date) -> list[PlannedMeal]:

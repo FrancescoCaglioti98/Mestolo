@@ -1,0 +1,30 @@
+{
+  "title": "Voglie della settimana",
+  "none": "Nessuna",
+  "hint": "Facoltative: valgono solo per questa settimana.",
+  "loadError": "Non è stato possibile caricare le voglie.",
+  "saveError": "Non è stato possibile salvare le voglie.",
+  "remove": "Togli {{name}}",
+  "tags": {
+    "label": "Tag"
+  },
+  "words": {
+    "label": "Parole",
+    "list": "Parole scelte",
+    "add": "Aggiungi una parola",
+    "placeholder": "es. pesce, al forno",
+    "addButton": "Aggiungi la parola"
+  },
+  "ingredients": {
+    "label": "Ingredienti da usare",
+    "list": "Ingredienti da usare scelti",
+    "add": "Cerca o scrivi un ingrediente",
+    "placeholder": "es. zucchine",
+    "addText": "Aggiungi «{{text}}»",
+    "results": "Ingredienti trovati",
+    "fromPantry": {
+      "expiring_soon": "{{name}} · scade il {{date}}",
+      "fresh_near_end": "{{name}} · da consumare entro il {{date}}"
+    }
+  }
+}

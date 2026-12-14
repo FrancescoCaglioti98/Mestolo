@@ -564,6 +564,68 @@ Copia una settimana passata nella settimana mostrata. Corpo:
 - **Avanzi**: `kind = leftover`, `recipe_id` = ricetta del pasto d'origine al momento del collegamento, `leftover_of_slot_id` = slot d'origine. Proponimi (T25) li considera pieni (non `empty`).
 - Le righe di una settimana si creano con `services.plan.ensure_slots(session, start, end)` (idempotente, sicura con richieste concorrenti).
 
+## Voglie (T23)
+
+Voglie della settimana (`PIANO.md` §3 `week_wishes`, §4.4): **tag**, **parole libere** e **ingredienti da usare** scelti a mano per una settimana, più gli ingredienti da usare **automatici** derivati dalla dispensa. Orientano Proponimi (T25), non sono mai obbligatorie. Router `app/api/wishes.py`, servizio `app/services/wishes.py`, regole pure in `app/domain/wishes.py`. Lo usano la riga "Voglie della settimana" della pagina Piano (T23) e Proponimi (T25).
+
+**`today` obbligatorio** su ogni rotta (`?today=YYYY-MM-DD`, data locale del client; senza o non valida → `422` standard): decide gli ingredienti automatici. `week` = lunedì `YYYY-MM-DD` della settimana (facoltativo: default la settimana di `today`); non un lunedì → `400` `{"code": "week_not_monday", "params": {"week": "2027-09-07"}}`.
+
+### Oggetto `WeekWishes`
+
+```json
+{
+  "week_start": "2027-09-06",
+  "tags": ["pesce"],
+  "words": ["al forno"],
+  "ingredients": [
+    { "key": "zucchini", "ingredient_id": "zucchini", "text": "", "name_it": "zucchina", "name_en": "zucchini" },
+    { "key": "erbette di campo", "ingredient_id": null, "text": "Erbette di campo", "name_it": "Erbette di campo", "name_en": "Erbette di campo" }
+  ],
+  "from_pantry": [
+    { "key": "mozzarella", "ingredient_id": "mozzarella", "text": "", "name_it": "mozzarella", "name_en": "mozzarella", "reason": "expiring_soon", "until": "2027-09-08" },
+    { "key": "spinach", "ingredient_id": "spinach", "text": "", "name_it": "spinaci", "name_en": "spinach", "reason": "fresh_near_end", "until": "2027-09-07" }
+  ]
+}
+```
+
+- `tags`: chip scelti tra i tag del ricettario (`GET /api/recipes/tags`), ripuliti come i tag delle ricette (`recipes.clean_tags`: minuscolo, spazi singoli, doppioni tolti). Il server non controlla che il tag esista ancora su una ricetta (un tag sparito non trova nulla).
+- `words`: parole libere ("pesce", "al forno"), nell'ordine scritto; Proponimi le cerca in titoli, tag e ingredienti con la ricerca di §4.1 ("Proponimi: dominio", `search_prefixes`).
+- `ingredients`: gli ingredienti da usare **scelti a mano**, nell'ordine scritto: una voce del catalogo (`ingredient_id`, `text` = `""`) o un testo (`ingredient_id` = `null`, `text` come scritto). `key` = l'identità del prodotto (`shopping.item_key`: id del catalogo o testo normalizzato), la stessa di dispensa e lista. `name_it` / `name_en`: i nomi del catalogo; per un testo entrambi = `text`.
+- `from_pantry`: gli ingredienti da usare **automatici**, ricalcolati a ogni lettura dalla dispensa con il `today` del client e **mai salvati** (non si tolgono a mano: si tolgono dalla dispensa, es. "Finito", o passano da soli). Stessi campi di `ingredients` (per un prodotto a testo della dispensa `text` = `key`, il testo normalizzato) più:
+  - `reason`: `expiring_soon` = prodotto con scadenza scritta a mano **entro** `EXPIRY_SOON_DAYS` (D4, 5 giorni: da `today` a `today + 5` compresi; un prodotto già scaduto non c'è); `fresh_near_end` = fresco "in casa" negli ultimi `FRESH_NEAR_END_DAYS` (D12, 2) giorni della durata tipica (`shelf_life_days` dall'ultimo allineamento: acquisto, "ce l'ho"…). Se valgono entrambe, `expiring_soon`.
+  - `until`: la scadenza (`expiring_soon`) o il giorno in cui il fresco diventa "incerto" (`fresh_near_end`, = allineamento + `shelf_life_days`).
+  - Contano solo i prodotti che la pagina Dispensa mostra (almeno un evento fino a `today`), **non** finiti, senza risposta "da comprare" e con una stima non arrivata a zero.
+  - Un prodotto già tra gli `ingredients` scelti a mano non si ripete qui.
+  - Ordine: per `until`, poi per `name_it`.
+  - Valgono solo per le settimane che toccano i giorni da `today` a `today + EXPIRY_SOON_DAYS` (la settimana di `today` e, dal mercoledì in poi, anche la successiva); per le altre settimane `from_pantry` è vuota.
+
+### `GET /api/wishes?today=…&week=…`
+
+Risposta `200`: il `WeekWishes` della settimana. Una settimana mai toccata ha `tags`, `words`, `ingredients` vuoti (nessuna riga creata).
+
+### `PUT /api/wishes?today=…&week=…`
+
+Sostituisce le voglie della settimana (il client manda sempre lo stato intero). Corpo, con **tutte e tre** le chiavi:
+
+```json
+{
+  "tags": ["pesce"],
+  "words": ["al forno"],
+  "ingredients": [ { "ingredient_id": "zucchini" }, { "text": "Erbette di campo" } ]
+}
+```
+
+- `tags`: al massimo `MAX_TAGS` (20) da `MAX_TAG_LENGTH` (40) caratteri dopo la pulizia (oltre → `422`).
+- `words`: ogni voce ripulita (spazi ai lati e doppi tolti); una voce con virgole diventa più parole ("pesce, al forno" → `["pesce", "al forno"]`); vuote e doppioni (maiuscole e accenti non contano) tolti mantenendo l'ordine; al massimo `MAX_WORDS` (10) da `MAX_WORD_LENGTH` (40) caratteri (oltre → `422`).
+- `ingredients`: ogni voce con **uno solo** tra `ingredient_id` e `text` (entrambi o nessuno → `422`). `ingredient_id` sconosciuto → `404` `{"code": "ingredient_not_found", "params": {"id": "…"}}`. `text`: 1–80 caratteri dopo aver tolto gli spazi; un testo uguale a un nome o sinonimo del catalogo (dopo la normalizzazione) diventa quella voce. Doppioni (stessa `key`) tolti mantenendo il primo; al massimo `MAX_INGREDIENTS` (20) voci (oltre → `422`).
+- Chiave mancante o sconosciuta, tipo sbagliato → `422`. Liste tutte vuote = nessuna voglia (ammesso).
+- Risposta `200`: il `WeekWishes` aggiornato (con `from_pantry`).
+- Il client chiama `invalidateKitchen` (Proponimi e la home dipendono dalle voglie); la query delle voglie sta sotto il prefisso `plan` (`[...queryKeys.plan, 'wishes', today, monday]`), così la ricalcolano anche le mutazioni della dispensa.
+
+### Per Proponimi (T25)
+
+`services.wishes.proposal_wishes(session, today, week_start) -> proposals.Wishes`: `tags`, `words` e `ingredients_to_use` = gli ingredienti scelti a mano **più** quelli di `from_pantry` (`IngredientToUse(ingredient_id=…)` per una voce del catalogo, `IngredientToUse(text=…)` per un testo), senza doppioni. È l'argomento `wishes` di `propose_week` / `change_proposal` ("Proponimi: dominio"). Nessuna regola delle voglie nel servizio di T25.
+
 ## Dispensa (T31)
 
 Pagina Dispensa e stato della dispensa (`PIANO.md` §3 "Dispensa", §4.8). Router `app/api/pantry.py`, servizio `app/services/pantry.py`; tutta la stima sta nel dominio puro: `app/domain/pantry.py` (T30, regole e costanti) e `app/domain/pantry_uses.py` (T31: usi dei pasti fatti e fabbisogno fino a domenica). Il servizio legge prodotti, eventi, piano e catalogo, costruisce gli ingressi e chiama il dominio: **nessuna regola di stima nel servizio**, nessuna quantità salvata. Lo usano la pagina Dispensa (T31), il codice a barre (T32), la lista della spesa (T41), le card (T50), la home (T51), la modalità cottura (T52).
@@ -933,3 +995,115 @@ Poi: le **scorte** (`is_stock`) senza fabbisogno con `needs_check(stato, 0)` ≠
   - `manual_ids`: id delle voci a mano dietro la voce (per toglierle).
   - `need_amount: float | None` — fabbisogno esatto fino a domenica nell'unità del prodotto (`None` se non quantificato): è l'`amount` dell'evento `have` di "ce l'ho" e il `need` di `pantry.calibrate`.
 - Costanti: `UNSEEN_RULE` (D3), `UNRECOGNIZED_RULE` (D10), `UNRECOGNIZED_LOOKBACK_DAYS` e `NEVER_SHOPPED` solo in `app/domain/shopping.py`.
+
+## Lista della spesa (T41)
+
+Pagina Spesa (`PIANO.md` §4.6, §4.7, D1). Router `app/api/shopping.py`, servizio `app/services/shopping.py`. La lista **non è salvata**: ogni lettura chiama `shopping.build_list` (dominio T40, contratto sopra) con gli ingressi letti dal DB; si aggiorna da sola quando cambiano piano, ricette o dispensa. **Nessuna regola della lista nel servizio**, nessun "genera/rigenera". Si salvano solo: voci a mano (`shopping_manual_item`), carrello del giorno (`shopping_cart`), ordine dei reparti (`aisle.position`), voci spostate (`aisle_override`); spunte e risposte diventano **eventi di dispensa** (servizio di T31).
+
+**`today` obbligatorio** su ogni rotta che dipende dal giorno (`?today=YYYY-MM-DD`, data locale del client; senza o non valida → `422` standard). Il client chiama `invalidateKitchen` dopo **ogni** mutazione (la dispensa, la home e le card dipendono dalla lista e viceversa).
+
+**Ingressi di `build_list`** (servizio, `read_list`):
+- `plan_needs`: gli slot `recipe` di `plan_window(today)` (da `today − UNRECOGNIZED_LOOKBACK_DAYS` a domenica, FIX-7) con le righe **attuali** della ricetta (`services.pantry.planned_meals`; il fabbisogno usa sempre la ricetta attuale, D11 riguarda solo la dispensa);
+- `pantry_states`: `services.pantry.pantry_states(session, today)` (usi dei pasti fatti con le dosi conservate, FIX-12);
+- `manual_items`: le voci a mano aperte (`done_at` nullo) e quelle chiuse **oggi** (giorno locale di `done_at` = `today`: sono nel carrello);
+- `cart`: le `item_key` di `shopping_cart` con `date == today`, **tranne** quelle che hanno di nuovo una voce a mano aperta (aggiunta dopo la spunta: torna da comprare);
+- `aisle_order` (`aisle` per `position`), `aisle_overrides` (`aisle_override`), `catalog`.
+
+### Oggetto `ShoppingItem`
+
+```json
+{
+  "key": "zucchini",
+  "label": "zucchine",
+  "name_en": "zucchini",
+  "ingredient_id": "zucchini",
+  "aisle": "produce",
+  "section": "buy",
+  "quantity": [ { "kind": "count", "display": { "amount": 4, "unit": "piece", "whole": 4, "fraction": null, "exact": null }, "package_size": null } ],
+  "needed": [ "IndicativeQuantity" ],
+  "prefill": { "shown": "IndicativeQuantity", "amount": 600.0, "unit": "g" },
+  "uses": [
+    { "slot_id": 12, "date": "2027-10-05", "meal": "dinner", "recipe_title": "Risotto", "amounts": [ "DisplayQuantity" ], "to_taste": false }
+  ],
+  "manual_ids": [],
+  "need_amount": 600.0,
+  "units": ["g", "piece"],
+  "purchase": null
+}
+```
+
+- `key`: `ListItem.key` (id del catalogo o testo normalizzato): identifica la voce in spunta, carrello, "Controlla" e reparto. `label`: `ListItem.label` (italiano: nome del catalogo, testo della riga non riconosciuta o della voce a mano); `name_en`: nome inglese del catalogo (`null` se la voce non è del catalogo). La UI usa `name_en` in inglese, altrimenti `label`, con la maiuscola.
+- `section`: `check` ("Controlla prima di uscire"), `buy` (da comprare), `cart` ("Nel carrello", spuntata oggi).
+- `quantity` (da comprare), `needed` (fabbisogno fino a domenica, mostrato in "Controlla"), `prefill` (quantità precompilata della spunta, `null` = acquisto senza quantità): forme di "Quantità" (T08). `need_amount`: fabbisogno esatto nell'unità del prodotto (`null` se non quantificato).
+- `uses`: "a cosa serve" (pasti dell'orizzonte che la usano, per data e pasto; `amounts` vuote per "q.b."). Arriva con la lista: la UI la mostra solo quando si tocca la voce.
+- `manual_ids`: id delle voci a mano dietro la voce (per toglierle con `DELETE /api/shopping/manual/{id}`).
+- `units`: le unità offerte per cambiare la quantità comprata (`g|ml|piece|pack`): l'unità del prodotto, `piece` se il catalogo conosce il peso al pezzo, `pack` se c'è una confezione abituale o i pezzi per confezione; per una voce non del catalogo solo `piece`.
+- `purchase` (solo nel carrello, altrimenti `null`): `{ "cart_id": 3, "amount": 600.0, "unit": "g", "shown": IndicativeQuantity | null, "tracked": true }` — la quantità registrata in dispensa dall'acquisto (`amount` nell'unità `unit` del prodotto, `null` = senza quantità) e come mostrarla ("4 zucchine", "1 kg"); `tracked` falso se la voce non è entrata in dispensa (voce a mano a testo senza pasti, acqua): la quantità non si cambia.
+
+### `GET /api/shopping?today=…`
+
+Risposta `200`:
+
+```json
+{
+  "check": [ "ShoppingItem" ],
+  "aisles": [ { "aisle": "produce", "items": [ "ShoppingItem" ] } ],
+  "cart": [ "ShoppingItem" ],
+  "bulk_purchase": true
+}
+```
+
+- `check`: "Controlla prima di uscire" (in cima, nell'ordine dei reparti); `aisles`: le voci da comprare per reparto, nell'ordine scelto dall'utente, solo reparti non vuoti (il nome del reparto lo traduce la UI: `shopping:aisles.<chiave>`); `cart`: le voci spuntate oggi, per nome.
+- Le voci da comprare **più** quelle di `check` (senza risposta) sono `ShoppingList.items_to_buy`: ciò che propone "Ho fatto la spesa" e che invierà "Invia a Bring!" (T43).
+- `bulk_purchase`: `BULK_PURCHASE_ENABLED` (D1, `app/domain/shopping.py`): se falso la UI non mostra "Ho fatto la spesa" e la rotta risponde `404`.
+
+Ogni mutazione qui sotto risponde con la **lista aggiornata** (stessa forma di `GET`), così il client può mostrarla subito; deve comunque chiamare `invalidateKitchen`.
+
+### `POST /api/shopping/cart?today=…` — spunta
+
+Corpo: `{ "key": "zucchini" }` oppure `{ "key": "zucchini", "quantity": { "amount": 5, "unit": "piece" } }`.
+
+- La voce deve essere tra quelle da comprare o in "Controlla" (una voce di "Controlla" spuntata è comprata): altrimenti `409` `{"code": "item_not_in_list", "params": {"key": …}}`; già nel carrello oggi → `409` `item_already_in_cart`.
+- **Entra in dispensa** con un evento `purchase` (`source = "list"`) e la quantità `quantity` (convertita nell'unità del prodotto) oppure, senza `quantity`, `prefill.amount` (`null` → acquisto senza quantità: freschi "in casa", lunga conservazione confezione abituale, regola 1). Una riga **non riconosciuta** crea il prodotto a testo con `item_key = key` (`services.pantry.ensure_product`), così da lì segue la dispensa (D10). **Non** entrano in dispensa: l'acqua (`NEVER_SHOPPED`) e una voce a mano a testo che nessun pasto usa (non è un prodotto della dispensa, §4.3).
+- Le voci a mano dietro la voce si chiudono (`done_at` = giorno del client); una riga in `shopping_cart` (`date = today`, `pantry_event_id`) la mostra "Nel carrello" fino a fine giornata.
+- `quantity`: `amount` > 0 (al massimo 100000), `unit` `g|ml|piece|pack`, `pack_size` facoltativo (pezzi per confezione, solo con `pack`). `pack` = `amount × pack_size` pezzi, oppure i pezzi per confezione del catalogo (`package_size`, es. uova 6), oppure la confezione abituale (`usual_package`). Non convertibile → `400` `{"code": "quantity_not_convertible", "params": {"unit": …, "product_unit": …}}`.
+- Risposta `201`: la lista.
+
+### `PATCH /api/shopping/cart/{cart_id}?today=…` — cambia la quantità comprata
+
+Corpo: `{ "quantity": { "amount": 2, "unit": "pack" } }` oppure `{ "quantity": null }` (svuotata: acquisto senza quantità). Cambia l'`amount` dell'evento `purchase` della spunta (nessun evento nuovo: la stima si ricalcola). Voce del carrello sconosciuta o non di oggi → `404` `cart_item_not_found`; voce non entrata in dispensa → `409` `purchase_not_tracked`; quantità non convertibile → `400` `quantity_not_convertible`. Risposta `200`: la lista.
+
+### `DELETE /api/shopping/cart/{cart_id}?today=…` — annulla
+
+Solo per le spunte di oggi (fino a fine giornata): toglie l'evento `purchase` della spunta (la stima torna quella di prima), riapre le voci a mano chiuse oggi con la stessa chiave e toglie la riga del carrello. Sconosciuta o non di oggi → `404` `cart_item_not_found`. Risposta `200`: la lista.
+
+### `POST /api/shopping/bulk-purchase?today=…` — "Ho fatto la spesa" (D1)
+
+Corpo: `{ "items": [ { "key": "zucchini" }, { "key": "rice", "quantity": { "amount": 1, "unit": "pack" } } ] }` — le voci **rimaste selezionate** del foglio (che propone `check` + da comprare, tutte selezionate). Ogni voce segue le **stesse regole della spunta** (`source = "bulk"`, quantità precompilata o quella indicata). Le voci tolte dal foglio non cambiano: restano in lista, **nessuna** diventa "finita". Prima di scrivere si controllano tutte (tutto o niente): lista vuota o chiavi ripetute → `422`; una chiave non da comprare né in "Controlla" → `409` `item_not_in_list`; quantità non convertibile → `400`. `BULK_PURCHASE_ENABLED` falso → `404` `bulk_purchase_disabled`. Risposta `201`: la lista.
+
+### `POST /api/shopping/check?today=…` — "Controlla prima di uscire"
+
+Corpo: `{ "key": "rice", "answer": "have" }` (ce l'ho) oppure `{ "key": "rice", "answer": "to_buy" }` (da comprare). Scrive l'evento di dispensa `have` / `to_buy` con `source = "check"` (`services.pantry.record_event`: "ce l'ho" porta il fabbisogno fino a domenica, taratura del margine, regola 4); la lista si ricalcola: "ce l'ho" toglie la voce, "da comprare" la sposta tra quelle da comprare. Una voce non in "Controlla" → `409` `item_not_in_check`. Senza risposta la voce resta in "Controlla" e conta tra quelle da comprare (§4.7). Risposta `201`: la lista.
+
+### `POST /api/shopping/manual?today=…` — voce a mano
+
+Corpo: `{ "label": "Detersivo piatti" }` (1–80 caratteri dopo aver tolto gli spazi, altrimenti `422`). Il testo passa dal parser (`parse_line` con gli alias dell'utente): se riconosce un ingrediente la voce ne prende l'id e il reparto (e si unisce alla voce del piano con la stessa chiave), altrimenti reparto `other`. Risposta `201`: la lista.
+
+### `DELETE /api/shopping/manual/{id}?today=…`
+
+Toglie una voce a mano aperta (`manual_ids` della voce). Sconosciuta o già chiusa → `404` `manual_item_not_found`. Risposta `200`: la lista.
+
+### `PUT /api/shopping/aisle-overrides?today=…` — "Sposta in un altro reparto"
+
+Corpo: `{ "key": "zucchini", "aisle": "frozen" }`. La scelta è ricordata per la chiave (`aisle_override`), anche nelle liste dei giorni dopo. Reparto sconosciuto → `404` `aisle_not_found`. Risposta `200`: la lista.
+
+### `GET /api/shopping/aisles` e `PUT /api/shopping/aisles`
+
+L'ordine dei reparti (pagina "Reparti" della lista). `GET` → `200` `{ "aisles": ["produce", "bakery", …] }` nell'ordine scelto. `PUT` con `{ "order": ["bakery", "produce", …] }`: **tutte** le chiavi esistenti, ognuna una volta, altrimenti `400` `{"code": "aisle_order_invalid"}`; risposta `200` `{ "aisles": [...] }`.
+
+### Per chi usa la lista (T43, T51, T53)
+
+Servizio `app.services.shopping` (nessuna regola della lista: solo ingressi e scritture):
+- `read_list(session, today) -> ListReading`: `.shopping` è la `ShoppingList` del dominio (`items_to_buy` = da comprare + "Controlla" senza risposta, con `ListItem.quantity` come specifica: è ciò che invia **T43**), `.cart_rows` le righe del carrello di oggi per chiave.
+- `tick(session, today, key, quantity=None, *, source="list")`, `bulk_purchase(session, today, items)`, `answer_check(session, today, key, answer)`, `add_manual(session, label)`: le stesse operazioni delle rotte (sollevano `ShoppingError` con `status`, `code`, `params`).
+- **T51**: "aggiungi alla spesa" di una scorta = evento `running_low` della dispensa (`POST /api/pantry/product/events`), niente voce a mano (nota di T40): la scorta entra da sola tra quelle da comprare.

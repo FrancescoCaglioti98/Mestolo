@@ -63,6 +63,9 @@ DONE_MEAL_DOSE_RULE: DoneMealDoseRule = "as_cooked"
 # until a meal uses it (D10) and then becomes uncertain (docs/DECISIONI.md, T31).
 TEXT_PRODUCT_KIND: Literal["fresh", "long_life"] = "fresh"
 TEXT_PRODUCT_SHELF_LIFE_DAYS = 7
+# D12 (PIANO.md §0, T23): a fresh product "in casa" is an ingredient to use in the last
+# days of its typical shelf life (``app.domain.wishes.pantry_to_use``).
+FRESH_NEAR_END_DAYS = 2
 
 # --- closed sets of values ---------------------------------------------------------
 # The strings are the ones stored in the tables (``app.models.enums``, checked by a

@@ -69,6 +69,37 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
   'verify-ondata6.spec.ts': { weeks: ['2027-06-07'], names: ['E2E V6 Focaccia della verifica', 'flour'] },
   // FIX-12 (D11): a recipe edited after its meal does not raise the pantry estimate.
   'pantry-dose.spec.ts': { weeks: ['2027-07-05'], names: ['E2E FIX-12 Insalata di quinoa', 'quinoa'] },
+  // T23: the wishes of two weeks, the recipes of the tag chip, the tag and the pantry product.
+  'wishes.spec.ts': {
+    weeks: ['2027-09-06', '2027-09-13'],
+    names: [
+      'E2E T23 Orata al forno',
+      'E2E T23 Spigola al sale',
+      'E2E T23 Branzino in crosta',
+      'e2e-t23-mare',
+      'E2E T23 Burrata',
+    ],
+  },
+  // T41: the weeks of the list (steps 5, 6, 7), the recipes, the manual item and the
+  // products the list ticks or answers (the pantry is global: catalog ids and texts).
+  'shopping.spec.ts': {
+    weeks: ['2027-10-04', '2027-10-11', '2027-10-18'],
+    names: [
+      'E2E T41 Melanzane ripiene',
+      'E2E T41 Zuppa di legumi',
+      'E2E T41 Peperonata',
+      'E2E T41 erbette di campo',
+      'E2E T41 detersivo',
+      'eggplant',
+      'lentils',
+      'chickpeas',
+      'beans',
+      'spelt',
+      'barley',
+      'bell_pepper',
+      'carrot',
+    ],
+  },
   // T50: the meal cards of Monday 2027-11-01 (dinner 👍 + marjoram finished, lunch ignored).
   'cards.spec.ts': {
     weeks: ['2027-11-01'],

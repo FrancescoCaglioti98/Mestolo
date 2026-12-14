@@ -265,5 +265,12 @@ def test_green_against_the_real_backend(live_backend: str) -> None:
         assert output.count("ok      [T31]") == 3, output
         # Step 8 (T50, API): 👍 and a fresh product finished from the card; an ignored card.
         assert output.count("ok      [T50]") == 2, output
-        # Steps 3, 5-7, 10, 12, 13: no task enabling them is merged yet (each adds its checks).
-        assert output.count("[saltato]") == LAST_STEP - 6, output
+        # Step 3 (T23, API): wishes of the week, a recipe to try, an ingredient to use.
+        assert re.search(r"^\[ok\]\s+3\. ", output, re.M), output
+        assert output.count("ok      [T23]") == 2, output
+        # Steps 5, 6, 7 (T41, API): the list follows the plan, "Controlla", tick and bulk.
+        for step in (5, 6, 7):
+            assert re.search(rf"^\[ok\]\s+{step}\. ", output, re.M), output
+        assert output.count("ok      [T41]") == 3, output
+        # Steps 10, 12, 13: no task enabling them is merged yet (each adds its checks).
+        assert output.count("[saltato]") == LAST_STEP - 10, output
