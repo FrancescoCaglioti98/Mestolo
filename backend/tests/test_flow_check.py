@@ -226,6 +226,8 @@ def live_backend(data_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     monkeypatch.setenv("MESTOLO_STATIC_DIR", str(static))
     # The import from a link (T12) reads the fixture server of flow_check on 127.0.0.1.
     monkeypatch.setenv("MESTOLO_IMPORT_ALLOWED_HOSTS", "127.0.0.1")
+    # The barcode (T32) never asks the real Open Food Facts: nothing listens here.
+    monkeypatch.setenv("MESTOLO_OFF_BASE_URL", "http://127.0.0.1:9/off")
     get_settings.cache_clear()
     app = create_app()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
@@ -263,6 +265,8 @@ def test_green_against_the_real_backend(live_backend: str) -> None:
         # Steps 8, 9, 11 (T31, API): the pantry scales, a skipped meal restores it, expiry.
         assert re.search(r"^\[ok\]\s+11\. ", output, re.M), output
         assert output.count("ok      [T31]") == 3, output
+        # Step 11 (T32, API): a code named by hand stays associated with its product.
+        assert output.count("ok      [T32]") == 1, output
         # Step 8 (T50, API): 👍 and a fresh product finished from the card; an ignored card.
         assert output.count("ok      [T50]") == 2, output
         # Step 3 (T23, API): wishes of the week, a recipe to try, an ingredient to use.
@@ -272,6 +276,9 @@ def test_green_against_the_real_backend(live_backend: str) -> None:
         for step in (5, 6, 7):
             assert re.search(rf"^\[ok\]\s+{step}\. ", output, re.M), output
         assert output.count("ok      [T41]") == 3, output
+        # Steps 4, 11 (T25, API): Proponimi → cambia → Scarta → Accetta tutto; an expiring
+        # product of the pantry is an ingredient to use in the proposals.
+        assert output.count("ok      [T25]") == 2, output
         # Step 13 (T43, API): without credentials there is no Bring! and the list stays.
         assert re.search(r"^\[ok\]\s+13\. ", output, re.M), output
         assert output.count("ok      [T43]") == 1, output

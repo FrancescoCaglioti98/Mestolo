@@ -52,9 +52,62 @@ export interface Slot {
   leftovers: SlotLeftovers | null;
   leftover_of: (MealRef & { slot_id: number }) | null;
   leftover_issue: LeftoverIssue | null;
-  /** Proponimi (T25): the draft is shown by T25, T21 only keeps the field. */
+  /** Proponimi: the draft as stored (raw); the UI shows `draft`. */
   draft_recipe_id: number | null;
   draft_reasons: unknown[];
+  /** The Proponimi draft to show: only on an empty slot from today on (docs/API.md, T25). */
+  draft: SlotDraft | null;
+}
+
+/** Codes of the positive reasons of a draft (the "perché" chip). */
+export type DraftReasonCode =
+  | 'to_try'
+  | 'wish'
+  | 'uses_ingredient'
+  | 'favorite'
+  | 'liked'
+  | 'not_cooked_lately'
+  | 'never_cooked';
+
+/** A reason of a draft: a code and its parameters (the UI writes the sentence). */
+export interface DraftReason {
+  code: DraftReasonCode | string;
+  params: {
+    wish?: string;
+    ingredient_id?: string;
+    name_it?: string;
+    name_en?: string;
+    text?: string;
+    days?: number;
+  };
+}
+
+/** A recipe proposed by Proponimi for an empty slot, not accepted yet. */
+export interface SlotDraft {
+  recipe: SlotRecipe;
+  /** At most 2, only positive. */
+  reasons: DraftReason[];
+}
+
+export interface ProposeResult {
+  outcome: 'proposed' | 'no_empty_slots' | 'no_recipes';
+  proposed: number;
+  week: Week;
+}
+
+export interface ChangeDraftResult {
+  outcome: 'proposed' | 'no_other_proposal';
+  slot: Slot;
+}
+
+export interface AcceptDraftsResult {
+  accepted: number;
+  week: Week;
+}
+
+export interface DiscardDraftsResult {
+  discarded: number;
+  week: Week;
 }
 
 export interface Week {

@@ -28,9 +28,11 @@ export function RepeatWeekSheet({ targetWeek, actions }: { targetWeek: string; a
       title={t('repeat.title')}
       description={t('repeat.description', { week: formatWeek(targetWeek, i18n.language) })}
       trigger={
-        <Button variant="secondary">
+        // On the phone a short label keeps "Proponimi" and this button on the title's row.
+        <Button variant="secondary" aria-label={t('repeat.open')}>
           <History aria-hidden />
-          {t('repeat.open')}
+          <span className="sm:hidden">{t('repeat.short')}</span>
+          <span className="hidden sm:inline">{t('repeat.open')}</span>
         </Button>
       }
     >

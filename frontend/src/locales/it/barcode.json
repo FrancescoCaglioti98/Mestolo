@@ -1,0 +1,16 @@
+{
+  "scan": "Codice a barre",
+  "preview": "Anteprima della fotocamera",
+  "starting": "Apro la fotocamera…",
+  "aim": "Inquadra il codice a barre: lo leggo da solo.",
+  "noCamera": "Fotocamera non disponibile: scegli una foto del codice a barre.",
+  "photo": "Usa una foto",
+  "readingPhoto": "Leggo la foto…",
+  "noCodeInPhoto": "Nessun codice a barre nella foto: riprova da più vicino, oppure aggiungilo a mano.",
+  "manual": "Aggiungi a mano",
+  "looking": "Cerco il prodotto {{code}}…",
+  "read": "Letto: {{name}} · {{code}}",
+  "unknown": "Prodotto {{code}} non trovato: scrivi il nome. Il codice resterà associato, la prossima volta lo riconosco.",
+  "unavailable": "Open Food Facts non risponde: aggiungilo a mano. Il codice {{code}} resterà associato.",
+  "invalid": "Codice non valido: aggiungilo a mano."
+}

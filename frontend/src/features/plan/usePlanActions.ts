@@ -1,7 +1,16 @@
 import { useTranslation } from 'react-i18next';
 
 import { useToast } from '../../components/ui';
-import { useMoveMeal, usePatchSlot, usePutLeftovers, useRepeatWeek } from './api';
+import {
+  useAcceptDrafts,
+  useChangeDraft,
+  useDiscardDrafts,
+  useMoveMeal,
+  usePatchSlot,
+  useProposeWeek,
+  usePutLeftovers,
+  useRepeatWeek,
+} from './api';
 import { planErrorText, shortMealRef } from './format';
 import type { Slot, SlotChanges } from './types';
 
@@ -17,6 +26,10 @@ export function usePlanActions() {
   const leftovers = usePutLeftovers();
   const repeat = useRepeatWeek();
   const move = useMoveMeal();
+  const propose = useProposeWeek();
+  const changeDraft = useChangeDraft();
+  const acceptDrafts = useAcceptDrafts();
+  const discardDrafts = useDiscardDrafts();
 
   const fail = (error: unknown) => toast({ title: planErrorText(t, i18n.language, error), tone: 'danger' });
   const warnFlagged = (flagged: Slot[]) => {
@@ -29,7 +42,17 @@ export function usePlanActions() {
 
   return {
     /** A terminal action is running (one-tap buttons wait; steppers do not). */
-    busy: leftovers.isPending || repeat.isPending || move.isPending,
+    busy:
+      leftovers.isPending ||
+      repeat.isPending ||
+      move.isPending ||
+      propose.isPending ||
+      changeDraft.isPending ||
+      acceptDrafts.isPending ||
+      discardDrafts.isPending,
+    /** Which Proponimi action is running (its button shows a spinner). */
+    proposing: propose.isPending,
+    accepting: acceptDrafts.isPending,
     update(slot: Slot, changes: SlotChanges, onDone?: () => void) {
       patch.mutate(
         { id: slot.id, changes },
@@ -72,6 +95,35 @@ export function usePlanActions() {
           onError: fail,
         },
       );
+    },
+    /** "Proponimi" on the week starting on `monday`: the drafts appear in the plan. */
+    propose(monday: string) {
+      propose.mutate(monday, {
+        onSuccess: (result) => {
+          if (result.outcome !== 'proposed') toast({ title: t(`proposals.outcome.${result.outcome}`) });
+        },
+        onError: fail,
+      });
+    },
+    /** "cambia" on one draft; with no other recipe the slot goes back to empty. */
+    changeDraft(slot: Slot) {
+      changeDraft.mutate(slot.id, {
+        onSuccess: (result) => {
+          if (result.outcome === 'no_other_proposal') toast({ title: t('proposals.noOther') });
+        },
+        onError: fail,
+      });
+    },
+    /** A tap on a draft accepts it (the slot sheet opens only on a planned meal). */
+    acceptDraft(slot: Slot) {
+      if (!slot.draft) return;
+      patch.mutate({ id: slot.id, changes: { recipe_id: slot.draft.recipe.id } }, { onError: fail });
+    },
+    acceptAll(monday: string) {
+      acceptDrafts.mutate(monday, { onError: fail });
+    },
+    discardAll(monday: string) {
+      discardDrafts.mutate(monday, { onError: fail });
     },
     move(source: Slot, target: Slot, household: number) {
       move.mutate(

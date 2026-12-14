@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     # fetched even if they resolve to a private or loopback address. Only for the fixture
     # servers of the E2E tests, flow_check and the CI container; empty in production.
     import_allowed_hosts: str = ""
+    # Barcode (T32, PIANO.md §4.11): address of Open Food Facts (the E2E tests and
+    # flow_check point it at their fixture server) and the timeout of one lookup.
+    off_base_url: str = "https://world.openfoodfacts.org"
+    off_timeout_seconds: float = 4.0
     # Bring! (T43): ``bring-api`` = the real Bring! (unofficial library); ``fake`` = the
     # fake client of ``app.services.bring_fake`` (E2E tests, flow_check, development: the
     # real Bring! is never called). Either way the button needs BRING_EMAIL/BRING_PASSWORD.

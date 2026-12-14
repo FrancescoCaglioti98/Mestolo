@@ -339,6 +339,10 @@ def test_to_try_bonus_until_cooked() -> None:
         # Same search as §4.1 (search_prefixes): "pesce" → "pesc*" also finds "pesche",
         # exactly like the recipe book (docs/DECISIONI.md, T10 and FIX-9).
         (Wishes(words=("pesce",)), recipe(1, ingredient_texts=("2 pesche",))),
+        # The example of §4.4: fillers, articles and prepositions describe no dish (T25).
+        (Wishes(words=("qualcosa al forno",)), recipe(1, title="Pasta al forno")),
+        (Wishes(words=("qualcosa al forno",)), recipe(1, title="Patate", tags=("forno",))),
+        (Wishes(words=("qualcosa con le zucchine",)), recipe(1, ingredient_texts=("zucchina",))),
     ],
 )
 def test_a_wish_found_in_title_tags_or_ingredients(wishes: Wishes, candidate: Candidate) -> None:
@@ -357,6 +361,9 @@ def test_a_wish_found_in_title_tags_or_ingredients(wishes: Wishes, candidate: Ca
         (Wishes(words=("pollo",)), recipe(1, ingredient_texts=("1 cipollotto",))),
         # Every word of the wish must be found.
         (Wishes(words=("pasta al forno",)), recipe(1, title="Orata al forno")),
+        (Wishes(words=("qualcosa al forno",)), recipe(1, title="Qualcosa di fresco")),
+        # Only fillers: nothing to look for.
+        (Wishes(words=("qualcosa di",)), recipe(1, title="Qualcosa di buono")),
         (Wishes(words=("  ",)), recipe(1)),
     ],
 )

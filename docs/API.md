@@ -447,7 +447,8 @@ Piano settimanale (`PIANO.md` §3 "Piano", §4.5): slot sempre presenti, tipi, p
   "leftover_of": null,
   "leftover_issue": null,
   "draft_recipe_id": null,
-  "draft_reasons": []
+  "draft_reasons": [],
+  "draft": null
 }
 ```
 
@@ -469,6 +470,7 @@ Piano settimanale (`PIANO.md` §3 "Piano", §4.5): slot sempre presenti, tipi, p
   - `not_enough_servings`: le porzioni avanzate del pasto d'origine non bastano più per questo slot (contati in ordine di data e pasto).
   Per risolvere l'utente cambia lo slot (es. `kind: empty` o un'altra ricetta) o il pasto d'origine.
 - `draft_recipe_id`, `draft_reasons`: la bozza di Proponimi così com'è nel DB (`null` / `[]` senza bozza). Le scrive T25 (forma dei motivi in "Proponimi: dominio"); T20 le espone soltanto e le cancella quando lo slot viene riempito (`kind` diverso da `empty`).
+- `draft` (T25): la bozza di Proponimi **da mostrare**, oppure `null`. C'è solo su uno slot `empty` con data ≥ `today` la cui bozza propone una ricetta ancora nel ricettario (una bozza rimasta su un giorno passato non si mostra e "Accetta tutto" non la accetta). Forma e motivi in "Proponimi (T25)". La UI legge solo `draft`; `draft_recipe_id`/`draft_reasons` restano il dato grezzo.
 
 ### `GET /api/plan?today=…&week=…`
 
@@ -497,7 +499,7 @@ La scheda dello slot (`PIANO.md` §4.5): ricetta, persone, nomi degli ospiti, po
 
 - `recipe_id` (intero): assegna la ricetta, lo slot diventa `recipe` (in un tocco, anche da `empty`, `free`, `out`, `leftover` o da un'altra ricetta). `kind` si può omettere o deve essere `recipe`. Ricetta inesistente o eliminata → `404` `recipe_not_found` `{"id": …}`.
 - `kind`: `empty|free|out` (anche `recipe` insieme a `recipe_id`, o su uno slot che ha già la sua ricetta). Con `empty`, `free`, `out` lo slot perde ricetta e collegamento agli avanzi, e `skipped` torna falso. `leftover` qui non è ammesso (`422`): gli avanzi si mettono con la rotta dedicata.
-- Cambiando ricetta (o tipo) `skipped` torna falso e `cooked_at` si azzera, salvo `skipped` nello stesso corpo. Riempiendo uno slot (`kind` ≠ `empty`) la bozza di Proponimi sparisce (`draft_recipe_id`, `draft_reasons`, `draft_rejected`).
+- Cambiando ricetta (o tipo) `skipped` torna falso e `cooked_at` si azzera, salvo `skipped` nello stesso corpo. Riempiendo uno slot (`kind` ≠ `empty`) la bozza di Proponimi sparisce (`draft_recipe_id`, `draft_reasons`, `draft_rejected`); anche `kind: empty` la toglie (T25: un pasto proposto trascinato altrove lascia lo slot d'origine vuoto, senza bozza).
 - `people` (1…99): se `servings` non è nel corpo e le porzioni erano uguali alle persone, le porzioni seguono le persone (default = persone).
 - `servings` (1…99). `guest_names`: lista che **sostituisce** quella salvata; ogni nome ripulito (spazi ai lati e doppi tolti), vuoti e doppioni (maiuscole e accenti non contano) tolti mantenendo l'ordine; al massimo 20 nomi da 40 caratteri (oltre → `422`).
 - `skipped: true`: solo su uno slot `recipe` (dopo le altre modifiche del corpo), altrimenti `400` `{"code": "slot_not_skippable", "params": {"kind": "free"}}`; solo per i pasti di `today` e dei 7 giorni prima, altrimenti `400` `{"code": "skip_out_of_range", "params": {"date": "2026-12-20", "from": "2026-12-07", "to": "2026-12-14"}}`. `skipped: false` (annulla) è sempre ammesso.
@@ -625,6 +627,56 @@ Sostituisce le voglie della settimana (il client manda sempre lo stato intero). 
 ### Per Proponimi (T25)
 
 `services.wishes.proposal_wishes(session, today, week_start) -> proposals.Wishes`: `tags`, `words` e `ingredients_to_use` = gli ingredienti scelti a mano **più** quelli di `from_pantry` (`IngredientToUse(ingredient_id=…)` per una voce del catalogo, `IngredientToUse(text=…)` per un testo), senza doppioni. È l'argomento `wishes` di `propose_week` / `change_proposal` ("Proponimi: dominio"). Nessuna regola delle voglie nel servizio di T25.
+
+## Proponimi (T25)
+
+"Proponimi" nella pagina Piano (`PIANO.md` §4.5): **una bozza per ogni slot vuoto** della settimana mostrata, da oggi in avanti; "cambia" su una bozza; "Accetta tutto"; "Scarta le proposte". Router `app/api/proposals.py`, servizio `app/services/proposals.py`. **Nessuna regola di scelta nel servizio**: candidati, punteggio, varietà, motivi e "cambia" sono le funzioni pure di `app/domain/proposals.py` ("Proponimi: dominio"); il servizio costruisce gli ingressi dal DB (ricettario con `active_recipes`, valutazioni con `card_state.valid_ratings`, ultimo pasto fatto con il `today` del client, voglie e ingredienti da usare con `services.wishes.proposal_wishes`) e salva i risultati in `meal_slot` (`draft_recipe_id`, `draft_reasons`, `draft_rejected`).
+
+**`today` obbligatorio** su ogni rotta (`?today=YYYY-MM-DD`, senza o non valida → `422` standard). `week` = lunedì `YYYY-MM-DD` della settimana (facoltativo: default la settimana di `today`); non un lunedì → `400` `{"code": "week_not_monday", "params": {"week": …}}`. Ogni mutazione: il client scrive gli slot della risposta nella cache e chiama `invalidateKitchen` (la lista della spesa segue da sola i pasti accettati; una bozza **non** è un pasto e non entra in lista).
+
+**Bozza** (`Slot.draft`, solo su slot `empty` con data ≥ `today` e ricetta nel ricettario):
+
+```json
+{
+  "recipe": { "id": 12, "title": "Orata al forno", "category": "second_course", "photo_url": null, "total_min": 35, "deleted": false },
+  "reasons": [
+    { "code": "wish", "params": { "wish": "pesce" } },
+    { "code": "uses_ingredient", "params": { "ingredient_id": "zucchini", "name_it": "zucchina", "name_en": "zucchini" } }
+  ]
+}
+```
+
+- `recipe`: come `Slot.recipe`. `reasons`: al massimo 2, **solo positivi**, nell'ordine del dominio; codici e parametri della tabella "Motivi" di "Proponimi: dominio" (`to_try`, `wish` `{wish}`, `uses_ingredient` `{ingredient_id}` oppure `{text}`, `favorite`, `liked`, `not_cooked_lately` `{days}`, `never_cooked`). Per `uses_ingredient` con `ingredient_id` la risposta aggiunge `name_it` e `name_en` del catalogo (dati, non frasi: la UI scrive il testo); con `text` il testo è quello da mostrare. La frase la scrive la UI (namespace `plan`, `proposals.reason.<code>`).
+- Toccare una bozza la accetta: `PATCH /api/plan/slots/{id}` con `{ "recipe_id": draft.recipe.id }` (rotta del piano). Trascinarla (computer) la accetta sullo slot di destinazione e lascia vuoto quello d'origine (`kind: empty`, che toglie la bozza).
+
+### `POST /api/plan/proposals?today=…&week=…` — "Proponimi"
+
+Un **nuovo giro** sulla settimana: per ogni slot `empty` con data ≥ `today` una proposta (`propose_week`, seed nuovo a ogni pressione: una nuova pressione può dare una settimana diversa); su tutti gli altri slot della settimana (passati, `free`, `out`, `leftover`, `recipe`) le bozze rimaste spariscono; `draft_rejected` si azzera ovunque. Gli slot `free`, `out`, `leftover`, `recipe` e quelli passati **non cambiano** in nessun altro campo. Nessun corpo. Risposta `200`:
+
+```json
+{ "outcome": "proposed", "proposed": 4, "week": { "week_start": "2028-01-03", "slots": [ "Slot × 14" ] } }
+```
+
+- `outcome`: `proposed` (almeno una bozza) · `no_empty_slots` (nessuno slot vuoto da oggi in avanti in quella settimana, anche per una settimana passata) · `no_recipes` (ricettario vuoto). `proposed` = numero di bozze scritte.
+
+### `POST /api/plan/proposals/slots/{id}/change?today=…` — "cambia"
+
+"cambia" su una bozza (`change_proposal`): la bozza attuale conta come un no (entra in `draft_rejected`), si propone la migliore ricetta successiva per lo stesso slot, escluse quelle scartate **in questo giro**; le bozze degli altri slot contano per la varietà. Le voglie sono quelle della settimana dello slot. Il no non ha effetti permanenti (un nuovo "Proponimi" azzera le scartate). Nessun corpo. Risposta `200`:
+
+```json
+{ "outcome": "proposed", "slot": { "…": "Slot con la nuova draft" } }
+```
+
+- `outcome`: `proposed` · `no_other_proposal` (nessun'altra ricetta: lo slot resta vuoto senza bozza, la UI dice "Nessun'altra proposta").
+- Slot inesistente → `404` `slot_not_found` `{"id"}`; slot non vuoto o prima di `today` → `400` `{"code": "slot_not_proposable", "params": {"id": 31}}`.
+
+### `POST /api/plan/proposals/accept?today=…&week=…` — "Accetta tutto"
+
+Ogni bozza mostrata della settimana (`Slot.draft` non `null`) diventa un pasto: `kind = recipe`, `recipe_id` = la ricetta della bozza; persone, porzioni e ospiti restano quelli dello slot; la bozza sparisce. Le bozze rimaste su giorni passati o con una ricetta eliminata si tolgono senza diventare pasti. Nessun corpo. Risposta `200`: `{ "accepted": 4, "week": Week }` (`accepted: 0` non è un errore).
+
+### `DELETE /api/plan/proposals?today=…&week=…` — "Scarta le proposte"
+
+Toglie tutte le bozze della settimana (e le scartate del giro); nessun altro campo cambia. Risposta `200`: `{ "discarded": 4, "week": Week }` (`discarded` = slot che avevano una bozza).
 
 ## Dispensa (T31)
 
@@ -765,7 +817,43 @@ Servizio `app.services.pantry` (stessa logica delle rotte, nessuna regola di sti
 - `ensure_product(session, catalog, item_key, *, unit=None) -> PantryProduct`: la riga del prodotto, creata se manca (catalogo, oppure prodotto a testo con `TEXT_PRODUCT_KIND`). **T41**: la spunta di una riga non riconosciuta crea così il prodotto a testo con `item_key` = `ListItem.key`, poi `record_event(..., "purchase", amount=prefill.amount, source="list")`.
 - `needs_until_sunday(session, today) -> dict[item_key, float | None]`: il fabbisogno dell'orizzonte (oggi → domenica) nell'unità del prodotto (`None` = senza quantità).
 - **T52 (modalità cottura)**: un pasto del piano cucinato riceve `cooked_at` e conta subito come fatto (nessun lavoro in dispensa). Un "Cucina ora" **fuori piano** non ha ancora una tabella: T52 aggiunge la sua (es. `cooking_session(recipe_id, servings, at)`, con migrazione) e passa le cotture a `pantry_uses.meal_uses(..., cooking=…)` (`PlannedMeal` con `kind = "recipe"`, `cooked = True`), che le conta come usi con `source = "cooking"`: il punto da toccare è `services.pantry._cooking_meals`.
-- **T32 (codice a barre)**: dopo la conferma, `POST /api/pantry/products` con `ingredient_id` (o `label`), `quantity` del formato OFF e `source: "barcode"`.
+- **T32 (codice a barre)**: la conferma passa da `POST /api/barcodes/{code}/pantry` (sezione "Codice a barre"), che chiama `add_product(..., source="barcode")` e conserva il codice.
+
+## Codice a barre (T32)
+
+Prodotti comprati fuori lista (`PIANO.md` §4.11), dalla pagina Dispensa ("Aggiungi" → "Codice a barre"). Router `app/api/barcode.py`, servizio `app/services/barcode.py`, regole pure in `app/domain/barcode.py`. Il telefono legge il codice (fotocamera o foto); **è il server a chiedere a Open Food Facts** (mai il browser): `GET <MESTOLO_OFF_BASE_URL>/api/v2/product/<code>.json?fields=…` con `User-Agent: Mestolo/<versione>` (nessun dato personale) e timeout breve (`MESTOLO_OFF_TIMEOUT_SECONDS`, default 4 s). Cache locale nella tabella `product` (§3): un codice già visto non si chiede più a OFF. Nessuna chiamata mentre si digita: solo dopo una lettura.
+
+**Codice valido**: solo cifre (spazi tolti), lunghezza 8, 12, 13 o 14 (EAN-8, UPC-A, EAN-13, GTIN-14). Altrimenti `400` `{"code": "invalid_barcode", "params": {"barcode": "…"}}` su entrambe le rotte, senza chiedere nulla a OFF.
+
+### `GET /api/barcodes/{code}`
+
+Cosa è il prodotto. Nessun `today` (non dipende dal giorno). Risposta `200`:
+
+```json
+{ "barcode": "2000320000016", "status": "found", "name": "Penne rigate",
+  "ingredient": { "id": "penne", "name_it": "penne", "...": "oggetto Ingredient del catalogo" },
+  "quantity": { "amount": 500, "unit": "g" } }
+{ "barcode": "2000320000023", "status": "unknown", "name": null, "ingredient": null, "quantity": null }
+```
+
+- `status`: `found` (dalla cache o da OFF) o `unknown` (OFF non lo conosce: `404`, `status: 0` o senza nome). Un prodotto `unknown` **non** si mette in cache (OFF potrebbe impararlo); uno `found` sì.
+- `name`: il nome OFF (italiano se c'è: `product_name_it`, poi `product_name`, `generic_name_it`, …; al massimo 80 caratteri), oppure quello scritto dall'utente per un codice sconosciuto.
+- `ingredient`: la voce del catalogo riconosciuta col parser (`Ingredient` di "Catalogo"), **solo se il suo nome è all'inizio del nome del prodotto** ("Tonno all'olio d'oliva" → tonno, non olio; "Sugo al basilico" → nessuna voce), oppure quella scelta dall'utente l'ultima volta per questo codice. `null` = non riconosciuto: il client propone il nome come testo, con "Cambia".
+- `quantity`: il formato della confezione in `g`, `ml` o `piece` (da `product_quantity`/`product_quantity_unit` o dal testo `quantity`: "1 kg", "6 x 125 g", "75 cl", "6 uova"), **solo se** si converte nell'unità della voce riconosciuta (per un prodotto a testo sempre). Il client lo precompila, modificabile; la dispensa lo converte quando salva.
+- OFF non raggiungibile (rete, timeout, errore, risposta non JSON) → `502` `{"code": "off_unavailable", "params": {}}`: niente cambia; il client propone l'aggiunta a mano, che conserva comunque il codice.
+
+### `POST /api/barcodes/{code}/pantry?today=…`
+
+"Aggiungi" del prodotto letto. Corpo come `POST /api/pantry/products` ("Dispensa"), senza `source` (è sempre `barcode`):
+
+```json
+{ "ingredient_id": "penne", "quantity": { "amount": 500, "unit": "g" }, "expires_on": "2028-03-01" }
+{ "label": "Biscotti della nonna", "quantity": { "amount": 400, "unit": "g" } }
+```
+
+- Stesse regole e stessi errori di "Aggiungi" (`422`, `404` `ingredient_not_found`, `400` `quantity_not_convertible`): crea il prodotto se manca e scrive un evento **`purchase`** con la quantità e `source: "barcode"`.
+- Poi il codice **resta associato** alla scelta dell'utente nella cache `product`: la voce del catalogo (`ingredient_id`, il nome OFF resta) o il nome scritto (codice sconosciuto o prodotto a testo); per un codice mai visto anche la quantità (`g|ml|piece`) come formato. Alla lettura successiva `GET` propone lo stesso prodotto senza chiedere a OFF. Se l'aggiunta fallisce, nulla viene salvato.
+- Risposta `201`: il `PantryItem` aggiornato. Il client chiama `invalidateKitchen`.
 
 ## Card dei pasti e valutazioni (T50)
 
@@ -945,7 +1033,7 @@ Non è un'API HTTP: è il contratto di `backend/app/domain/proposals.py` per **T
 
 **Seed**: per "Proponimi" il servizio usa un seed nuovo a ogni pressione (es. `secrets.randbits(32)`), così una nuova pressione può dare una settimana diversa; per "cambia" qualunque seed va bene (le scartate si accumulano, niente alternanza).
 
-**Ricerca delle voglie**: la **stessa** della ricerca delle ricette di §4.1 (`search_prefixes`): testo normalizzato (minuscole, senza accenti), le parole di almeno 4 lettere perdono una `s` e poi una vocale finali, e ogni parola della voglia deve essere l'**inizio** di una parola del testo ("zucchine" → `zucchin` trova "zucchina"; "polpette" trova "Polpetta"; "al forno" vuole entrambe le parole). Come nel ricettario, "pesce" → `pesc` trova anche "pesche".
+**Ricerca delle voglie**: la **stessa** della ricerca delle ricette di §4.1 (`search_prefixes`): testo normalizzato (minuscole, senza accenti), le parole di almeno 4 lettere perdono una `s` e poi una vocale finali, e ogni parola della voglia deve essere l'**inizio** di una parola del testo ("zucchine" → `zucchin` trova "zucchina"; "polpette" trova "Polpetta"; "al forno" vuole entrambe le parole). Come nel ricettario, "pesce" → `pesc` trova anche "pesche". Prima della ricerca le parole che non descrivono un piatto (`WISH_FILLER_WORDS`: "qualcosa", articoli, preposizioni, congiunzioni, it + en) si tolgono (T25): "qualcosa al forno" (l'esempio di §4.4) cerca "forno"; le altre parole restano tutte richieste ("pasta al forno" non trova "Orata al forno"). Le voglie salvate e il motivo `wish` restano come scritti.
 
 Pesi e soglie: costanti in testa al modulo (`FAVORITE`, `TO_TRY`, `WISH`/`WISH_MAX`, `INGREDIENT_TO_USE`/`INGREDIENT_TO_USE_MAX`, `LONG_WEEKDAY`/`WEEKDAY_MAX_MINUTES`, `SAME_RECIPE_IN_WEEK`, `SAME_CATEGORY_AS_PREVIOUS`, `NOISE_MAX`, `MAX_REASONS`…), definite una sola volta.
 ## Lista della spesa: dominio (contratto interno, T40)

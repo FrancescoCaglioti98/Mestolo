@@ -181,6 +181,15 @@ class SlotView:
     leftovers: LeftoversView | None = None
     origin: MealSlot | None = None
     leftover_issue: str | None = None
+    #: The recipe of the Proponimi draft to show (T25): only on an empty slot from
+    #: ``today`` on whose draft is still in the recipe book (``shows_draft``).
+    draft: Recipe | None = None
+
+
+def shows_draft(slot: MealSlot, today: dt.date) -> bool:
+    """A draft is shown (and accepted by "Accetta tutto") only on an empty slot from today
+    on: a draft left on a past day counts for nothing (PIANO.md §4.5)."""
+    return slot.draft_recipe_id is not None and slot.kind == SlotKind.EMPTY and slot.date >= today
 
 
 def describe(session: Session, slots: Sequence[MealSlot], today: dt.date) -> list[SlotView]:
@@ -199,7 +208,8 @@ def describe(session: Session, slots: Sequence[MealSlot], today: dt.date) -> lis
     for row in _linked_to(session, group):
         assert row.id is not None
         pool.setdefault(row.id, row)
-    recipes = _recipes(session, [s.recipe_id for s in pool.values()])
+    drafts = [s.draft_recipe_id for s in slots if shows_draft(s, today)]
+    recipes = _recipes(session, [*(s.recipe_id for s in pool.values()), *drafts])
 
     # Slots where the leftovers of the recipe meals can go (maybe in the next week).
     days = {
@@ -237,6 +247,7 @@ def describe(session: Session, slots: Sequence[MealSlot], today: dt.date) -> lis
         elif slot.kind == SlotKind.LEFTOVER:
             origin = pool.get(slot.leftover_of_slot_id or -1)
             issue = lo.leftover_issue(view, None if origin is None else plan_slot(origin), domain)
+        draft = recipes.get(slot.draft_recipe_id or -1) if shows_draft(slot, today) else None
         views.append(
             SlotView(
                 slot=slot,
@@ -248,6 +259,7 @@ def describe(session: Session, slots: Sequence[MealSlot], today: dt.date) -> lis
                 leftovers=leftovers,
                 origin=origin,
                 leftover_issue=issue,
+                draft=draft if draft is not None and draft.deleted_at is None else None,
             )
         )
     return views
@@ -349,7 +361,8 @@ def update_slot(
         slot.skipped = True
     elif changes.skipped is False:
         slot.skipped = False
-    if slot.kind != SlotKind.EMPTY:
+    if slot.kind != SlotKind.EMPTY or changes.kind == SlotKind.EMPTY:
+        # Filling the slot, or emptying it on purpose (a dragged draft, T25), drops the draft.
         _clear_drafts(slot)
     session.add(slot)
     session.commit()

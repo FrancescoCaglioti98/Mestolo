@@ -23,6 +23,7 @@ function slot(date: string, meal: Meal, extra: Partial<Slot> = {}): Slot {
     leftover_issue: null,
     draft_recipe_id: null,
     draft_reasons: [],
+    draft: null,
     ...extra,
   };
 }

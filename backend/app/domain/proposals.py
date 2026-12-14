@@ -69,6 +69,24 @@ NOISE_MAX = 0.5
 MAX_REASONS = 2
 #: ``date.weekday()`` of Saturday: from here on it is the weekend.
 FIRST_WEEKEND_DAY = 5
+#: Words of a word wish that describe no dish: fillers, articles, prepositions and
+#: conjunctions (it + en). They are left out before the search, so the wish
+#: "qualcosa al forno" of PIANO.md §4.4 looks for "forno" (every other word is still
+#: required: "pasta al forno" does not find "Orata al forno"). Compared after
+#: ``normalize`` (lowercase, no accents); "un'" and "d'" split into "un" and "d".
+WISH_FILLER_WORDS = frozenset(
+    {
+        "qualcosa", "qualcosina", "qualche", "something", "anything", "some",
+        "il", "lo", "la", "i", "gli", "le", "l", "un", "uno", "una",
+        "di", "d", "a", "da", "in", "con", "su", "per", "tra", "fra",
+        "del", "dello", "della", "dei", "degli", "delle",
+        "al", "allo", "alla", "ai", "agli", "alle",
+        "dal", "dallo", "dalla", "dai", "dagli", "dalle",
+        "nel", "nello", "nella", "nei", "negli", "nelle",
+        "sul", "sullo", "sulla", "sui", "sugli", "sulle", "col", "coi",
+        "e", "ed", "o", "an", "the", "of", "with", "on", "and", "or",
+    }
+)  # fmt: skip
 
 # --- closed sets of values ---------------------------------------------------------
 # The strings are the ones stored in the tables (``app.models.enums``, checked by a
@@ -279,6 +297,11 @@ def _words(text: str) -> tuple[str, ...]:
     return tuple(_WORD.findall(normalize(text)))
 
 
+def _wish_query(wish: str) -> str:
+    """The words of a word wish that describe a dish (``WISH_FILLER_WORDS`` left out)."""
+    return " ".join(w for w in _words(wish) if w not in WISH_FILLER_WORDS)
+
+
 def _found(query: str, words: frozenset[str]) -> bool:
     """Every search prefix of ``query`` starts a word of the text, as in the recipe
     search of §4.1: "zucchine" → ``zucchin*`` finds "zucchina" (§4.4)."""
@@ -439,7 +462,7 @@ def _matched_wishes(prepared: _Prepared, wishes: Wishes) -> list[str]:
         if not key or key in seen:
             continue
         seen.add(key)
-        if (key in prepared.tags) if is_tag else _found(wish, prepared.all_words):
+        if (key in prepared.tags) if is_tag else _found(_wish_query(wish), prepared.all_words):
             matched.append(wish)
     return matched
 
