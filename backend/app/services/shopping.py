@@ -322,7 +322,7 @@ def undo_tick(session: Session, today: dt.date, cart_id: int) -> None:
     if row.pantry_event_id is not None:
         event = session.get(PantryEvent, row.pantry_event_id)
         if event is not None:
-            session.delete(event)
+            pantry_service.undo_event(session, event)
     for manual in session.exec(
         select(ShoppingManualItem).where(col(ShoppingManualItem.done_at).is_not(None))
     ):

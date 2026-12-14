@@ -299,6 +299,35 @@ def test_undo_removes_the_purchase_and_brings_the_item_back(client: TestClient) 
     send(client, "DELETE", f"/cart/{cart_id}", status=404)
 
 
+def test_an_undone_tick_leaves_the_pantry_and_the_list_as_they_were(client: TestClient) -> None:
+    """FIX-14: after "Annulla" nothing of the tick is left, neither on a product the
+    pantry knew (expiry date, margin, estimate of the next days) nor on one it had never
+    seen (no product row: still unknown to the pantry, "mai visto" for the list)."""
+    plan(client, zucchini_risotto(client), FRI)
+    pantry_event(client, "rice", {"type": "manual_set", "quantity": {"amount": 100, "unit": "g"}})
+    response = client.patch(
+        f"/api/pantry/product?today={MON}&key=rice", json={"expires_on": str(THU)}
+    )
+    assert response.status_code == 200, response.text
+    days = (MON, WED, FRI)
+
+    def pantry() -> tuple[Any, ...]:
+        with Session(get_engine()) as session:
+            rows = session.exec(select(PantryProduct).order_by(PantryProduct.item_key))
+            stored = [
+                (r.item_key, r.kind, r.unit, r.is_stock, r.margin, r.expires_on) for r in rows
+            ]
+        return (stored, [pantry_item(client, "rice", day) for day in days])
+
+    before, lists = pantry(), [shopping(client, day) for day in days]
+    for key in ("rice", "zucchini"):
+        data = send(client, "POST", "/cart", {"key": key})
+        data = send(client, "DELETE", f"/cart/{cart(data)[key]['purchase']['cart_id']}", status=200)
+    assert pantry() == before
+    pantry_item(client, "zucchini", MON, status=404)
+    assert [shopping(client, day) for day in days] == lists
+
+
 def test_the_cart_lasts_until_the_end_of_the_day(client: TestClient) -> None:
     plan(client, zucchini_risotto(client), FRI)
     data = send(client, "POST", "/cart", {"key": "zucchini"})

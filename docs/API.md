@@ -730,6 +730,7 @@ Una risposta o un fatto sul prodotto, in un tocco. Corpo:
 - `source`: `manual` (default) `|list|bulk|barcode|card|check|question`. Le domande urgenti della home (T51) usano `question` (serve per "una volta al giorno"), "Controlla prima di uscire" (T41) `check`, le card (T50) `card`.
 - **Taratura** (regola 4): con `have`, `enough`, `to_buy`, `finished`, `fresh_finished` il server calcola prima la stima, poi salva `margin = calibrate(margin, stima, tipo, fabbisogno)` e l'evento.
 - `finished`/`fresh_finished` tolgono anche la scadenza salvata (il prodotto non c'è più).
+- L'evento conserva i campi del prodotto che cambia (`pantry_event.margin_before`, `expires_on_before`, migrazione 0004; mai nelle risposte): un "Annulla" (card, spunta della spesa) rimette il prodotto com'era (`services.pantry.undo_event`, FIX-14).
 - `finito` arriva **solo** da questa rotta con `finished`/`fresh_finished` (risposta esplicita): nessun'altra rotta lo produce.
 - `key` sconosciuta: se è un id del catalogo il prodotto si crea (es. "ce l'ho" su una voce mai vista, D3); altrimenti `404` `pantry_product_not_found`. Risposta `201`: il `PantryItem` aggiornato.
 
@@ -835,7 +836,7 @@ Un tocco su un chip: "è finito". Scrive un evento **`fresh_finished`** con `sou
 
 ### `DELETE /api/cards/{slot_id}/fresh/finished?today=…&key=…`
 
-Annulla il tocco: cancella l'evento "finito" scritto da una card per quel prodotto (il più recente, dal giorno del pasto a `today`) se è ancora la risposta in vigore. Il margine resta quello tarato (un margine più alto fa stimare meno: nel dubbio va bene). `key` non segnato finito da una card → `400` `{"code": "card_fresh_not_finished", "params": {"key": "…"}}`. Card non aperta → `409` `card_closed`; `404` `card_not_found`. `200` con il `MealCard`.
+Annulla il tocco: cancella l'evento "finito" scritto da una card per quel prodotto (il più recente, dal giorno del pasto a `today`) se è ancora la risposta in vigore, e rimette il prodotto **esattamente** com'era prima del tocco (FIX-14): la scadenza tolta dal tocco torna (salvo una scadenza scritta dopo il tocco, che resta) e il margine torna quello di prima (se nessun evento del prodotto è venuto dopo il tocco). `key` non segnato finito da una card → `400` `{"code": "card_fresh_not_finished", "params": {"key": "…"}}`. Card non aperta → `409` `card_closed`; `404` `card_not_found`. `200` con il `MealCard`.
 
 ### `POST /api/cards/{slot_id}/dismiss?today=…`
 
@@ -1075,7 +1076,7 @@ Corpo: `{ "quantity": { "amount": 2, "unit": "pack" } }` oppure `{ "quantity": n
 
 ### `DELETE /api/shopping/cart/{cart_id}?today=…` — annulla
 
-Solo per le spunte di oggi (fino a fine giornata): toglie l'evento `purchase` della spunta (la stima torna quella di prima), riapre le voci a mano chiuse oggi con la stessa chiave e toglie la riga del carrello. Sconosciuta o non di oggi → `404` `cart_item_not_found`. Risposta `200`: la lista.
+Solo per le spunte di oggi (fino a fine giornata): toglie l'evento `purchase` della spunta (la stima torna quella di prima; un prodotto che la dispensa non conosceva e che la spunta aveva creato torna sconosciuto, senza riga: FIX-14), riapre le voci a mano chiuse oggi con la stessa chiave e toglie la riga del carrello. Sconosciuta o non di oggi → `404` `cart_item_not_found`. Risposta `200`: la lista.
 
 ### `POST /api/shopping/bulk-purchase?today=…` — "Ho fatto la spesa" (D1)
 

@@ -137,15 +137,6 @@ def test_without_the_tap_an_expired_mozzarella_is_uncertain_and_checked(
     assert "mozzarella" in _check_keys(_list(client, THU))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "wave-7 verifier, T50: a card's 'finito' tap clears pantry_product.expires_on "
-        "(services/pantry.py record_event, FINISHED_ANSWERS) and its undo "
-        "(services/cards.py undo_fresh) only deletes the event: the expiry date is lost, "
-        "so after the expiry the mozzarella stays 'in casa' and leaves 'Controlla'"
-    ),
-)
 def test_a_card_finished_tap_undone_keeps_the_expiry_date(client: TestClient) -> None:
     dinner = _mozzarella_dinner(client)
     response = client.put(f"/api/cards/{dinner}/verdict?today={TUE}", json={"verdict": "liked"})
