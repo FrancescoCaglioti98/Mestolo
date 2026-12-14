@@ -80,6 +80,26 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
       'E2E T23 Burrata',
     ],
   },
+  // T41: the weeks of the list (steps 5, 6, 7), the recipes, the manual item and the
+  // products the list ticks or answers (the pantry is global: catalog ids and texts).
+  'shopping.spec.ts': {
+    weeks: ['2027-10-04', '2027-10-11', '2027-10-18'],
+    names: [
+      'E2E T41 Melanzane ripiene',
+      'E2E T41 Zuppa di legumi',
+      'E2E T41 Peperonata',
+      'E2E T41 erbette di campo',
+      'E2E T41 detersivo',
+      'eggplant',
+      'lentils',
+      'chickpeas',
+      'beans',
+      'spelt',
+      'barley',
+      'bell_pepper',
+      'carrot',
+    ],
+  },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;

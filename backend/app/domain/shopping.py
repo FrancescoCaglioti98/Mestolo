@@ -1082,3 +1082,76 @@ def build_list(
         aisles=tuple(AisleGroup(aisle, tuple(items)) for aisle, items in groups.items()),
         cart=tuple(sorted(sections["cart"], key=lambda i: (i.label.casefold(), i.key))),
     )
+
+
+# --- 6. ticking items off (T41) ---------------------------------------------------------
+
+#: D1 (PIANO.md §0): "Ho fatto la spesa" — a sheet with the items still to buy, all
+#: selected; "Conferma" marks the selected ones bought with the rules of the tick. The
+#: one place to turn it off (the page hides the button, the route answers 404).
+BULK_PURCHASE_ENABLED = True
+
+#: Units a bought quantity can be typed in (pieces, weight, packs: PIANO.md §4.6).
+PurchaseUnit = Literal["g", "ml", "piece", "pack"]
+
+
+def enters_pantry(item: ListItem) -> bool:
+    """Whether ticking ``item`` writes a purchase in the pantry (PIANO.md §4.6, §4.3).
+
+    A catalog product does (except ``NEVER_SHOPPED``); an unrecognized line of a planned
+    recipe does too, as a product known by its text, so that it is not bought again the
+    next day (D10). A manual item written as free text that no meal uses is not a pantry
+    product ("detersivo"): it only goes to the cart.
+    """
+    if item.ingredient_id is not None:
+        return item.ingredient_id not in NEVER_SHOPPED
+    return bool(item.uses)
+
+
+def purchase_units_offered(ingredient: Ingredient | None, product_unit: str) -> tuple[str, ...]:
+    """The units offered to change a bought quantity: the product unit, pieces when a
+    piece has a known weight, packs when the catalog knows the pieces per pack or a usual
+    package in the product unit. A product known by its text: its unit only."""
+    units = [product_unit]
+    if ingredient is None:
+        return tuple(units)
+    if product_unit != "piece" and ingredient.piece_weight_g:
+        units.append("piece")
+    package = ingredient.usual_package
+    has_pack = (ingredient.package_size and product_unit == "piece") or (
+        package is not None and package.unit == product_unit
+    )
+    if has_pack:
+        units.append("pack")
+    return tuple(units)
+
+
+def pack_pieces(ingredient: Ingredient | None, pack_size: float | None) -> float | None:
+    """Pieces in one pack: the size typed by the user, else the catalog's ``package_size``
+    (``None`` when neither is known: the usual package then decides)."""
+    if pack_size is not None:
+        return pack_size
+    if ingredient is not None and ingredient.package_size:
+        return float(ingredient.package_size)
+    return None
+
+
+def purchased_quantity(
+    ingredient: Ingredient | None, amount: float | None, unit: str
+) -> IndicativeQuantity | None:
+    """How the cart shows a bought ``amount`` (product unit): as it was proposed when it
+    is a whole purchase form ("4 zucchine", "1 kg", "1 confezione da 6"), otherwise
+    "circa …". ``None`` for a purchase without a quantity."""
+    if amount is None or amount <= EPSILON:
+        return None
+    bought = (Amount(amount, unit),)
+    if ingredient is None:
+        return _plain(bought[0])
+    proposed = prefill_quantity(ingredient, bought)
+    if (
+        proposed is not None
+        and proposed.amount is not None
+        and abs(proposed.amount - amount) <= EPSILON * max(1.0, amount)
+    ):
+        return proposed.shown
+    return _plain(bought[0])
