@@ -564,6 +564,68 @@ Copia una settimana passata nella settimana mostrata. Corpo:
 - **Avanzi**: `kind = leftover`, `recipe_id` = ricetta del pasto d'origine al momento del collegamento, `leftover_of_slot_id` = slot d'origine. Proponimi (T25) li considera pieni (non `empty`).
 - Le righe di una settimana si creano con `services.plan.ensure_slots(session, start, end)` (idempotente, sicura con richieste concorrenti).
 
+## Voglie (T23)
+
+Voglie della settimana (`PIANO.md` §3 `week_wishes`, §4.4): **tag**, **parole libere** e **ingredienti da usare** scelti a mano per una settimana, più gli ingredienti da usare **automatici** derivati dalla dispensa. Orientano Proponimi (T25), non sono mai obbligatorie. Router `app/api/wishes.py`, servizio `app/services/wishes.py`, regole pure in `app/domain/wishes.py`. Lo usano la riga "Voglie della settimana" della pagina Piano (T23) e Proponimi (T25).
+
+**`today` obbligatorio** su ogni rotta (`?today=YYYY-MM-DD`, data locale del client; senza o non valida → `422` standard): decide gli ingredienti automatici. `week` = lunedì `YYYY-MM-DD` della settimana (facoltativo: default la settimana di `today`); non un lunedì → `400` `{"code": "week_not_monday", "params": {"week": "2027-09-07"}}`.
+
+### Oggetto `WeekWishes`
+
+```json
+{
+  "week_start": "2027-09-06",
+  "tags": ["pesce"],
+  "words": ["al forno"],
+  "ingredients": [
+    { "key": "zucchini", "ingredient_id": "zucchini", "text": "", "name_it": "zucchina", "name_en": "zucchini" },
+    { "key": "erbette di campo", "ingredient_id": null, "text": "Erbette di campo", "name_it": "Erbette di campo", "name_en": "Erbette di campo" }
+  ],
+  "from_pantry": [
+    { "key": "mozzarella", "ingredient_id": "mozzarella", "text": "", "name_it": "mozzarella", "name_en": "mozzarella", "reason": "expiring_soon", "until": "2027-09-08" },
+    { "key": "spinach", "ingredient_id": "spinach", "text": "", "name_it": "spinaci", "name_en": "spinach", "reason": "fresh_near_end", "until": "2027-09-07" }
+  ]
+}
+```
+
+- `tags`: chip scelti tra i tag del ricettario (`GET /api/recipes/tags`), ripuliti come i tag delle ricette (`recipes.clean_tags`: minuscolo, spazi singoli, doppioni tolti). Il server non controlla che il tag esista ancora su una ricetta (un tag sparito non trova nulla).
+- `words`: parole libere ("pesce", "al forno"), nell'ordine scritto; Proponimi le cerca in titoli, tag e ingredienti con la ricerca di §4.1 ("Proponimi: dominio", `search_prefixes`).
+- `ingredients`: gli ingredienti da usare **scelti a mano**, nell'ordine scritto: una voce del catalogo (`ingredient_id`, `text` = `""`) o un testo (`ingredient_id` = `null`, `text` come scritto). `key` = l'identità del prodotto (`shopping.item_key`: id del catalogo o testo normalizzato), la stessa di dispensa e lista. `name_it` / `name_en`: i nomi del catalogo; per un testo entrambi = `text`.
+- `from_pantry`: gli ingredienti da usare **automatici**, ricalcolati a ogni lettura dalla dispensa con il `today` del client e **mai salvati** (non si tolgono a mano: si tolgono dalla dispensa, es. "Finito", o passano da soli). Stessi campi di `ingredients` (per un prodotto a testo della dispensa `text` = `key`, il testo normalizzato) più:
+  - `reason`: `expiring_soon` = prodotto con scadenza scritta a mano **entro** `EXPIRY_SOON_DAYS` (D4, 5 giorni: da `today` a `today + 5` compresi; un prodotto già scaduto non c'è); `fresh_near_end` = fresco "in casa" negli ultimi `FRESH_NEAR_END_DAYS` (D12, 2) giorni della durata tipica (`shelf_life_days` dall'ultimo allineamento: acquisto, "ce l'ho"…). Se valgono entrambe, `expiring_soon`.
+  - `until`: la scadenza (`expiring_soon`) o il giorno in cui il fresco diventa "incerto" (`fresh_near_end`, = allineamento + `shelf_life_days`).
+  - Contano solo i prodotti che la pagina Dispensa mostra (almeno un evento fino a `today`), **non** finiti, senza risposta "da comprare" e con una stima non arrivata a zero.
+  - Un prodotto già tra gli `ingredients` scelti a mano non si ripete qui.
+  - Ordine: per `until`, poi per `name_it`.
+  - Valgono solo per le settimane che toccano i giorni da `today` a `today + EXPIRY_SOON_DAYS` (la settimana di `today` e, dal mercoledì in poi, anche la successiva); per le altre settimane `from_pantry` è vuota.
+
+### `GET /api/wishes?today=…&week=…`
+
+Risposta `200`: il `WeekWishes` della settimana. Una settimana mai toccata ha `tags`, `words`, `ingredients` vuoti (nessuna riga creata).
+
+### `PUT /api/wishes?today=…&week=…`
+
+Sostituisce le voglie della settimana (il client manda sempre lo stato intero). Corpo, con **tutte e tre** le chiavi:
+
+```json
+{
+  "tags": ["pesce"],
+  "words": ["al forno"],
+  "ingredients": [ { "ingredient_id": "zucchini" }, { "text": "Erbette di campo" } ]
+}
+```
+
+- `tags`: al massimo `MAX_TAGS` (20) da `MAX_TAG_LENGTH` (40) caratteri dopo la pulizia (oltre → `422`).
+- `words`: ogni voce ripulita (spazi ai lati e doppi tolti); una voce con virgole diventa più parole ("pesce, al forno" → `["pesce", "al forno"]`); vuote e doppioni (maiuscole e accenti non contano) tolti mantenendo l'ordine; al massimo `MAX_WORDS` (10) da `MAX_WORD_LENGTH` (40) caratteri (oltre → `422`).
+- `ingredients`: ogni voce con **uno solo** tra `ingredient_id` e `text` (entrambi o nessuno → `422`). `ingredient_id` sconosciuto → `404` `{"code": "ingredient_not_found", "params": {"id": "…"}}`. `text`: 1–80 caratteri dopo aver tolto gli spazi; un testo uguale a un nome o sinonimo del catalogo (dopo la normalizzazione) diventa quella voce. Doppioni (stessa `key`) tolti mantenendo il primo; al massimo `MAX_INGREDIENTS` (20) voci (oltre → `422`).
+- Chiave mancante o sconosciuta, tipo sbagliato → `422`. Liste tutte vuote = nessuna voglia (ammesso).
+- Risposta `200`: il `WeekWishes` aggiornato (con `from_pantry`).
+- Il client chiama `invalidateKitchen` (Proponimi e la home dipendono dalle voglie); la query delle voglie sta sotto il prefisso `plan` (`[...queryKeys.plan, 'wishes', today, monday]`), così la ricalcolano anche le mutazioni della dispensa.
+
+### Per Proponimi (T25)
+
+`services.wishes.proposal_wishes(session, today, week_start) -> proposals.Wishes`: `tags`, `words` e `ingredients_to_use` = gli ingredienti scelti a mano **più** quelli di `from_pantry` (`IngredientToUse(ingredient_id=…)` per una voce del catalogo, `IngredientToUse(text=…)` per un testo), senza doppioni. È l'argomento `wishes` di `propose_week` / `change_proposal` ("Proponimi: dominio"). Nessuna regola delle voglie nel servizio di T25.
+
 ## Dispensa (T31)
 
 Pagina Dispensa e stato della dispensa (`PIANO.md` §3 "Dispensa", §4.8). Router `app/api/pantry.py`, servizio `app/services/pantry.py`; tutta la stima sta nel dominio puro: `app/domain/pantry.py` (T30, regole e costanti) e `app/domain/pantry_uses.py` (T31: usi dei pasti fatti e fabbisogno fino a domenica). Il servizio legge prodotti, eventi, piano e catalogo, costruisce gli ingressi e chiama il dominio: **nessuna regola di stima nel servizio**, nessuna quantità salvata. Lo usano la pagina Dispensa (T31), il codice a barre (T32), la lista della spesa (T41), le card (T50), la home (T51), la modalità cottura (T52).

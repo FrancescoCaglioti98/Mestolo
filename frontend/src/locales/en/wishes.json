@@ -1,0 +1,30 @@
+{
+  "title": "This week's cravings",
+  "none": "None",
+  "hint": "Optional: they apply to this week only.",
+  "loadError": "The cravings could not be loaded.",
+  "saveError": "The cravings could not be saved.",
+  "remove": "Remove {{name}}",
+  "tags": {
+    "label": "Tags"
+  },
+  "words": {
+    "label": "Words",
+    "list": "Chosen words",
+    "add": "Add a word",
+    "placeholder": "e.g. fish, baked",
+    "addButton": "Add the word"
+  },
+  "ingredients": {
+    "label": "Ingredients to use",
+    "list": "Chosen ingredients to use",
+    "add": "Search or type an ingredient",
+    "placeholder": "e.g. courgettes",
+    "addText": "Add “{{text}}”",
+    "results": "Ingredients found",
+    "fromPantry": {
+      "expiring_soon": "{{name}} · expires {{date}}",
+      "fresh_near_end": "{{name}} · use by {{date}}"
+    }
+  }
+}
