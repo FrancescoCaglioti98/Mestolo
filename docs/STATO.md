@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-14 · ondata 8 mergiata (T25, T32, T43, T52); verifica dell'ondata 8 in corso
+Ultimo aggiornamento: 2026-12-14 · ondata 8 verificata senza FIX; ondata 9 in corso (T51, T53)
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -36,8 +36,8 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T32 | Codice a barre | 8 | T31 | mergiato | `task/T32-codice-a-barre` | merge `640cc59`: `make lint test e2e` verdi sul branch e su `main` (pytest 1437, Vitest 231, E2E 43 + 1 saltato motivato); OFF verificato **solo con dati finti**; fotocamera dal vivo non provata (solo lettura da foto). Vedi `docs/pr/T32.md` |
 | T43 | Bring! | 8 | T41 | mergiato | `task/T43-bring` | merge `241872a`: `make lint test e2e` verdi sul branch e su `main` (pytest 1488, Vitest 243, E2E 47 + 2 saltati motivati); E2E e flow_check passo 13; Bring! verificato **solo con dati finti**; dipendenza `bring-api==1.1.2`. Vedi `docs/pr/T43.md` |
 | T52 | Modalità cottura | 8 | T11, T08, T50 | mergiato | `task/T52-cottura` | merge `99ed91d`: `make lint test e2e` verdi sul branch e su `main` (pytest 1517, Vitest 272, E2E 50 + 2 saltati motivati); migrazione 0005 `cooking_session`; E2E e flow_check passo 10; D13 aggiunta in §0 (da confermare). Vedi `docs/pr/T52.md` |
-| T51 | Home "Oggi" | 9 | T50, T41, T31 | da fare | | |
-| T53 | Dati di esempio | 9 | T25, T41, T50 | da fare | | |
+| T51 | Home "Oggi" | 9 | T50, T41, T31 | in corso | `task/T51-home-oggi` | |
+| T53 | Dati di esempio | 9 | T25, T41, T50 | in corso | `task/T53-dati-esempio` | |
 | T60 | Settimana tipo e rifinitura | 10 | tutti gli altri task | da fare | | |
 
 ## FIX
@@ -70,7 +70,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | 5 | `c0cc14b` | `44983f2` | superata, 2 problemi minori → FIX-10, FIX-11 | `make ci` verde (pytest 961, Vitest 165, E2E 26, flow_check contro il container 6 ok / 8 saltati; i passi 8–9 "ok" coprono solo la parte di T20); CA di T11 e T20 con prova; FIX-6, FIX-7, FIX-8, FIX-9 risolti; test del verificatore `817a8f4` mergiati (3 verdi + 1 xfail strict = FIX-11)
 | 6 | `c8fada7` | `4094a5c` | superata, 1 problema → FIX-12 (+ FIX-13 minore) | `make ci` verde (pytest 1237, Vitest 191, E2E 33 + 1 saltato motivato, flow_check contro il container 7 ok / 7 saltati); CA di T12, T21, T31 con prova; FIX-10 e FIX-11 risolti; test del verificatore `31e3677` mergiati (`008a480`: 6 test avversari sulla dispensa verdi + 2 xfail strict = FIX-12, E2E piano → dispensa)
 | 7 | `a1b9d3e` | `17be9a3` | superata, 1 problema → FIX-14 | `make ci` verde (pytest 1369, Vitest 219, E2E 40 + 1 saltato motivato, flow_check contro il container 11 ok / 3 saltati); CA di T23, T41, T50 con prova; FIX-12 e FIX-13 risolti; test del verificatore `2a418bb` mergiati (`b3b7aa4`: 4 test avversari verdi + 1 xfail strict = FIX-14)
-| 8 | `bb72030` | `064387b` | in corso | |
+| 8 | `bb72030` | `064387b` | superata, nessun FIX | `make ci` verde (pytest 1517, Vitest 272, E2E 50 + 2 saltati motivati, flow_check contro il container 13 ok / 1 saltato: passo 12 di T60); CA di T25, T32, T43, T52 con prova; FIX-14 risolto; settimana tipo stimata 12 tocchi (13 con Bring!); test del verificatore `89b50b6` mergiati (`a37934a`: 4 test avversari sulla dispensa verdi + E2E Bring! senza credenziali)
 
 ## Da fare scoperti
 
@@ -211,3 +211,5 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 - (T52) **T25 (Proponimi)**: `meals_by_recipe` include ora le cotture fuori piano: una ricetta cucinata solo con "Cucina ora" non è più "mai cucinata" e la sua ultima volta conta per la rotazione.
 - (orchestratore) **D12 (a) e D13 (b) confermate dal proprietario il 2026-12-14** (`PIANO.md` §0): non sono più provvisorie; `FRESH_NEAR_END_DAYS` e `COOKED_PORTIONS_RULE` restano come sono.
 - (orchestratore, richiesta del proprietario del 2026-12-14) **Collaudo finale: report HTML di un collaudo esplorativo in Chromium.** Dopo l'ondata 10 (e i suoi FIX), il verificatore finale (`CLAUDE.md`, "Collaudo finale" punto 3) percorre l'app come una persona, su Chromium (Playwright del frontend, viewport mobile 390×844 e un passaggio desktop 1440×900), contro il container avviato con nomi e porte non di default: un comando per azione, uno screenshot per passo, ogni controllo chiuso da una verifica. Modello: la skill `staging-feature-review` del proprietario (`/Users/fcaglioti/Projects/core/.claude/skills/staging-feature-review/`, `SKILL.md`, `references/report-and-mail.md`, `scripts/review.mjs`): si legge come riferimento, non si copia né si importa nulla da lì; niente mail, niente artifact pubblicato, niente database o host di quel progetto. Adattamenti: invece del `data-test-id` si registra ruolo + nome accessibile dell'elemento toccato (un elemento senza nome accessibile è un problema); il driver e gli script stanno nello scratchpad, non nel repository. Uscita: **un file `.html` autonomo** (screenshot JPEG ridotti incorporati in base64) in `collaudo/` alla radice (ignorata da git), con: intestazione ed esito (`OK` / `OK con riserve` / `KO`), indice dei flussi del test di accettazione (`PIANO.md` §6) con esito, una sezione per flusso con le schede dei passi (numero, etichetta, azione, elemento toccato, esito, screenshot ingrandibile, note), conteggio dei tocchi della settimana tipo (§5.3), passaggio avversario sulla dispensa, problemi trovati (ognuno con il passo che lo mostra), tabella degli elementi toccati, dati di prova creati.
+- (verifica ondata 8, osservazione non bloccante) **Codice a barre, riconoscimento per prefisso** (`app/domain/barcode.py` `recognize`): prodotti con un descrittore che cambia il prodotto finiscono sulla voce base ("Riso soffiato" → riso, "Pesche sciroppate" → pesca fresca, "Patate fritte surgelate" → patata). Il foglio mostra la voce con "Letto: …" e "Cambia" e serve un tocco di conferma (§4.11); la correzione resta legata al codice. Da valutare dal proprietario (regola sui descrittori di conservazione) → in `docs/CONSEGNA.md`.
+
