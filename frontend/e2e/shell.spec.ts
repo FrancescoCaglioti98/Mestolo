@@ -21,8 +21,8 @@ const SECTIONS = [
   { id: 'pantry', path: '/pantry' },
 ] as const;
 
-/** Sections that are no longer a placeholder (their own specs test them). */
-const BUILT_SECTIONS: ReadonlySet<string> = new Set(['recipes', 'plan', 'shopping', 'pantry']);
+/** Sections that are no longer a placeholder (their own specs test them): all of them since T51. */
+const BUILT_SECTIONS: ReadonlySet<string> = new Set(['today', 'recipes', 'plan', 'shopping', 'pantry']);
 
 const DEFAULT_SETTINGS = { household_size: 1, language: 'it', bring_list: null };
 

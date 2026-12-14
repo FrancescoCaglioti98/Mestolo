@@ -141,6 +141,23 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
   // T43: runs on the second app server (fake Bring! account, its own database): the week
   // of the list sent to Bring!, the recipe and the manual item.
   'bring.spec.ts': { weeks: ['2028-03-06'], names: ['E2E T43 Frittata di zucchine', 'E2E T43 detersivo'] },
+  // T51: the home of Wednesday 2028-06-07 (meals, a card, questions, an expiry, a stock) and
+  // the first launch, on a day before any data of the shared database (2026-06-01 week).
+  'home.spec.ts': {
+    weeks: ['2026-06-01', '2028-06-05'],
+    names: [
+      'E2E T51 Porridge del mercoledì',
+      'E2E T51 Vellutata di zucca',
+      'E2E T51 Frittata del martedì',
+      'oats',
+      'semolina',
+      'honey',
+      'chives',
+      'stracchino',
+      'pumpkin',
+      'cinnamon',
+    ],
+  },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
