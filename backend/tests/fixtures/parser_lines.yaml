@@ -62,6 +62,7 @@ lines:
   - {text: "1 cubetto di lievito di birra", id: yeast, q: 1, unit: piece}
   - {text: "1 rotolo di pasta sfoglia", id: puff_pastry, q: 1, unit: pack}
   - {text: "1 confezione di pasta brisée", id: brisee_pastry, q: 1, unit: pack}
+  - {text: "1 rotolo di pasta brisé", id: brisee_pastry, q: 1, unit: pack}
   - {text: "3 uova", id: egg, q: 3, unit: piece}
   - {text: "2 tuorli", id: egg, q: 2, unit: piece}
   - {text: "1 cipolla", id: onion, q: 1, unit: piece}
