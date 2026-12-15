@@ -114,33 +114,15 @@ function useRowActions(onMove: (item: ShoppingItem) => void): RowActions {
   const { toast } = useToast();
   const onError = useErrorToast();
   const tick = useTick();
-  const undo = useUndoTick();
   const remove = useRemoveManual();
   const [removing, setRemoving] = useState<string | null>(null);
   const pending = tick.isPending ? (tick.variables?.key ?? null) : remove.isPending ? removing : null;
   return {
     pending,
     move: onMove,
-    tick: (item) => {
-      const name = itemName(item, i18n.language);
-      tick.mutate(
-        { key: item.key },
-        {
-          onSuccess: (list) => {
-            const cartId = list.cart.find((i) => i.key === item.key)?.purchase?.cart_id;
-            toast({
-              title: t('tick.done', { name }),
-              tone: 'success',
-              action:
-                cartId === undefined
-                  ? undefined
-                  : { label: t('cart.undo'), onClick: () => undo.mutate(cartId, { onError }) },
-            });
-          },
-          onError,
-        },
-      );
-    },
+    // No toast after a tick: the "Nel carrello" row is the confirmation and has its own
+    // "Annulla" (§4.6); a toast would cover that row for seconds (FIX-19).
+    tick: (item) => tick.mutate({ key: item.key }, { onError }),
     removeManual: (item) => {
       const name = itemName(item, i18n.language);
       setRemoving(item.key);
