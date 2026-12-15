@@ -5,9 +5,9 @@
  */
 import type { TFunction } from 'i18next';
 
-import { formatQuantity } from '../../lib/quantity';
+import { formatQuantity, type DisplayQuantity } from '../../lib/quantity';
 import { parseDay } from '../../lib/today';
-import type { IngredientRef, ParsedLine, RecipeLine } from './types';
+import type { IngredientRef, RecipeLine } from './types';
 
 /** "25 min", "1 h", "1 h 30 min". */
 export function formatMinutes(t: TFunction, minutes: number): string {
@@ -72,12 +72,20 @@ export function shownLine(t: TFunction, line: RecipeLine, language: string): Sho
   return { amount: null, text: line.raw_text, amountFirst: true };
 }
 
-/**
- * The quantity of a line of the editor preview: "450 g", "½ cucchiaino", "3"; the
- * note ("q.b.") when there is none. The server sends it already rounded with the
- * steps of the recipe page (`display`, FIX-26): "1 lb" is shown "450 g", never
- * "453,6 g". The exact `quantity` is what is saved, not what is shown.
- */
-export function previewQuantity(t: TFunction, line: ParsedLine, language: string): string {
-  return line.display ? formatQuantity(t, line.display, language) : line.note;
+/** The quantity read by the parser for a line of the preview: "250 g", "3", "1 cucchiaio". */
+export function writtenQuantity(
+  t: TFunction,
+  quantity: number | null,
+  unit: string | null,
+  language: string,
+): string | null {
+  if (quantity === null) return null;
+  const display: DisplayQuantity = {
+    amount: quantity,
+    unit: unit ?? 'piece',
+    whole: Math.trunc(quantity),
+    fraction: null,
+    exact: null,
+  };
+  return formatQuantity(t, display, language);
 }

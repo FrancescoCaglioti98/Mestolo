@@ -17,7 +17,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StrictBool, field_validator
 
-from app.api.ingredient_lines import DisplayQuantityOut, IngredientRef
+from app.api.ingredient_lines import IngredientRef
 from app.db import SessionDep
 from app.domain.catalog import Catalog
 from app.domain.ingredient_parser import TextLine, sections_to_text
@@ -65,6 +65,14 @@ RecipeIdPath = Annotated[int, Path(ge=1)]
 
 
 # --- schemas ---------------------------------------------------------------------------
+
+
+class DisplayQuantityOut(BaseModel):
+    amount: float
+    unit: str
+    whole: int
+    fraction: str | None
+    exact: float | None
 
 
 class AmountSplitOut(BaseModel):
@@ -273,7 +281,9 @@ def _recipe_out(
                 ingredient=None if ingredient is None else IngredientRef.of(ingredient),
                 note=row.note,
                 optional=row.optional,
-                display=None if line.display is None else DisplayQuantityOut.of(line.display),
+                display=None
+                if line.display is None
+                else DisplayQuantityOut.model_validate(line.display, from_attributes=True),
                 scaled=line.scaled,
                 split=None
                 if line.split is None

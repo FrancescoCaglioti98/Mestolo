@@ -37,7 +37,7 @@ import {
   type FormErrors,
   type RecipeFormValues,
 } from './form';
-import { groupBySection, ingredientName, previewQuantity } from './format';
+import { groupBySection, ingredientName, writtenQuantity } from './format';
 import { BackToRecipes } from './RecipeDetailPage';
 import { DIFFICULTIES, type ParsedLine } from './types';
 
@@ -312,7 +312,7 @@ function CorrectionSheet({ line, onClose }: { line: ParsedLine | null; onClose: 
 
 function PreviewLine({ line, onCorrect }: { line: ParsedLine; onCorrect: () => void }) {
   const { t, i18n } = useTranslation(['recipes', 'quantity']);
-  const amount = previewQuantity(t, line, i18n.language);
+  const amount = writtenQuantity(t, line.quantity, line.unit, i18n.language) ?? line.note;
   const name = line.ingredient ? ingredientName(line.ingredient, i18n.language) : t('recipes:editor.unrecognized');
   return (
     <li className="flex items-center gap-2 border-b border-border/60 py-1 last:border-0">

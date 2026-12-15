@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import i18n from '../../lib/i18n';
-import { formatMinutes, groupBySection, previewQuantity, shownLine } from './format';
-import type { ParsedLine, RecipeLine } from './types';
+import { formatMinutes, groupBySection, shownLine, writtenQuantity } from './format';
+import type { RecipeLine } from './types';
 
 const t = i18n.getFixedT('it');
 
@@ -76,47 +76,11 @@ describe('shownLine', () => {
   });
 });
 
-/**
- * A line of the preview as `POST /api/ingredients/parse` returns it: the exact quantity
- * read by the parser and the `display` rounded by the server (`preview_quantity` of
- * `app/domain/scaling.py`, the steps of the recipe page).
- */
-function parsed(
-  raw_text: string,
-  quantity: number | null,
-  unit: string | null,
-  display: ParsedLine['display'],
-  note = '',
-): ParsedLine {
-  return { group: '', raw_text, quantity, unit, ingredient_id: null, ingredient: null, note, optional: false, display };
-}
-
-const shown = (amount: number, unit: string, whole: number, fraction: string | null = null) => ({
-  amount,
-  unit,
-  whole,
-  fraction,
-  exact: null,
-});
-
-describe('previewQuantity', () => {
-  it('shows the rounded quantity, never the exact conversion (FIX-26)', () => {
-    // 1 lb, 15 oz, 8 oz converted by the parser: the preview reads like the recipe page.
-    expect(previewQuantity(t, parsed('1 lb. ground beef', 453.6, 'g', shown(450, 'g', 450)), 'it')).toBe('450 g');
-    expect(
-      previewQuantity(t, parsed('1 15oz. can diced tomatoes', 425.25, 'g', shown(430, 'g', 430)), 'it'),
-    ).toBe('430 g');
-    expect(previewQuantity(t, parsed('8 oz. elbow macaroni', 226.8, 'g', shown(230, 'g', 230)), 'it')).toBe('230 g');
-    expect(previewQuantity(t, parsed('1 cup milk', 236.6, 'ml', shown(240, 'ml', 240)), 'it')).toBe('240 ml');
-    expect(previewQuantity(t, parsed('3 lb potatoes', 1360.8, 'g', shown(1.35, 'kg', 1)), 'it')).toBe('1,35 kg');
-  });
-
-  it('shows pieces as a number, spoons with their fraction, the note without a quantity', () => {
-    expect(previewQuantity(t, parsed('2 green onions', 2, 'piece', shown(2, 'piece', 2)), 'it')).toBe('2');
-    expect(previewQuantity(t, parsed('1 1/2 uova', 1.5, 'piece', shown(1.5, 'piece', 1, '1/2')), 'it')).toBe('1½');
-    expect(previewQuantity(t, parsed('1/2 tsp salt', 0.5, 'tsp', shown(0.5, 'tsp', 0, '1/2')), 'it')).toBe(
-      '½ cucchiaino',
-    );
-    expect(previewQuantity(t, parsed('sale q.b.', null, null, null, 'q.b.'), 'it')).toBe('q.b.');
+describe('writtenQuantity', () => {
+  it('formats what the parser read, nothing for "q.b."', () => {
+    expect(writtenQuantity(t, 250, 'g', 'it')).toBe('250 g');
+    expect(writtenQuantity(t, 1.5, 'tbsp', 'it')).toBe('1,5 cucchiai');
+    expect(writtenQuantity(t, 3, 'piece', 'it')).toBe('3');
+    expect(writtenQuantity(t, null, null, 'it')).toBeNull();
   });
 });
