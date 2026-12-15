@@ -18,7 +18,7 @@ import {
   shownName,
   splitWords,
   summary,
-  visibleTags,
+  tagChips,
 } from './format';
 import type { CatalogEntry, WeekWishes, WishIngredient } from './types';
 
@@ -35,24 +35,44 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Chips of the tags of the recipe book: a tap adds or removes the wish. */
+/**
+ * Chips of the tags of the recipe book: a tap adds or removes the wish. Only the most used
+ * (and the selected ones) at first; "Altri (N)" shows every other tag in place and "Meno"
+ * hides them again (FIX-21), so the open row stays short.
+ */
 function TagChips({ selected, onChange }: { selected: string[]; onChange: (tags: string[]) => void }) {
   const { t } = useTranslation('wishes');
   const tags = useTags();
-  const shown = visibleTags(tags.data ?? [], selected, MAX_TAG_CHIPS);
-  if (shown.length === 0) return null;
+  const listId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const chips = tagChips(tags.data ?? [], selected, MAX_TAG_CHIPS, expanded);
+  if (chips.tags.length === 0) return null;
   const toggle = (tag: string) =>
     onChange(selected.includes(tag) ? selected.filter((value) => value !== tag) : [...selected, tag]);
   return (
     <Group title={t('tags.label')}>
-      <ul aria-label={t('tags.label')} className="flex flex-wrap gap-2">
-        {shown.map((tag) => (
+      <ul id={listId} aria-label={t('tags.label')} className="flex flex-wrap gap-2">
+        {chips.tags.map((tag) => (
           <li key={tag}>
             <ChipButton selected={selected.includes(tag)} onClick={() => toggle(tag)}>
               {tag}
             </ChipButton>
           </li>
         ))}
+        {chips.others > 0 && (
+          <li>
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-controls={listId}
+              onClick={() => setExpanded((value) => !value)}
+              className="inline-flex min-h-touch items-center gap-1.5 rounded-full px-4 text-sm font-medium text-primary hover:bg-muted [&_svg]:size-4"
+            >
+              {expanded ? t('tags.less') : t('tags.more', { count: chips.others })}
+              <ChevronDown aria-hidden className={cn('transition-transform', expanded && 'rotate-180')} />
+            </button>
+          </li>
+        )}
       </ul>
     </Group>
   );

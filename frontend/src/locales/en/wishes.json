@@ -6,7 +6,9 @@
   "saveError": "The cravings could not be saved.",
   "remove": "Remove {{name}}",
   "tags": {
-    "label": "Tags"
+    "label": "Tags",
+    "more": "More ({{count}})",
+    "less": "Fewer"
   },
   "words": {
     "label": "Words",
