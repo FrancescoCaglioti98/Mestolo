@@ -6,11 +6,10 @@
  * others are behind "Altri (N)", which opens the whole list in place and closes it again
  * ("Meno"). The spec owns one recipe (a side dish: Proponimi never proposes it) with
  * `FILLERS.length + 1` tags used once each: same count, so the order is alphabetical and
- * `TARGET` comes after the 13 fillers, beyond the twelfth chip whatever the other specs
- * left in the shared database (the `zz-` prefix keeps them after every other tag used once,
- * and out of the "e2e-" suggestions of the recipe editor). The recipe is deleted after the
- * test: 14 more tags would fill the twelve chips of the other specs' open wishes row and
- * make it taller than 844 px (wishes.spec.ts checks "Ripeti una settimana" stays in view).
+ * `TARGET` comes after the 13 fillers, beyond the first `MAX_TAG_CHIPS` chips whatever the
+ * other specs left in the shared database (the `zz-` prefix keeps them after every other tag
+ * used once, and out of the "e2e-" suggestions of the recipe editor). The recipe is deleted
+ * after the test, so its tags do not stay among the other specs' chips.
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
@@ -18,6 +17,7 @@ import { setToday } from './support/clock';
 import { t } from './support/i18n';
 import { expectNoReload, navigateByLink, openApp } from './support/navigation';
 import { expect, test } from './support/test';
+import { MORE_TAGS } from './support/wishes';
 
 const RECIPE = 'E2E FIX-21 Contorno dai mille tag';
 const FILLERS = Array.from({ length: 13 }, (_, index) => `zz-fix21-${String(index + 1).padStart(2, '0')}`);
@@ -51,9 +51,6 @@ async function goTo(page: Page, section: 'plan' | 'recipes'): Promise<void> {
   await navigateByLink(page, page.getByRole('link', { name: t(`common:nav.${section}`), exact: true }), `/${section}`);
 }
 
-/** "Altri (N)" whatever N is (the other specs' tags count too). */
-const MORE = new RegExp(`^${t('wishes:tags.more', { count: '__N__' }).replace(/[()]/g, '\\$&').replace('__N__', '\\d+')}$`);
-
 test.afterEach(async ({ request, specData }) => {
   await removeOwnRecipes(request, specData.weeks[0]!);
 });
@@ -73,7 +70,7 @@ test('@flow sceglie una voglia tra gli altri tag del ricettario', async ({ page,
   const chip = (name: string) => tags.getByRole('button', { name, exact: true });
 
   // Closed list: the most used tags only, the others counted behind "Altri".
-  const more = tags.getByRole('button', { name: MORE });
+  const more = row.getByRole('button', { name: MORE_TAGS });
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await expect(chip(TARGET)).toHaveCount(0);
   await expect(chip(FILLERS.at(-1)!)).toHaveCount(0);
@@ -82,9 +79,9 @@ test('@flow sceglie una voglia tra gli altri tag del ricettario', async ({ page,
   await expect(page.getByRole('button', { name: t('plan:repeat.open') })).toBeInViewport();
   await captureScreenshot('plan-wishes-tags-closed');
 
-  // "Altri": every tag of the recipe book, in place; one tap picks the one beyond the 12th.
+  // "Altri": every tag of the recipe book, in place; one tap picks one beyond the first chips.
   await more.click();
-  const less = tags.getByRole('button', { name: t('wishes:tags.less'), exact: true });
+  const less = row.getByRole('button', { name: t('wishes:tags.less'), exact: true });
   await expect(less).toHaveAttribute('aria-expanded', 'true');
   for (const tag of [...FILLERS, TARGET]) await expect(chip(tag)).toBeVisible();
   await chip(TARGET).click();
@@ -101,7 +98,7 @@ test('@flow sceglie una voglia tra gli altri tag del ricettario', async ({ page,
 
   // "Meno" closes the list again: the chosen tag stays in view (selected), the others hide.
   await less.click();
-  await expect(tags.getByRole('button', { name: MORE })).toHaveAttribute('aria-expanded', 'false');
+  await expect(row.getByRole('button', { name: MORE_TAGS })).toHaveAttribute('aria-expanded', 'false');
   await expect(chip(TARGET)).toHaveAttribute('aria-pressed', 'true');
   await expect(chip(FILLERS.at(-1)!)).toHaveCount(0);
   await expect(page.getByRole('button', { name: t('plan:proposals.propose') })).toBeInViewport();
