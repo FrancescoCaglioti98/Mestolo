@@ -23,6 +23,7 @@
     "add": "Cerca o scrivi un ingrediente",
     "placeholder": "es. zucchine",
     "addText": "Aggiungi «{{text}}»",
+    "addButton": "Aggiungi l'ingrediente",
     "results": "Ingredienti trovati",
     "fromPantry": {
       "expiring_soon": "{{name}} · scade il {{date}}",

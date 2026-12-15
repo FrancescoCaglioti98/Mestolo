@@ -11,9 +11,11 @@
  * ingredient field must not scroll the page: "Proponimi" and "Ripeti una settimana" stay
  * between the app header and the bottom bar, and so does the field (the virtual keyboard
  * is the phone's business, not measured here). Without FIX-23 (12 chips, the chosen
- * wishes above the fields) the tap scrolls the page by about 500 px. The recipes are
- * deleted after the test: 20 more tags used three times would fill the chips of the other
- * specs.
+ * wishes above the fields) the tap scrolls the page by about 500 px. The same holds with
+ * "Altri" open, every tag shown (FIX-24: without it the tags wrap and the tap scrolls by
+ * about 520 px), and the empty field's disabled "add" button has a name of its own. The
+ * recipes are deleted after the test: 20 more tags used three times would fill the chips of
+ * the other specs.
  */
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
@@ -144,5 +146,32 @@ test('@flow la riga delle voglie aperta resta corta con un ricettario ricco', as
   expect(await page.evaluate(() => window.scrollY), 'the page scrolled').toBe(0);
   await expectInBand(page, propose, 'Proponimi');
   await expectInBand(page, repeat, 'Ripeti una settimana');
+
+  // With the field empty the disabled "add" button has a name of its own, not «» (FIX-24).
+  await expect(field).toHaveValue('');
+  await expect(row.getByRole('button', { name: t('wishes:ingredients.addButton'), exact: true })).toBeDisabled();
+
+  // "Altri" open, every tag of the recipe book (FIX-24): the tags must not push the field
+  // and the actions off the screen either. Without FIX-24 they wrap (about 300 px with
+  // 16 tags) and the field ends under the bottom bar.
+  await row.getByRole('button', { name: MORE_TAGS }).click();
+  await expect(row.getByRole('button', { name: t('wishes:tags.less') })).toHaveAttribute('aria-expanded', 'true');
+  expect(await tags.getByRole('listitem').count()).toBeGreaterThanOrEqual(RICH_TAGS.length);
+  await field.blur();
+  await field.click();
+  await expect(field).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY), 'the page scrolled').toBe(0);
+  await expectInBand(page, field, 'ingredient field, "Altri" open');
+  await expectInBand(page, propose, 'Proponimi, "Altri" open');
+  await expectInBand(page, repeat, 'Ripeti una settimana, "Altri" open');
+  await captureScreenshot('plan-wishes-rich-all-tags');
+
+  // A tag far down the open list is still one tap away (the list scrolls, not the page).
+  const far = tags.getByRole('button', { name: RICH_TAGS.at(-2)!, exact: true });
+  await far.click();
+  await expect(far).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => window.scrollY), 'the page scrolled').toBe(0);
+  await expectInBand(page, far, 'tag far down the open list');
+  await expectInBand(page, field, 'ingredient field after a tag');
   await expectNoReload(page);
 });
