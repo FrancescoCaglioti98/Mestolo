@@ -22,9 +22,13 @@ import { addDays } from './support/data-registry';
 import { t } from './support/i18n';
 import { expectNoReload, navigateByLink, openApp } from './support/navigation';
 import { expect, test } from './support/test';
+import { MORE_TAGS } from './support/wishes';
 import { toast } from './support/toast';
 
-/** Used by three recipes: among the most used tags, so it is one of the chips. */
+/**
+ * Used by three recipes. Whether it is among the first chips or behind "Altri (N)" depends
+ * on the tags the other specs left in the shared database: `chooseTag` works either way.
+ */
 const TAG = 'e2e-t23-mare';
 const RECIPES = ['E2E T23 Orata al forno', 'E2E T23 Spigola al sale', 'E2E T23 Branzino in crosta'];
 const PRODUCT = 'E2E T23 Burrata';
@@ -70,6 +74,24 @@ function wishesRow(page: Page): { row: Locator; toggle: Locator } {
   return { row, toggle: row.getByRole('button', { name: new RegExp(`^${t('wishes:title')}`) }) };
 }
 
+/**
+ * One tap on the chip of `tag` (after "Altri" if it is not among the first chips, then
+ * "Meno": a selected tag stays among the visible chips). Returns the chip. With a rich
+ * shared database the tag may be behind "Altri" (FIX-23: `MAX_TAG_CHIPS` = 6).
+ */
+async function chooseTag(row: Locator, tag: string): Promise<Locator> {
+  const tags = row.getByRole('list', { name: t('wishes:tags.label') });
+  const chip = tags.getByRole('button', { name: tag, exact: true });
+  const more = row.getByRole('button', { name: MORE_TAGS });
+  const hidden = (await chip.count()) === 0;
+  if (hidden) await more.click();
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  if (hidden) await row.getByRole('button', { name: t('wishes:tags.less'), exact: true }).click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  return chip;
+}
+
 async function openRow(page: Page): Promise<Locator> {
   const { row, toggle } = wishesRow(page);
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -98,10 +120,8 @@ test('@flow imposta una voglia e un ingrediente da usare', async ({ page, reques
   // It comes from the pantry: no "remove" here.
   await expect(row.getByRole('button', { name: t('wishes:remove', { name: PRODUCT_SHOWN }) })).toHaveCount(0);
 
-  // A tag of the recipe book: one tap.
-  const tag = row.getByRole('list', { name: t('wishes:tags.label') }).getByRole('button', { name: TAG, exact: true });
-  await tag.click();
-  await expect(tag).toHaveAttribute('aria-pressed', 'true');
+  // A tag of the recipe book: one tap (two more if it is behind "Altri").
+  const tag = await chooseTag(row, TAG);
 
   // A free word.
   await row.getByRole('textbox', { name: t('wishes:words.add') }).fill(WORD);
