@@ -276,6 +276,18 @@ def display_quantity(
     return round_quantity(quantity, unit)
 
 
+def preview_quantity(quantity: float, unit: str | None) -> DisplayQuantity:
+    """What the editor preview shows for a quantity read by the parser (FIX-26).
+
+    The parser converts US measures exactly ("1 lb" → 453.6 g, "15 oz" → 425.25 g):
+    the preview shows them with the steps of the recipe page ("450 g", "430 g"), to
+    the nearest step. Only what is shown is rounded: the saved line keeps the exact
+    quantity (conversions, shopping list and pantry). A quantity without a unit
+    counts pieces.
+    """
+    return round_quantity(quantity, unit or "piece")
+
+
 # --- amount inside the text of a line ---------------------------------------------------
 
 
