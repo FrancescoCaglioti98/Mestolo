@@ -1033,7 +1033,7 @@ Non è un'API HTTP: è il contratto tra i moduli puri di `backend/app/domain/` c
 
 - `IngredientId = str` (slug del catalogo), `RecipeId = int`, `SlotId = int`.
 - `ParsedLine(raw_text, quantity=None, unit=None, ingredient_id=None, note="", optional=False, group="")`, dataclass immutabile:
-  - `quantity`/`unit`: ciò che il parser ha letto (unità del vocabolario `UNITS` del catalogo, es. `g`, `ml`, `tbsp`, `clove`, `piece`); `None` per "q.b." o se assenti (nota `"q.b."` in `note`);
+  - `quantity`/`unit`: ciò che il parser ha letto (unità del vocabolario `UNITS` del catalogo, es. `g`, `ml`, `tbsp`, `cup`, `clove`, `can`, `piece`; dal FIX-22 una tazza resta `cup` salvo per un ingrediente in `ml`, e un contenitore è `can` — lattina, scatola, barattolo — o `jar` — vasetto); `None` per "q.b." o se assenti (nota `"q.b."` in `note`);
   - `ingredient_id`: `None` = riga non riconosciuta (in lista con il testo originale, non tracciata in dispensa, `PIANO.md` §4.3);
   - `group`: nome della sezione (`""` = nessuna).
 - Produttore: `app.domain.ingredient_parser` (T07). Consumatori: `app.domain.scaling` e la parte di aggregazione di `app.domain.shopping` (T08), che **non** importano il parser.
@@ -1062,7 +1062,7 @@ Non è una rotta: è la forma in cui le API che mostrano quantità (scheda ricet
   ```json
   { "amount": 1.25, "unit": "kg", "whole": 1, "fraction": null, "exact": null }
   ```
-  `unit`: un'unità di `catalog.UNITS` (`g`, `ml`, `piece`, `tbsp`, `tsp`, `pinch`, `clove`, `bunch`, `stalk`, `head`, `pack`) oppure `kg`/`l` da 1000 g/ml in su; `whole` + `fraction` (`"1/4"`, `"1/2"`, `"3/4"` o `null`) per cucchiai e unità contabili ("2½"); `exact`: il valore esatto quando un ingrediente a pezzi è stato arrotondato per eccesso ("2 (1,5)"), altrimenti `null`.
+  `unit`: un'unità di `catalog.UNITS` (`g`, `ml`, `piece`, `tbsp`, `tsp`, `cup`, `pinch`, `clove`, `bunch`, `stalk`, `head`, `pack`, `can`, `jar`) oppure `kg`/`l` da 1000 g/ml in su; `whole` + `fraction` (`"1/4"`, `"1/2"`, `"3/4"` o `null`) per cucchiai, tazze e unità contabili ("2½"); `exact`: il valore esatto quando un ingrediente a pezzi è stato arrotondato per eccesso ("2 (1,5)"), altrimenti `null`.
 - **`IndicativeQuantity`** — quantità indicativa della lista e quantità precompilata della spunta (`PIANO.md` §4.6):
   ```json
   { "kind": "packages", "display": { "amount": 1, "unit": "pack", "whole": 1, "fraction": null, "exact": null }, "package_size": 6 }

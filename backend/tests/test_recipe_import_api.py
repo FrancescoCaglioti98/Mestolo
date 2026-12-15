@@ -7,6 +7,7 @@ replaces the network.
 
 from __future__ import annotations
 
+import datetime as dt
 import io
 import os
 from collections.abc import Iterator
@@ -23,7 +24,7 @@ from app.domain.ingredient_parser import SectionKind, split_sections
 from app.main import create_app
 from app.services import recipe_import
 from app.services.url_fetch import Fetched, FetchError, FetchLimits, FetchProblem
-from tests.recipes_helpers import Q
+from tests.recipes_helpers import Q, TODAY
 
 PAGES = Path(__file__).parent / "fixtures" / "pages"
 
@@ -231,6 +232,46 @@ def test_budget_bytes_english_us_units_without_prices(api: TestClient, web: Fake
     macaroni = by_text["8 oz. elbow macaroni"]
     assert macaroni["unit"] == "g" and macaroni["quantity"] == pytest.approx(226.8)
     assert by_text["1 Tbsp olive oil"]["unit"] == "tbsp"
+
+
+def test_budget_bytes_cups_and_cans_are_readable_in_the_recipe_and_the_list(
+    api: TestClient, web: FakeWeb
+) -> None:
+    """FIX-22 (collaudo finale): "Cheddar · circa 40 ml" and "Polpa di pomodoro · serve 1"."""
+    web.page(BB_URL, "import-budgetbytes-chili-mac.html")
+    web.raw(BB_IMAGE, _png(), "image/png")
+    saved = _save(api, _ok(api, BB_URL), category="single_course")
+    by_text = {line["raw_text"]: line for line in saved["ingredients"]}
+    cheddar = by_text["1 cup shredded cheddar"]
+    assert (cheddar["ingredient_id"], cheddar["quantity"], cheddar["unit"]) == ("cheddar", 1, "cup")
+    tomatoes = by_text["1 15oz. can diced tomatoes"]
+    assert tomatoes["ingredient_id"] == "chopped_tomatoes"
+    assert tomatoes["unit"] == "g" and tomatoes["quantity"] == pytest.approx(425.25)
+
+    # The recipe page for 3 (the recipe is for 6): half a cup, never millilitres.
+    page = api.get(f"/api/recipes/{saved['id']}?{Q}&servings=3").json()
+    shown = {line["raw_text"]: line for line in page["ingredients"]}["1 cup shredded cheddar"]
+    assert shown["display"]["unit"] == "cup" and shown["display"]["fraction"] == "1/2"
+    assert shown["split"]["label"] == "shredded cheddar"
+
+    # Planned for one on Wednesday: the list shows grams for both.
+    monday = TODAY - dt.timedelta(days=TODAY.weekday())
+    wednesday = monday + dt.timedelta(days=2)
+    slots = api.get(f"/api/plan?{Q}&week={monday}").json()["slots"]
+    slot = next(s for s in slots if s["date"] == wednesday.isoformat() and s["meal"] == "dinner")
+    body = {"recipe_id": saved["id"], "people": 1, "servings": 1}
+    assert api.patch(f"/api/plan/slots/{slot['id']}?{Q}", json=body).status_code == 200
+    data = api.get(f"/api/shopping?{Q}").json()
+    quantities = {item["key"]: item["quantity"] for g in data["aisles"] for item in g["items"]}
+    quantities |= {item["key"]: item["needed"] for item in data["check"]}
+    shown_units = {
+        key: [(q["kind"], q["display"]["amount"], q["display"]["unit"]) for q in quantities[key]]
+        for key in ("cheddar", "chopped_tomatoes")
+    }
+    assert shown_units == {
+        "cheddar": [("about", 20.0, "g")],  # 1 cup = 120 g for 6
+        "chopped_tomatoes": [("about", 75.0, "g")],  # 425 g for 6 = 70.9 g, rounded up
+    }
 
 
 # --- errors → the empty editor ---------------------------------------------------------

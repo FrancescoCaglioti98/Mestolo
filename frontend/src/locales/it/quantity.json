@@ -17,6 +17,8 @@
     "tbsp_other": "cucchiai",
     "tsp_one": "cucchiaino",
     "tsp_other": "cucchiaini",
+    "cup_one": "tazza",
+    "cup_other": "tazze",
     "pinch_one": "pizzico",
     "pinch_other": "pizzichi",
     "clove_one": "spicchio",
@@ -29,6 +31,10 @@
     "head_other": "teste",
     "pack_one": "confezione",
     "pack_other": "confezioni",
+    "can_one": "scatola",
+    "can_other": "scatole",
+    "jar_one": "vasetto",
+    "jar_other": "vasetti",
     "piece_one": "pezzo",
     "piece_other": "pezzi"
   }

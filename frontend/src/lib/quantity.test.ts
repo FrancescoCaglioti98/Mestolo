@@ -52,6 +52,17 @@ describe('quantity formatting (numbers and unit codes from the server)', () => {
     expect(formatQuantity(en, q(2, 'bunch'), 'en')).toBe('2 bunches');
   });
 
+  it('names cups and containers (FIX-22: "1 tazza", "1 scatola", never a bare number)', () => {
+    const it = i18n.getFixedT('it');
+    expect(formatQuantity(it, q(0.5, 'cup', { whole: 0, fraction: '1/2' }), 'it')).toBe('½ tazza');
+    expect(formatQuantity(it, q(2, 'cup'), 'it')).toBe('2 tazze');
+    expect(formatIndicative(it, ind('count', q(1, 'can')), 'it')).toBe('1 scatola');
+    expect(formatIndicative(it, ind('count', q(2, 'jar')), 'it')).toBe('2 vasetti');
+    const en = i18n.getFixedT('en');
+    expect(formatIndicative(en, ind('about', q(1, 'cup')), 'en')).toBe('about 1 cup');
+    expect(formatQuantity(en, q(2, 'can'), 'en')).toBe('2 cans');
+  });
+
   it('shows pieces as a number, with the exact value when rounded up', () => {
     const it = i18n.getFixedT('it');
     expect(formatQuantity(it, q(2, 'piece', { exact: 1.5 }), 'it')).toBe('2 (1,5)');

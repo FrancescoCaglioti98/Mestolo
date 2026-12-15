@@ -11,9 +11,14 @@ What a line becomes (``parse_line``):
   → upper limit, note ``"2-3"``), words (``un``, ``mezzo``, ``un paio di``,
   ``a dozen``), the unit before the number (``gr 200 farina``), the quantity at the
   end (``Farina 00: 200 g``), a weight in parentheses that wins over pieces
-  (``1 (400g) can tomatoes`` → 400 g). Units are the catalog's ``UNITS``: kg/hg/oz/lb
-  → g, l/dl/cl/cup/tazza/bicchiere → ml; a bare number means pieces. A clove or a
-  stalk of an ingredient counted in pieces (garlic, celery) is a piece;
+  (``1 (400g) can tomatoes``, ``1 (15 oz.) can`` → 400 g, 425 g), as does a size
+  before a container (``1 15oz. can diced tomatoes`` → 425 g). Units are the
+  catalog's ``UNITS``: kg/hg/oz/lb → g, l/dl/cl/bicchiere → ml; a cup (``cup``,
+  ``tazza``) stays a ``cup`` (it is millilitres only for a liquid, an ingredient
+  measured in ml: never ml for a solid, FIX-22); containers are ``can`` (can, tin,
+  lattina, scatola, barattolo) and ``jar`` (jar, vasetto); a bare number means
+  pieces. A clove, a stalk or a container of an ingredient counted in pieces
+  (garlic, celery) is a piece;
 - **"q.b."** (``qb``, ``quanto basta``, ``to taste``, ``a piacere``) → no quantity
   (unless one is written) and note ``"q.b."``; **optional** (``facoltativo``,
   ``opzionale``, ``optional``, ``if desired``) → ``optional``; vague measures
@@ -59,11 +64,12 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from app.domain.catalog import Catalog, normalize, unify_apostrophes
+from app.domain.scaling import CUP_ML
 from app.domain.types import IngredientId, ParsedLine
 
 #: Version of the parsing rules. Bump it with every change that can change the
 #: result of a saved line: the saved lines are then parsed again at startup.
-PARSER_VERSION = "3.1"
+PARSER_VERSION = "3.2"
 
 #: User aliases: normalized line name (``LineParse.name``) → catalog id, or
 #: ``None`` = the user chose "nessuno" (the line stays unrecognized).
@@ -83,8 +89,11 @@ FUZZY_CUTOFF = 0.85
 FUZZY_MIN_LENGTH = 5
 
 #: Units that mean "one piece" of an ingredient counted in pieces: a garlic clove
-#: and a celery stalk are the catalog's piece (``default_unit: piece``, T06).
-PIECE_LIKE_UNITS: frozenset[str] = frozenset({"clove", "stalk"})
+#: and a celery stalk are the catalog's piece (``default_unit: piece``, T06), and so
+#: is a container of such an ingredient (as before containers had their own unit).
+PIECE_LIKE_UNITS: frozenset[str] = frozenset({"clove", "stalk", "can", "jar"})
+#: Containers: a size written before one is the amount ("1 15oz. can", FIX-22).
+CONTAINER_UNITS: frozenset[str] = frozenset({"can", "jar", "pack"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,10 +274,8 @@ def _unit_table() -> dict[str, _Unit]:
     add("cl centilitro centilitri", "ml", 10, countable=False)
     add("dl decilitro decilitri", "ml", 100, countable=False)
     add("l lt litro litri liter liters litre litres", "ml", 1000, countable=False)
-    add("cup", "ml", 240)
-    add_plural("cups", "ml", 240)
-    add("tazza", "ml", 240)
-    add_plural("tazze", "ml", 240)
+    add("cup tazza", "cup")
+    add_plural("cups tazze", "cup")
     add("bicchiere", "ml", 200)
     add_plural("bicchieri", "ml", 200)
     add("cucchiaio tablespoon tbsp tbs tbsp. tbl", "tbsp")
@@ -287,16 +294,12 @@ def _unit_table() -> dict[str, _Unit]:
     add_plural("teste cespi heads", "head")
     add("confezione pacco pacchetto bustina rotolo package packet pack sachet", "pack")
     add_plural("confezioni pacchi pacchetti bustine rotoli packages packets packs sachets", "pack")
-    add(
-        "pezzo pz pz. fetta fettina foglia vasetto lattina barattolo scatola scatoletta"
-        " cubetto rametto piece slice leaf can tin jar sprig",
-        "piece",
-    )
-    add_plural(
-        "pezzi fette fettine foglie vasetti lattine barattoli scatole scatolette cubetti"
-        " rametti pieces slices leaves cans tins jars sprigs",
-        "piece",
-    )
+    add("lattina barattolo scatola scatoletta can tin", "can")
+    add_plural("lattine barattoli scatole scatolette cans tins", "can")
+    add("vasetto jar", "jar")
+    add_plural("vasetti jars", "jar")
+    add("pezzo pz pz. fetta fettina foglia cubetto rametto piece slice leaf sprig", "piece")
+    add_plural("pezzi fette fettine foglie cubetti rametti pieces slices leaves sprigs", "piece")
     return table
 
 
@@ -480,6 +483,39 @@ class _Amount:
     unit_start: int | None = None  # index of the unit word, if one was read
 
 
+_FLUID_OUNCE = _Unit("ml", 29.57, countable=False)
+
+
+def _is_fluid_ounce(words: Sequence[str], i: int) -> bool:
+    return i + 1 < len(words) and words[i] == "fl" and words[i + 1] in {"oz", "oz."}
+
+
+def _read_sized_container(words: Sequence[str], start: int) -> tuple[float, str, int] | None:
+    """A size before a container: "15 oz can", "400 g lattina" → (amount, unit, end).
+
+    Only a weight or a volume followed by a container word, and some name after it.
+    """
+    size = _read_simple_number(words, start)
+    if size is None:
+        return None
+    value, _, i = size
+    if _is_fluid_ounce(words, i):
+        measure: _Unit | None = _FLUID_OUNCE
+        i += 2
+    else:
+        measure = _UNITS.get(words[i]) if i < len(words) else None
+        i += 1
+    if measure is None or measure.countable or measure.unit is None:
+        return None
+    container = _UNITS.get(words[i]) if i < len(words) else None
+    if container is None or container.unit not in CONTAINER_UNITS:
+        return None
+    end = _skip_connector(words, i + 1)
+    if end >= len(words):
+        return None
+    return value * measure.factor, measure.unit, end
+
+
 def _read_unit(words: Sequence[str], start: int, *, has_number: bool) -> tuple[_Unit, int] | None:
     """A unit at ``start`` (with its modifiers and the following "di/of"); returns (unit, end)."""
     i = start
@@ -489,8 +525,8 @@ def _read_unit(words: Sequence[str], start: int, *, has_number: bool) -> tuple[_
         return None
     word = words[i]
     # "fl oz" (fluid ounce) is a volume.
-    if word == "fl" and i + 1 < len(words) and words[i + 1] in {"oz", "oz."}:
-        unit: _Unit | None = _Unit("ml", 29.57, countable=False)
+    if _is_fluid_ounce(words, i):
+        unit: _Unit | None = _FLUID_OUNCE
         i += 1
     elif word == "chili":
         # "1 chili di patate" is a kilo; "1 chili pepper" is a chili pepper.
@@ -553,6 +589,15 @@ def _read_leading_amount(words: Sequence[str], originals: Sequence[str]) -> _Amo
         amount.explicit = True
         if number.is_range:
             amount.notes.append(number.text)
+        # A size before a container: "1 15oz. can diced tomatoes" → 425 g.
+        sized = _read_sized_container(words, i)
+        if sized is not None:
+            size, unit_code, end = sized
+            amount.quantity = number.value * size
+            amount.unit = unit_code
+            amount.consumed = end
+            amount.unit_start = i
+            return amount
 
     # Vague measure: "un filo d'olio", "qualche foglia di basilico", "una noce di burro".
     if i < len(words):
@@ -651,7 +696,8 @@ def _paren_amount(note: str) -> tuple[float, str] | None:
     match = _PAREN_AMOUNT_RE.match(normalize(note))
     if not match:
         return None
-    unit = _UNITS.get(match.group(2))
+    word = match.group(2)
+    unit = _UNITS.get(word) or _UNITS.get(word.rstrip("."))  # "(15 oz.)"
     if unit is None or unit.countable or unit.unit is None:
         return None
     return float(match.group(1).replace(",", ".")) * unit.factor, unit.unit
@@ -1174,7 +1220,9 @@ def parse_line(
 
     quantity, unit = amount.quantity, amount.unit
     # A weight or volume in parentheses wins over pieces: "1 (400 g) can tomatoes".
-    if unit in {None, "piece", "pack"} and not (is_qb and not amount.explicit):
+    if (unit is None or unit == "piece" or unit in CONTAINER_UNITS) and not (
+        is_qb and not amount.explicit
+    ):
         count = quantity if (quantity is not None and amount.explicit) else 1.0
         for note in list(notes):
             parsed = _paren_amount(note)
@@ -1198,10 +1246,12 @@ def parse_line(
 
     line_words = _tokens(normalize(_LINE_SEPARATORS_RE.sub(" ", cleaned)))
     ingredient_id, match = map_name(name_words, line_words, catalog, aliases)
-    if ingredient_id is not None and unit in PIECE_LIKE_UNITS:
-        ingredient = catalog.get(ingredient_id)
-        if ingredient is not None and ingredient.default_unit == "piece":
-            unit = "piece"  # a garlic clove, a celery stalk
+    ingredient = catalog.get(ingredient_id) if ingredient_id is not None else None
+    if ingredient is not None and unit in PIECE_LIKE_UNITS and ingredient.default_unit == "piece":
+        unit = "piece"  # a garlic clove, a celery stalk
+    if ingredient is not None and unit == "cup" and quantity is not None:
+        if ingredient.default_unit == "ml":
+            quantity, unit = quantity * CUP_ML, "ml"  # a cup of milk, of broth
 
     line = ParsedLine(
         raw_text=raw_text,

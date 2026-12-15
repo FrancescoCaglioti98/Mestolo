@@ -326,6 +326,8 @@ def test_scaling_never_touches_the_line_and_more_servings_never_less(
         ("Tuorli 6", 6, "piece", AmountSplit("Tuorli", False, True)),
         ("Basilico 1 mazzetto", 1, "bunch", AmountSplit("Basilico", False, False)),
         ("2 cups milk", 480, "ml", AmountSplit("milk", True, False)),
+        ("1/2 cup shredded cheddar", 0.5, "cup", AmountSplit("shredded cheddar", True, False)),
+        ("2 cans diced tomatoes", 2, "can", AmountSplit("cans diced tomatoes", True, True)),
         ("- 100 g di burro", 100, "g", AmountSplit("di burro", True, False)),
     ],
 )

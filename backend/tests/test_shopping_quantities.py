@@ -17,6 +17,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.domain.catalog import Catalog, Ingredient, parse_catalog
+from app.domain.ingredient_parser import parse_line
 from app.domain.scaling import DisplayQuantity
 from app.domain.shopping import (
     FALLBACK_AISLE,
@@ -391,6 +392,53 @@ def test_grams_of_a_product_in_ml_without_density_stay_grams() -> None:
     assert prefill_quantity(ingredient("drops", FAKE), [Amount(5, "g")]) == Prefill(
         about(5.0, "g"), None, "ml"
     )
+
+
+# --- recipes in cups and cans (FIX-22) -----------------------------------------------------
+
+
+def parsed_week(texts: Sequence[str], recipe_servings: int, servings: int) -> tuple[NeedEntry, ...]:
+    """The need of one meal whose lines are read by the real parser (T07)."""
+    lines = [parse_line(text, CATALOG).line for text in texts]
+    return aggregate(shopping_lines(1, lines, CATALOG, recipe_servings, servings), CATALOG)
+
+
+def test_a_cup_of_cheese_is_shown_in_grams_never_in_millilitres() -> None:
+    entries = parsed_week(
+        [
+            "1 cup shredded cheddar",
+            "1/2 cup grated parmesan",
+            "1 cup shredded mozzarella",
+            "2 cups beef broth",
+        ],
+        recipe_servings=6,
+        servings=1,
+    )
+    # cheddar 0.5 g/ml: 240 ml → 120 g for 6, 20 g for 1 (the collaudo had "circa 40 ml").
+    assert shown(only(entries, ingredient_id="cheddar")) == (about(20.0, "g"),)
+    assert shown(only(entries, ingredient_id="grated_cheese")) == (about(9.0, "g"),)
+    assert shown(only(entries, ingredient_id="mozzarella")) == (about(20.0, "g"),)
+    assert shown(only(entries, ingredient_id="meat_broth")) == (about(80.0, "ml"),)
+
+
+def test_a_cup_of_a_solid_without_density_stays_a_cup() -> None:
+    (entry,) = parsed_week(["1 cup grated parmigiano reggiano"], recipe_servings=2, servings=4)
+    assert entry.ingredient_id == "parmigiano_reggiano"
+    assert amounts(entry) == [(2, "cup")]
+    assert shown(entry) == (about(2.0, "cup"),)
+    assert to_product_unit(ingredient("parmigiano_reggiano"), 1, "cup") is None  # not guessed
+
+
+def test_a_can_is_a_readable_unit_or_the_weight_written_with_it() -> None:
+    bare = only(parsed_week(["1 can diced tomatoes"], 4, 4), ingredient_id="chopped_tomatoes")
+    assert shown(bare) == (count(1, "can"),)
+    assert to_product_unit(ingredient("chopped_tomatoes"), 1, "can") is None  # not guessed
+    two = only(parsed_week(["2 cans diced tomatoes"], 4, 4), ingredient_id="chopped_tomatoes")
+    assert shown(two) == (count(2, "can"),)
+    sized = only(
+        parsed_week(["1 15oz. can diced tomatoes ($0.89)"], 6, 6), ingredient_id="chopped_tomatoes"
+    )
+    assert shown(sized) == (about(430.0, "g"),)
 
 
 # --- q.b., pinches, optional lines ------------------------------------------------------

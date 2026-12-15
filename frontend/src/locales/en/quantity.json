@@ -17,6 +17,8 @@
     "tbsp_other": "tbsp",
     "tsp_one": "tsp",
     "tsp_other": "tsp",
+    "cup_one": "cup",
+    "cup_other": "cups",
     "pinch_one": "pinch",
     "pinch_other": "pinches",
     "clove_one": "clove",
@@ -29,6 +31,10 @@
     "head_other": "heads",
     "pack_one": "pack",
     "pack_other": "packs",
+    "can_one": "can",
+    "can_other": "cans",
+    "jar_one": "jar",
+    "jar_other": "jars",
     "piece_one": "piece",
     "piece_other": "pieces"
   }

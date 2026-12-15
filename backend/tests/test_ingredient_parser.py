@@ -228,7 +228,7 @@ def test_alias_key_is_the_name_without_quantity_notes_and_markers() -> None:
         ("1/2 l di latte", 500, "ml", ""),
         ("1 1/2 cups milk", 360, "ml", ""),
         ("1½ tazze di latte", 360, "ml", ""),
-        ("¾ cup sugar", 180, "ml", ""),
+        ("¾ cup sugar", 0.75, "cup", ""),  # a solid stays in cups (FIX-22)
         ("2-3 patate", 3, "piece", "2-3"),
         ("2 \u2013 3 patate", 3, "piece", "2-3"),
         ("1 or 2 lemons", 2, "piece", "1-2"),
@@ -277,6 +277,44 @@ def test_garlic_cloves_and_celery_stalks_are_pieces_of_the_catalog() -> None:
 def test_a_clove_of_an_unrecognized_line_keeps_its_unit() -> None:
     line = parse("2 spicchi di gochujang").line
     assert (line.ingredient_id, line.quantity, line.unit) == (None, 2, "clove")
+
+
+@pytest.mark.parametrize(
+    ("text", "ingredient_id", "quantity", "unit"),
+    [
+        # FIX-22: a cup of a solid stays a cup (the list converts it with the density of
+        # the catalog, or shows "1 tazza"); only a liquid becomes millilitres.
+        ("1 cup shredded cheddar ($1.00)", "cheddar", 1, "cup"),
+        ("1/2 cup grated parmesan", "grated_cheese", 0.5, "cup"),
+        ("1 1/2 cups shredded mozzarella", "mozzarella", 1.5, "cup"),
+        ("1 tazza di riso", "rice", 1, "cup"),
+        ("2 cups beef broth", "meat_broth", 480, "ml"),
+        ("1 tazza di latte", "milk", 240, "ml"),
+        # Containers are a unit of their own, not a bare number.
+        ("1 can diced tomatoes", "chopped_tomatoes", 1, "can"),
+        ("2 cans diced tomatoes", "chopped_tomatoes", 2, "can"),
+        ("1 lattina di polpa di pomodoro", "chopped_tomatoes", 1, "can"),
+        ("2 scatolette di tonno", "canned_tuna", 2, "can"),
+        ("1 barattolo di pelati", "peeled_tomatoes", 1, "can"),
+        ("1 vasetto di pesto", "pesto", 1, "jar"),
+        # A size before or after the count wins: the amount is the weight of the cans.
+        ("1 15oz. can diced tomatoes ($0.89)", "chopped_tomatoes", 425.25, "g"),
+        ("1 (15 oz.) can diced tomatoes", "chopped_tomatoes", 425.25, "g"),
+        ("2 15 oz cans diced tomatoes", "chopped_tomatoes", 850.5, "g"),
+        ("1 400 g lattina di polpa di pomodoro", "chopped_tomatoes", 400, "g"),
+    ],
+)
+def test_cups_and_containers_keep_a_readable_unit(
+    text: str, ingredient_id: str, quantity: float, unit: str
+) -> None:
+    line = parse(text).line
+    assert (line.ingredient_id, line.unit) == (ingredient_id, unit)
+    assert line.quantity == pytest.approx(quantity)
+
+
+def test_a_container_of_an_ingredient_counted_in_pieces_is_a_piece() -> None:
+    line = parse("1 barattolo di uova").line  # eggs are counted in pieces
+    assert (line.ingredient_id, line.quantity, line.unit) == ("egg", 1, "piece")
 
 
 def test_a_weight_in_parentheses_after_several_pieces_is_only_a_note() -> None:

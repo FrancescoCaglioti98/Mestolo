@@ -33,10 +33,25 @@ from app.domain.types import IngredientId
 # --- allowed values (PIANO.md §3) -------------------------------------------------
 
 #: Units a recipe line or a shopping entry can be expressed in (the parser's
-#: vocabulary, T07/T08). The catalog's ``default_unit`` is restricted to
-#: ``DEFAULT_UNITS``.
+#: vocabulary, T07/T08; ``cup``, ``can`` and ``jar`` since FIX-22). The catalog's
+#: ``default_unit`` is restricted to ``DEFAULT_UNITS``.
 UNITS: frozenset[str] = frozenset(
-    {"g", "ml", "piece", "tbsp", "tsp", "pinch", "clove", "bunch", "stalk", "head", "pack"}
+    {
+        "g",
+        "ml",
+        "piece",
+        "tbsp",
+        "tsp",
+        "cup",
+        "pinch",
+        "clove",
+        "bunch",
+        "stalk",
+        "head",
+        "pack",
+        "can",
+        "jar",
+    }
 )
 
 #: Units of a product (``default_unit``, ``usual_package.unit``, pantry ``unit``).
