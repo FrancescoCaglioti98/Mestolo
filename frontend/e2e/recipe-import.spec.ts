@@ -140,7 +140,10 @@ test.describe('import da link', () => {
     await expect(page.getByLabel(t('recipeImport:url.label'), { exact: true })).toBeVisible();
   });
 
-  test('una ricetta americana in tazze e lattine mostra unità leggibili (FIX-22)', async ({ page }) => {
+  test('una ricetta americana in tazze e lattine mostra unità e quantità leggibili (FIX-22, FIX-26)', async ({
+    page,
+    captureScreenshot,
+  }) => {
     await openApp(page, '/');
     await navigateByLink(page, page.getByRole('link', { name: t('common:nav.recipes'), exact: true }), '/recipes');
     await navigateByLink(page, importLink(page), '/recipes/import');
@@ -148,11 +151,19 @@ test.describe('import da link', () => {
     await expect(page.getByLabel(t('recipes:editor.title'), { exact: true })).toHaveValue(BB_TITLE);
 
     // The preview of the parser: a cup of cheddar is "1 tazza", the can is its weight.
+    // The US measures converted exactly by the parser are shown rounded like the recipe
+    // page (FIX-26): 453,6 g → 450 g, 425,25 g → 430 g, 226,8 g → 230 g.
     const preview = page.getByRole('region', { name: t('recipes:editor.preview') });
     const row = (text: string) => preview.getByRole('listitem').filter({ hasText: text });
     await expect(row('1 cup shredded cheddar')).toContainText('1 tazza');
-    await expect(row('1 15oz. can diced tomatoes')).toContainText('425,25 g');
+    await expect(row('1 15oz. can diced tomatoes')).toContainText('430 g');
+    await expect(row('1 lb. ground beef')).toContainText('450 g');
+    await expect(row('8 oz. elbow macaroni')).toContainText('230 g');
     await expect(row('2 cups beef broth')).toContainText('480 ml');
+    await expect(row('1/2 tsp salt')).toContainText('½ cucchiaino');
+    await expect(preview).not.toContainText(/453,6|425,25|226,8/);
+    await row('1 lb. ground beef').scrollIntoViewIfNeeded();
+    await captureScreenshot('recipe-import-us-units');
     await chooseCategoryAndSave(page);
 
     // The recipe for 3 (it is for 6): half a cup of cheddar, never millilitres.

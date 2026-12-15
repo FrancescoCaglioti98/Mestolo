@@ -329,13 +329,15 @@ Anteprima live del riconoscimento nell'editor (nulla viene salvato). Corpo: `{ "
       "ingredient_id": "zucchini",
       "ingredient": { "id": "zucchini", "name_it": "zucchina", "name_en": "zucchini" },
       "note": "",
-      "optional": false
+      "optional": false,
+      "display": { "amount": 2.0, "unit": "piece", "whole": 2, "fraction": null, "exact": null }
     }
   ]
 }
 ```
 
 Stessi campi e stesse regole delle righe salvate (alias dell'utente compresi; `ingredient_id: null` = "non riconosciuto"). `group` dà le sezioni.
+- `display` (FIX-26): la quantità **da mostrare** (`DisplayQuantity`, sezione "Quantità"), arrotondata al passo più vicino con i passi della scheda ricetta (`preview_quantity` di `app/domain/scaling.py`): "1 lb" = `quantity` 453.6 g → `display` 450 g; 15 oz = 425.25 → 430 g; "1/2 tsp" → ½ (`fraction: "1/2"`). Un numero senza unità vale pezzi. `null` se la riga non ha quantità (q.b.: il client mostra `note`). Solo ciò che si mostra è arrotondato: `quantity` resta il valore esatto che si salva (conversioni, lista, dispensa). `display` c'è solo nell'anteprima: nella ricetta salvata è quello delle porzioni mostrate.
 
 ### `PUT /api/ingredients/aliases?today=…`
 
