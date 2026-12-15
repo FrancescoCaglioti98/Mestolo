@@ -87,6 +87,16 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
       'E2E T23 Burrata',
     ],
   },
+  // FIX-21: one week of wishes, a side dish with 14 tags used once each (13 fillers + the one
+  // chosen beyond the twelfth chip, `wishes-tags.spec.ts`).
+  'wishes-tags.spec.ts': {
+    weeks: ['2028-09-04'],
+    names: [
+      'E2E FIX-21 Contorno dai mille tag',
+      ...Array.from({ length: 13 }, (_, index) => `zz-fix21-${String(index + 1).padStart(2, '0')}`),
+      'zz-fix21-voglia',
+    ],
+  },
   // T41: the weeks of the list (steps 5, 6, 7), the recipes, the manual item and the
   // products the list ticks or answers (the pantry is global: catalog ids and texts).
   'shopping.spec.ts': {
