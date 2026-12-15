@@ -397,7 +397,7 @@ Errori (codici + parametri, il testo lo traduce il client; dopo un `import_faile
 | 502 | `{"code": "import_failed", "params": {"reason": "http_status", "status": 404}}` | il sito risponde con un errore |
 | 422 | errore standard di FastAPI | corpo non valido |
 
-Sicurezza: solo `http`/`https` senza credenziali; l'host è risolto dal server e **ogni** suo indirizzo deve essere pubblico (niente LAN, loopback, link-local…), la connessione va proprio a quell'indirizzo e ogni redirect è ricontrollato. `MESTOLO_IMPORT_ALLOWED_HOSTS` (`host` o `host:porta`, separati da virgole; vuota in produzione) ammette gli host delle pagine di prova (server delle fixture degli E2E, `flow_check`, container della CI).
+Sicurezza: solo `http`/`https` senza credenziali; l'host è risolto dal server e **ogni** suo indirizzo deve essere pubblico (niente LAN, loopback, link-local…), la connessione va proprio a quell'indirizzo e ogni redirect è ricontrollato. `MESTOLO_IMPORT_ALLOWED_HOSTS` (`host` o `host:porta`, separati da virgole; vuota in produzione) ammette gli host delle pagine di prova (server delle fixture degli E2E, `flow_check`, container della CI). Con `MESTOLO_IMPORT_ONLY_ALLOWED_HOSTS=true` (server degli E2E e container della CI; falsa in produzione) ogni altro host è rifiutato con `blocked_address` prima di risolverlo (FIX-26: niente rete reale nei test, anche per l'immagine di una pagina di prova che punta al sito vero).
 
 ### `GET /api/recipes/import/images/{token}`
 

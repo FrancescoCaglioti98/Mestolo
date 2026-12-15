@@ -17,7 +17,8 @@ from a page on the Internet, so the server must not become a way to reach the LA
 
 Hosts listed in ``MESTOLO_IMPORT_ALLOWED_HOSTS`` (``host`` or ``host:port``) skip the
 public-address check: only for the fixture servers of the E2E tests, ``flow_check``
-and the CI container. Empty by default.
+and the CI container. Empty by default. With ``MESTOLO_IMPORT_ONLY_ALLOWED_HOSTS`` (the
+E2E server) every other host is refused before any DNS lookup: no real network there.
 
 The tests never use the network: the API is tested with a fake fetcher, this module
 with a local server on 127.0.0.1 and a fake resolver.
@@ -87,11 +88,17 @@ class FetchLimits:
     max_redirects: int = MAX_REDIRECTS
     accept: str = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5"
     allowed_hosts: frozenset[str] = field(default_factory=frozenset)
+    # Refuse every host not in ``allowed_hosts`` (``blocked_address``), before resolving it.
+    only_allowed_hosts: bool = False
 
 
 def allowed_hosts_from_settings() -> frozenset[str]:
     raw = get_settings().import_allowed_hosts
     return frozenset(h.strip().lower() for h in raw.split(",") if h.strip())
+
+
+def only_allowed_hosts_from_settings() -> bool:
+    return get_settings().import_only_allowed_hosts
 
 
 # --- addresses ------------------------------------------------------------------------
@@ -154,13 +161,15 @@ def _target(url: str, limits: FetchLimits, resolver: Resolver) -> _Target:
     path = parts.path or "/"
     if parts.query:
         path += "?" + parts.query
+    allowed = host in limits.allowed_hosts or f"{host}:{port}" in limits.allowed_hosts
+    if limits.only_allowed_hosts and not allowed:
+        raise FetchError(FetchProblem.blocked_address)
     try:
         addresses = list(resolver(host, port))
     except (OSError, UnicodeError):
         raise FetchError(FetchProblem.dns) from None
     if not addresses:
         raise FetchError(FetchProblem.dns)
-    allowed = host in limits.allowed_hosts or f"{host}:{port}" in limits.allowed_hosts
     # Every address must be public: a name that also resolves to a LAN address is refused.
     if not allowed and not all(is_public_address(a) for a in addresses):
         raise FetchError(FetchProblem.blocked_address)

@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     # fetched even if they resolve to a private or loopback address. Only for the fixture
     # servers of the E2E tests, flow_check and the CI container; empty in production.
     import_allowed_hosts: str = ""
+    # Only the hosts above may be fetched, every other one is refused before any DNS
+    # lookup (``blocked_address``). Set by the E2E server (scripts/e2e_server.py): a
+    # fixture page that links an image on the real site must never reach the Internet
+    # (FIX-26). False in production.
+    import_only_allowed_hosts: bool = False
     # Barcode (T32, PIANO.md §4.11): address of Open Food Facts (the E2E tests and
     # flow_check point it at their fixture server) and the timeout of one lookup.
     off_base_url: str = "https://world.openfoodfacts.org"

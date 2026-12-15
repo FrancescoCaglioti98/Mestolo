@@ -11,6 +11,21 @@ FIX-26 — L'anteprima dell'editor delle ricette mostra le quantità convertite 
 - Risultato con Budget Bytes: **450 g** carne macinata, **430 g** polpa di pomodoro, **230 g** pasta, 480 ml brodo, **½ cucchiaino** sale (prima "0,5 cucchiaino"), 1 tazza cheddar. La riga salvata conserva 453,6 / 425,25 / 226,8 g.
 - Altri punti dell'editor e dell'import controllati: l'anteprima dell'import da link è lo stesso `RecipeForm`/`PreviewLine` (corretto insieme); il foglio di correzione mostra solo nomi e testo della riga; la scheda e la modalità cottura usano già `display` del server (`shownLine`); i campi quantità di dispensa e spesa sono campi da modificare precompilati dal server (fuori scope). Nessun altro punto mostra una quantità grezza.
 
+### Secondo giro: merge annullato per l'E2E desktop instabile
+**Sintomo** (merge `887104f` su `main`, annullato con `22f0341`): su desktop l'E2E di FIX-22/FIX-26 restava su "Sto leggendo la pagina…" oltre i 5 s dell'asserzione sul titolo; la fixture era stata servita.
+
+**Causa**: il problema non sta nel codice di FIX-26 (l'anteprima non c'entra: il test si fermava prima, sull'import). È **una vera chiamata di rete nei test**, nata con l'E2E di FIX-22. La fixture `import-budgetbytes-chili-mac.html` ha l'immagine su `https://www.budgetbytes.com/wp-content/uploads/2026/01/chili-mac.jpg`. Dopo aver letto la pagina, l'import scarica l'immagine con `app/services/url_fetch.py`, che **ignora i proxy** di proposito (risolve l'host da sé, contro l'SSRF). Così il proxy morto di `scripts/e2e_server.py` non lo fermava: il backend degli E2E risolveva `www.budgetbytes.com` e faceva una richiesta HTTPS vera (Cloudflare, risposta 404). Il tempo dipende dalla rete, con limiti di 10 s (connessione/lettura) e 20 s (scadenza): bastava un DNS o una connessione lenti per superare i 5 s del test. In pytest non succede, perché `conftest.py` sostituisce il resolver.
+
+**Misure**: `POST /api/recipes/import` della fixture Budget Bytes, API vera con il fetcher vero, fixture su 127.0.0.1, 3 volte:
+- prima: 0,24 s, 0,16 s, 0,19 s, ogni volta con `getaddrinfo(www.budgetbytes.com)` e una connessione a 104.18.x.x; il solo fetch dell'immagine dura 0,14–0,17 s (404). Il tempo è limitato solo dai timeout di 10/20 s;
+- dopo: 0,09 s, 0,01 s, 0,01 s, senza alcuna risoluzione DNS né connessione esterna (immagine rifiutata con `blocked_address`; il draft resta uguale, `image_token` era già `null` per il 404).
+
+**Correzione** (nessun tempo allungato, nessuna asserzione allentata):
+- `app/config.py`: `import_only_allowed_hosts` (`MESTOLO_IMPORT_ONLY_ALLOWED_HOSTS`, falsa in produzione);
+- `app/services/url_fetch.py`: `FetchLimits.only_allowed_hosts`; con il flag, un host fuori da `MESTOLO_IMPORT_ALLOWED_HOSTS` è rifiutato (`blocked_address`) **prima** del DNS; `only_allowed_hosts_from_settings()`; `app/services/recipe_import.py` lo passa per la pagina e per l'immagine;
+- `scripts/e2e_server.py` e `docker/compose.ci.yml` impostano il flag (il container di `flow_check` aveva lo stesso buco, anche se `flow_check` importa solo GialloZafferano con immagine relativa);
+- `docs/API.md` (sicurezza dell'import), `docs/DECISIONI.md` (1 riga).
+
 ## Pezzi di riuso/ ripresi e cosa è stato tolto o cambiato
 Nessuno.
 
@@ -38,10 +53,19 @@ Nessuno.
 - `make lint test`: verde — ruff "All checks passed!", mypy "no issues found in 174 source files" / "21 source files", eslint/tsc ok, pytest **1695 passed**, Vitest **287 passed** (45 file).
 - `MESTOLO_E2E_PORT=18300 MESTOLO_E2E_FIXTURE_PORT=18301 make e2e`: **65 passed, 2 skipped** (i 2 già saltati con motivo scritto, invariati). Nessuna settimana nuova nel registro dei dati E2E.
 
+- Secondo giro (rete negli E2E):
+  - `backend/tests/test_url_fetch.py::test_only_allowed_hosts_refuses_every_other_host_without_resolving_it` (il resolver non viene mai chiamato), `::test_only_allowed_hosts_from_settings` (falsa di default), `::test_only_allowed_hosts_still_fetches_the_allowed_host` (server locale);
+  - `backend/tests/test_e2e_server.py::test_the_e2e_backend_imports_only_from_the_fixture_server` (l'ambiente di `backend_env` porta il flag e solo `127.0.0.1:<porta fixture>`; un resolver che fallisce se chiamato prova che l'immagine Budget Bytes non va in rete);
+  - controprova: senza la modifica di `e2e_server.py` il test nuovo fallisce (`KeyError: 'MESTOLO_IMPORT_ONLY_ALLOWED_HOSTS'`); senza quella di `url_fetch.py`/`config.py` `test_url_fetch.py` non si importa (`only_allowed_hosts_from_settings` non esiste);
+  - `MESTOLO_E2E_PORT=18300 MESTOLO_E2E_FIXTURE_PORT=18301 npx playwright test e2e/recipe-import.spec.ts --repeat-each=5`: **15 passed** (53 s; mobile 2 test × 5, desktop 1 test × 5, perché il test `@flow` gira solo su mobile);
+  - **Esiti del secondo giro** (branch con `main` fino a `d3ebeef`, senza il revert): `make lint test` verde — ruff "All checks passed!", mypy "no issues found in 177 source files" / "21 source files", eslint/tsc ok, pytest **1708 passed**, Vitest **287 passed** (45 file); `MESTOLO_E2E_PORT=18300 MESTOLO_E2E_FIXTURE_PORT=18301 make e2e`: **65 passed, 2 skipped** (gli stessi 2 di prima, con motivo; le due righe ✘ di `network-isolation.spec.ts` sono il `test.fail` atteso, come prima).
+
 ## Cosa NON ho verificato
 - Il DB vero del proprietario (`data/`): nessuna migrazione e nessun dato cambiano (si arrotonda solo la risposta dell'anteprima).
 - La lingua inglese dell'anteprima nell'E2E (solo `formatQuantity`, già coperta per l'inglese da `src/lib/quantity.test.ts`).
 - `scripts/flow_check`: l'anteprima non è un passo del test di accettazione via API (il campo `display` in più non cambia i campi letti).
+- `make ci` / container della CI con il flag nuovo in `docker/compose.ci.yml` (non ho costruito immagini Docker: lo fa l'orchestratore nel collaudo). Il flag lascia passare `host.docker.internal`, l'unico host che `flow_check` e `ci_container.py` usano.
+- Non ho riprodotto il ritardo di oltre 5 s (dalla rete di questa macchina la richiesta a budgetbytes.com dura 0,15–0,3 s): la causa è dedotta dallo snapshot (import fermo con la fixture già servita) e dal codice, e ora la richiesta esterna non parte più.
 
 ## Screenshot (mobile 390×844, desktop 1440×900) — se UI
 Generati da `make e2e` (non committati, `frontend/screenshots/` è ignorata):
