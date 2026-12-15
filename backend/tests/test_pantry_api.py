@@ -214,6 +214,53 @@ def test_usual_packs_and_purchases_without_quantity(client: TestClient) -> None:
     assert "purchased_usual_package" in coffee["reasons"]
 
 
+# --- what the page shows of the estimate (FIX-20) ---------------------------------------
+
+
+def shown_on_page(client: TestClient, key: str, today: dt.date) -> dict[str, Any]:
+    data = pantry(client, today)
+    items = data["fresh"] + data["stock"] + data["long_life"]
+    found: dict[str, Any] = next(item for item in items if item["item_key"] == key)["shown"]
+    return found
+
+
+def test_the_page_never_shows_more_than_the_estimate(client: TestClient) -> None:
+    """Final check (FIX-20): rice 136 g was "circa 140 g", broth 425 ml "circa 430 ml"."""
+    recipe_id = risotto(client)
+    bought_rice(client, 136 + DOSE * INITIAL_MARGIN)
+    plan(client, recipe_id, MON)  # done on Tuesday: 136 g left
+    assert rice(client, TUE)["amount"] == pytest.approx(136)
+    assert shown_on_page(client, "rice", TUE) == {
+        "amount": 130,
+        "unit": "g",
+        "whole": 130,
+        "fraction": None,
+        "exact": None,
+        "below": False,
+    }
+    broth = add(
+        client, {"ingredient_id": "vegetable_broth", "quantity": {"amount": 425, "unit": "ml"}}
+    )
+    assert broth["amount"] == 425 and broth["shown"]["amount"] == 420
+    assert shown_on_page(client, "vegetable_broth", TUE)["amount"] == 420
+    assert product(client, "vegetable_broth", TUE)["shown"]["amount"] == 420
+
+
+def test_a_small_estimate_is_shown_as_less_than_the_first_step_not_as_zero(
+    client: TestClient,
+) -> None:
+    egg = add(client, {"ingredient_id": "egg", "quantity": {"amount": 0.3, "unit": "piece"}})
+    assert egg["amount"] == pytest.approx(0.3) and egg["status"] == "in_casa"
+    assert egg["shown"] == {
+        "amount": 0.5,
+        "unit": "piece",
+        "whole": 0,
+        "fraction": "1/2",
+        "exact": None,
+        "below": True,
+    }
+
+
 # --- the plan's uses (the acceptance criterion and the adversarial cases) -------------------
 
 

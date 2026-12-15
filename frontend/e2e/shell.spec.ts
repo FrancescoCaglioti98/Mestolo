@@ -139,6 +139,14 @@ test('la pagina /design mostra i componenti, il foglio, il dialogo e le notifich
   await page.getByRole('button', { name: t('design:overlays.showToast') }).click();
   const saved = toast(page, t('design:overlays.toastTitle'));
   await expect(saved).toBeVisible();
+  // FIX-19: only the toast takes taps; the notifications area around it (padding of the
+  // viewport, just above the toast) lets them through to the page underneath.
+  const box = (await saved.boundingBox())!;
+  const aboveToast = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x!, y!)?.closest('[role="region"]')?.getAttribute('aria-label') ?? null,
+    [box.x + box.width / 2, box.y - 8],
+  );
+  expect(aboveToast).not.toBe(t('common:toast.viewport').replace('{hotkey}', 'F8'));
   await saved.getByRole('button', { name: t('common:actions.undo') }).click();
   await expect(toast(page, t('design:overlays.toastUndone'))).toBeVisible();
   await expect(saved).toHaveCount(0);

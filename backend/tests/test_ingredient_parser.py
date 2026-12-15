@@ -124,6 +124,45 @@ def test_extra_words_are_descriptors_not_a_reason_to_drop_the_line() -> None:
     assert mapped("olive ascolane") == "olives"
 
 
+@pytest.mark.parametrize(
+    ("text", "ingredient_id"),
+    [
+        ("1 rotolo di pasta brisé", "brisee_pastry"),
+        ("1 confezione di pasta brisè", "brisee_pastry"),
+        ("pasta brisée", "brisee_pastry"),
+        ("pasta brisee", "brisee_pastry"),
+        ("Pâte brisée", "brisee_pastry"),
+        ("1 rotolo di pasta sfoglia", "puff_pastry"),
+        ("1 rotolo di pasta frolla", "shortcrust_pastry"),
+        ("1 confezione di pasta fillo", "phyllo_pastry"),
+        ("1 rotolo di pasta per pizza", "pizza_dough"),
+        ("100 g di farina di mandorle", "almond_flour"),
+        ("50 g di farina di riso", "rice_flour"),
+        ("200 ml di latte di cocco", "coconut_milk"),
+        ("200 ml di latte di mandorla", "almond_milk"),
+        ("200 ml di panna da cucina", "cooking_cream"),
+        ("200 ml di panna da montare", "cream"),
+    ],
+)
+def test_a_compound_that_starts_with_a_generic_name_is_not_the_generic(
+    text: str, ingredient_id: str
+) -> None:
+    # FIX-18: "pasta brisé" was dry pasta (list and pantry of the wrong product).
+    assert mapped(text) == ingredient_id
+
+
+def test_on_a_tie_a_more_specific_phrase_right_after_wins() -> None:
+    # Without a "pasta brise" term, "pasta" and "brise" tie (one word each): the
+    # pastry is a kind of "pasta …" ("pasta brisée"), so it wins over the dry pasta.
+    catalog = _tiny_catalog()
+    assert parse_line("1 rotolo di pasta brisé", catalog).line.ingredient_id == "brisee_pastry"
+    assert parse_line("pasta brisé pronta", catalog).line.ingredient_id == "brisee_pastry"
+    # Alternatives or a second product keep the first named one.
+    assert parse_line("pasta o brisé", catalog).line.ingredient_id == "pasta"
+    assert parse_line("brisé e pasta", catalog).line.ingredient_id == "brisee_pastry"
+    assert parse_line("pasta e pomodoro", catalog).line.ingredient_id == "pasta"
+
+
 def test_two_products_in_a_line_the_first_named_wins() -> None:
     assert mapped("sale e pepe q.b.") == "salt"
     assert mapped("sale, pepe") == "salt"
@@ -561,11 +600,14 @@ def test_clean_text_handles_fractions_dashes_and_spaces() -> None:
 
 
 def _tiny_catalog() -> Catalog:
-    def entry(ingredient_id: str, name_it: str, name_en: str) -> dict[str, object]:
+    def entry(
+        ingredient_id: str, name_it: str, name_en: str, *synonyms_it: str
+    ) -> dict[str, object]:
         return {
             "id": ingredient_id,
             "name_it": name_it,
             "name_en": name_en,
+            "synonyms_it": list(synonyms_it),
             "aisle": "produce",
             "default_unit": "g",
             "scale_type": "linear",
@@ -580,6 +622,8 @@ def _tiny_catalog() -> Catalog:
                 entry("tomato", "pomodoro", "tomato"),
                 entry("rice", "riso", "rice"),
                 entry("tamarind", "tamarindo indiano", "tamarind"),
+                entry("pasta", "pasta", "pasta"),
+                entry("brisee_pastry", "pasta brisée", "brisee pastry", "brise"),
             ],
         }
     )

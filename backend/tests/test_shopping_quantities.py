@@ -660,3 +660,15 @@ def test_prefill_never_proposes_less_than_the_need(ingredient_id: str, quantity:
     if prefill.amount is not None:
         assert prefill.amount >= quantity - 1e-6
     assert indicative_quantity(item, need)
+
+
+@given(
+    quantity=st.floats(min_value=0.001, max_value=100_000, allow_nan=False),
+    unit=st.sampled_from(["g", "ml", "tbsp", "tsp", "piece", "bunch", "clove"]),
+)
+def test_list_totals_are_never_less_than_the_need(quantity: float, unit: str) -> None:
+    """The list rounds up (PIANO.md §4.6), the pantry down (FIX-20): never the other way."""
+    shown = display_total(quantity, unit)
+    assert shown.amount * (1000 if shown.unit in {"kg", "l"} else 1) >= quantity - 1e-6
+    assert round_up_total(quantity, unit) >= quantity - 1e-6
+    assert not shown.below

@@ -76,6 +76,8 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
   },
   // FIX-12 (D11): a recipe edited after its meal does not raise the pantry estimate.
   'pantry-dose.spec.ts': { weeks: ['2027-07-05'], names: ['E2E FIX-12 Insalata di quinoa', 'quinoa'] },
+  // FIX-20: the pantry shows its estimate rounded down (broth 425 ml, 0.3 of a star anise).
+  'pantry-rounding.spec.ts': { weeks: ['2028-10-09'], names: ['vegetable_broth', 'star_anise'] },
   // T23: the wishes of two weeks, the recipes of the tag chip, the tag and the pantry product.
   'wishes.spec.ts': {
     weeks: ['2027-09-06', '2027-09-13'],
@@ -85,6 +87,46 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
       'E2E T23 Branzino in crosta',
       'e2e-t23-mare',
       'E2E T23 Burrata',
+    ],
+  },
+  // FIX-21: one week of wishes, a side dish with 14 tags used once each (13 fillers + the one
+  // chosen beyond the twelfth chip, `wishes-tags.spec.ts`).
+  'wishes-tags.spec.ts': {
+    weeks: ['2028-09-04'],
+    names: [
+      'E2E FIX-21 Contorno dai mille tag',
+      ...Array.from({ length: 13 }, (_, index) => `zz-fix21-${String(index + 1).padStart(2, '0')}`),
+      'zz-fix21-voglia',
+    ],
+  },
+  // FIX-23: one week of wishes and three side dishes sharing the 20 tags of a rich recipe
+  // book (`wishes-compact.spec.ts`; the recipes are deleted after the test).
+  'wishes-compact.spec.ts': {
+    weeks: ['2028-11-13'],
+    names: [
+      'E2E FIX-23 Contorno ricco uno',
+      'E2E FIX-23 Contorno ricco due',
+      'E2E FIX-23 Contorno ricco tre',
+      'a base di pesce',
+      'al cartoccio',
+      'antispreco',
+      'cena veloce',
+      'comfort',
+      'cucina di casa',
+      'della nonna',
+      'domenica',
+      'estate',
+      'inverno',
+      'leggero',
+      'legumi',
+      'per ospiti',
+      'piatto unico',
+      'senza cottura',
+      'speziato',
+      'street food',
+      'vegetariano',
+      'veloce',
+      'verdure',
     ],
   },
   // T41: the weeks of the list (steps 5, 6, 7), the recipes, the manual item and the
@@ -105,6 +147,17 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
       'barley',
       'bell_pepper',
       'carrot',
+    ],
+  },
+  // FIX-19: a tap right after a tick reaches the cart row (the recipe, the two ticked
+  // products and the unrecognized lines that make the list longer than the screen).
+  'shopping-cart.spec.ts': {
+    weeks: ['2028-08-07'],
+    names: [
+      'E2E FIX19 Insalata del carrello',
+      'artichoke',
+      'cucumber',
+      ...Array.from('abcdefghijkl', (letter) => `E2E FIX19 voce ${letter}`),
     ],
   },
   // T50: the meal cards of Monday 2027-11-01 (dinner 👍 + marjoram finished, lunch ignored).

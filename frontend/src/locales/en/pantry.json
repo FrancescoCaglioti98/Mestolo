@@ -30,6 +30,7 @@
     "ok": "In stock"
   },
   "about": "about {{quantity}}",
+  "below": "less than {{quantity}}",
   "expires": "Expires on {{day}}",
   "expired": "Expired on {{day}}",
   "sheet": {

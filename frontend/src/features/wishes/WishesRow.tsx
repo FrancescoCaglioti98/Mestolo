@@ -18,7 +18,7 @@ import {
   shownName,
   splitWords,
   summary,
-  visibleTags,
+  tagChips,
 } from './format';
 import type { CatalogEntry, WeekWishes, WishIngredient } from './types';
 
@@ -35,26 +35,58 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Chips of the tags of the recipe book: a tap adds or removes the wish. */
+/**
+ * Chips of the tags of the recipe book: a tap adds or removes the wish. Only the most used
+ * (and the selected ones) at first, on one row that scrolls sideways on the phone, so the
+ * open row stays short whatever the tags (FIX-23); "Altri (N)", next to the title, shows
+ * every other tag in place, wrapped, and "Meno" hides them again (FIX-21).
+ */
 function TagChips({ selected, onChange }: { selected: string[]; onChange: (tags: string[]) => void }) {
   const { t } = useTranslation('wishes');
   const tags = useTags();
-  const shown = visibleTags(tags.data ?? [], selected, MAX_TAG_CHIPS);
-  if (shown.length === 0) return null;
+  const titleId = useId();
+  const listId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const chips = tagChips(tags.data ?? [], selected, MAX_TAG_CHIPS, expanded);
+  if (chips.tags.length === 0) return null;
   const toggle = (tag: string) =>
     onChange(selected.includes(tag) ? selected.filter((value) => value !== tag) : [...selected, tag]);
   return (
-    <Group title={t('tags.label')}>
-      <ul aria-label={t('tags.label')} className="flex flex-wrap gap-2">
-        {shown.map((tag) => (
-          <li key={tag}>
+    <div role="group" aria-labelledby={titleId} className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <span id={titleId} className="text-sm font-medium">
+          {t('tags.label')}
+        </span>
+        {chips.others > 0 && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onClick={() => setExpanded((value) => !value)}
+            className="-mr-2 inline-flex min-h-touch shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-primary hover:bg-muted [&_svg]:size-4"
+          >
+            {expanded ? t('tags.less') : t('tags.more', { count: chips.others })}
+            <ChevronDown aria-hidden className={cn('transition-transform', expanded && 'rotate-180')} />
+          </button>
+        )}
+      </div>
+      <ul
+        id={listId}
+        aria-label={t('tags.label')}
+        className={cn(
+          'flex gap-2',
+          expanded ? 'flex-wrap' : '-mx-4 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0 md:pb-0',
+        )}
+      >
+        {chips.tags.map((tag) => (
+          <li key={tag} className="max-w-full shrink-0">
             <ChipButton selected={selected.includes(tag)} onClick={() => toggle(tag)}>
               {tag}
             </ChipButton>
           </li>
         ))}
       </ul>
-    </Group>
+    </div>
   );
 }
 
@@ -68,7 +100,10 @@ function RemovableChip({ label, onRemove }: { label: string; onRemove: () => voi
   );
 }
 
-/** Free words ("pesce, al forno"): chips to remove and a field to add. */
+/**
+ * Free words ("pesce, al forno"): a field to add and chips to remove. The field comes first
+ * here and in `Ingredients`, so the chosen wishes never push it down the screen (FIX-23).
+ */
 function Words({ words, onChange }: { words: string[]; onChange: (words: string[]) => void }) {
   const { t } = useTranslation('wishes');
   const [draft, setDraft] = useState('');
@@ -81,15 +116,6 @@ function Words({ words, onChange }: { words: string[]; onChange: (words: string[
   };
   return (
     <Group title={t('words.label')}>
-      {words.length > 0 && (
-        <ul aria-label={t('words.list')} className="flex flex-wrap gap-2">
-          {words.map((word) => (
-            <li key={word}>
-              <RemovableChip label={word} onRemove={() => onChange(words.filter((value) => value !== word))} />
-            </li>
-          ))}
-        </ul>
-      )}
       {!full && (
         <form onSubmit={submit} className="flex items-end gap-2">
           <Input
@@ -107,6 +133,15 @@ function Words({ words, onChange }: { words: string[]; onChange: (words: string[
             <Plus aria-hidden />
           </Button>
         </form>
+      )}
+      {words.length > 0 && (
+        <ul aria-label={t('words.list')} className="flex flex-wrap gap-2">
+          {words.map((word) => (
+            <li key={word}>
+              <RemovableChip label={word} onRemove={() => onChange(words.filter((value) => value !== word))} />
+            </li>
+          ))}
+        </ul>
       )}
     </Group>
   );
@@ -146,28 +181,6 @@ function Ingredients({ wishes, onChange }: { wishes: WeekWishes; onChange: (item
 
   return (
     <Group title={t('ingredients.label')}>
-      {(chosen.length > 0 || wishes.from_pantry.length > 0) && (
-        <ul aria-label={t('ingredients.list')} className="flex flex-wrap gap-2">
-          {chosen.map((item) => (
-            <li key={item.key}>
-              <RemovableChip
-                label={shownName(item, language)}
-                onRemove={() => onChange(chosen.filter((other) => other.key !== item.key))}
-              />
-            </li>
-          ))}
-          {wishes.from_pantry.map((item) => (
-            <li key={item.key} className="flex">
-              <Chip tone="warning" className="min-h-touch px-4 text-sm" data-testid="wish-from-pantry">
-                {t(`ingredients.fromPantry.${item.reason}`, {
-                  name: shownName(item, language),
-                  date: shortDate(item.until, language),
-                })}
-              </Chip>
-            </li>
-          ))}
-        </ul>
-      )}
       {!full && (
         <form onSubmit={submit} className="flex flex-col gap-2">
           <div className="flex items-end gap-2">
@@ -199,6 +212,28 @@ function Ingredients({ wishes, onChange }: { wishes: WeekWishes; onChange: (item
             </ul>
           )}
         </form>
+      )}
+      {(chosen.length > 0 || wishes.from_pantry.length > 0) && (
+        <ul aria-label={t('ingredients.list')} className="flex flex-wrap gap-2">
+          {chosen.map((item) => (
+            <li key={item.key}>
+              <RemovableChip
+                label={shownName(item, language)}
+                onRemove={() => onChange(chosen.filter((other) => other.key !== item.key))}
+              />
+            </li>
+          ))}
+          {wishes.from_pantry.map((item) => (
+            <li key={item.key} className="flex">
+              <Chip tone="warning" className="min-h-touch px-4 text-sm" data-testid="wish-from-pantry">
+                {t(`ingredients.fromPantry.${item.reason}`, {
+                  name: shownName(item, language),
+                  date: shortDate(item.until, language),
+                })}
+              </Chip>
+            </li>
+          ))}
+        </ul>
       )}
     </Group>
   );

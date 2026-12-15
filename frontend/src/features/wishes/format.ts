@@ -9,8 +9,12 @@ export const MAX_WORDS = 10;
 export const MAX_WORD_LENGTH = 40;
 export const MAX_INGREDIENTS = 20;
 export const MAX_INGREDIENT_TEXT = 80;
-/** Tags of the recipe book offered as chips (the most used first), plus the selected ones. */
-export const MAX_TAG_CHIPS = 12;
+/**
+ * Tags of the recipe book offered as chips (the most used first), plus the selected ones;
+ * the others are behind "Altri (N)". Few, so the row of chips (one line that scrolls
+ * sideways on the phone) stays short to swipe (FIX-23, docs/DECISIONI.md).
+ */
+export const MAX_TAG_CHIPS = 6;
 
 /** Lowercase, without accents, single spaces: the server's `normalize` for a text key. */
 export function itemKey(text: string): string {
@@ -55,6 +59,26 @@ export function splitWords(entries: readonly string[]): string[] {
 export function visibleTags(inUse: readonly string[], selected: readonly string[], limit: number): string[] {
   const shown = inUse.slice(0, limit);
   return [...shown, ...selected.filter((tag) => !shown.includes(tag))];
+}
+
+/**
+ * The tag chips of the row and how many are reachable only through "Altri (N)" (FIX-21).
+ *
+ * Closed: `visibleTags` (the most used first, then the selected ones). Open: every tag of
+ * the recipe book, most used first, then the selected ones no recipe uses any more; the
+ * order does not depend on what is selected, so a chip never moves under the finger.
+ * `others` is the same open or closed: with 0 there is no "Altri" chip.
+ */
+export function tagChips(
+  inUse: readonly string[],
+  selected: readonly string[],
+  limit: number,
+  expanded: boolean,
+): { tags: string[]; others: number } {
+  const closed = visibleTags(inUse, selected, limit);
+  const others = inUse.filter((tag) => !closed.includes(tag)).length;
+  const tags = expanded ? [...inUse, ...selected.filter((tag) => !inUse.includes(tag))] : closed;
+  return { tags, others };
 }
 
 /** One line for the closed row: tags, words, ingredients chosen and from the pantry. */

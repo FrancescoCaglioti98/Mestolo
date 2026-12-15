@@ -24,7 +24,8 @@ const TONE_ICON = {
 /**
  * Toast provider and viewport (Radix Toast): toasts are announced to screen
  * readers, pause on hover/focus and can be swiped away. Above the bottom
- * navigation on phones, bottom-right on desktop.
+ * navigation on phones, bottom-right on desktop. The viewport itself never takes a tap
+ * (only the toasts do): a control next to a toast stays usable.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation('common');
@@ -61,7 +62,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             }}
             duration={item.duration ?? (item.action ? ACTION_DURATION : DEFAULT_DURATION)}
             className={cn(
-              'flex items-center gap-3 rounded-2xl border border-border bg-surface p-3 pl-4 text-foreground shadow-raised',
+              'pointer-events-auto flex items-center gap-3 rounded-2xl border border-border bg-surface p-3 pl-4 text-foreground shadow-raised',
               '[&_svg]:size-5 [&_svg]:shrink-0 motion-safe:data-[state=open]:animate-scale-in',
               'data-[swipe=move]:translate-y-[var(--radix-toast-swipe-move-y)]',
             )}
@@ -95,7 +96,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <RadixToast.Viewport
           label={t('toast.viewport')}
           className={cn(
-            'fixed inset-x-0 z-[60] mx-auto flex w-full max-w-md flex-col gap-2 p-4 outline-none',
+            // Only the toasts take taps: the padding and the gaps of the viewport let them
+            // through to the page underneath (FIX-19).
+            'pointer-events-none fixed inset-x-0 z-[60] mx-auto flex w-full max-w-md flex-col gap-2 p-4 outline-none',
             'bottom-[calc(4.25rem_+_env(safe-area-inset-bottom))]',
             'md:bottom-0 md:left-auto md:right-0 md:mx-0',
           )}

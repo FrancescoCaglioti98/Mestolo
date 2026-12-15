@@ -33,7 +33,8 @@ one shopping item, an unrecognized line goes to the list with its original text.
    or ``None`` = "nessuno" (the line stays unrecognized on purpose);
 2. the **longest catalog phrase in the name** (whole words; the words around it are
    descriptors and are ignored): "burro di arachidi" beats "burro", "brodo
-   vegetale" is not "dado", "noce moscata" is not "noci";
+   vegetale" is not "dado", "noce moscata" is not "noci"; on a tie the first one,
+   unless the phrase right after it is more specific ("pasta brisé" is not "pasta");
 3. the longest catalog phrase **anywhere in the line** (notes, unit word);
 4. **fuzzy**: the name without descriptor words, if at least
    ``FUZZY_MIN_LENGTH`` characters long, against every catalog term with difflib
@@ -69,7 +70,7 @@ from app.domain.types import IngredientId, ParsedLine
 
 #: Version of the parsing rules. Bump it with every change that can change the
 #: result of a saved line: the saved lines are then parsed again at startup.
-PARSER_VERSION = "3.2"
+PARSER_VERSION = "3.3"
 
 #: User aliases: normalized line name (``LineParse.name``) → catalog id, or
 #: ``None`` = the user chose "nessuno" (the line stays unrecognized).
@@ -1010,6 +1011,9 @@ class _Index:
     by_first_word: Mapping[str, tuple[tuple[tuple[str, ...], IngredientId], ...]]
     #: every normalized term, sorted (fuzzy candidates)
     all_terms: tuple[str, ...]
+    #: id → the proper leading word sequences of its multi-word terms
+    #: ("pasta brisee" → ("pasta",)): the entry is a kind of those words
+    heads: Mapping[IngredientId, frozenset[tuple[str, ...]]]
 
 
 _INDEX_CACHE: dict[str, _Index] = {}
@@ -1020,10 +1024,13 @@ def _index(catalog: Catalog) -> _Index:
     if cached is not None and cached.terms_ref is catalog.terms:
         return cached
     grouped: dict[str, list[tuple[tuple[str, ...], IngredientId]]] = {}
+    heads: dict[IngredientId, set[tuple[str, ...]]] = {}
     for term, ingredient_id in catalog.terms.items():
         words = tuple(_tokens(term))
         if words:
             grouped.setdefault(words[0], []).append((words, ingredient_id))
+            entry_heads = heads.setdefault(ingredient_id, set())
+            entry_heads.update(words[:size] for size in range(1, len(words)))
     index = _Index(
         terms_ref=catalog.terms,
         by_first_word={
@@ -1031,6 +1038,7 @@ def _index(catalog: Catalog) -> _Index:
             for word, entries in grouped.items()
         },
         all_terms=tuple(sorted(_join(_tokens(term)) for term in catalog.terms)),
+        heads={ingredient_id: frozenset(found) for ingredient_id, found in heads.items()},
     )
     if len(_INDEX_CACHE) >= 8:
         _INDEX_CACHE.clear()
@@ -1061,15 +1069,25 @@ def _longest_phrase(words: Sequence[str], index: _Index) -> IngredientId | None:
 
     "burro di arachidi" beats "burro", "olio extravergine d'oliva" beats "olio".
     On a tie the first phrase wins: in Italian the first noun names the product
-    ("latte di anacardi", "pane al sesamo", "sale e pepe").
+    ("latte di anacardi", "pane al sesamo", "sale e pepe"), unless the phrase
+    right after it is **more specific**: its entry has a longer term that starts
+    with the words of the first phrase. "pasta brisé" → "pasta" and "brise" tie,
+    but ``brisee_pastry`` is a "pasta …" ("pasta brisée"), so the pastry wins over
+    the dry pasta. Only a phrase that follows directly counts: in "burro o
+    margarina" the alternatives keep the first-named rule.
     """
-    best: tuple[int, int] | None = None
-    best_id: IngredientId | None = None
-    for hit in _occurrences(words, index):
-        key = (hit.start - hit.end, hit.start)
-        if best is None or key < best:
-            best, best_id = key, hit.ingredient_id
-    return best_id
+    hits = _occurrences(words, index)
+    if not hits:
+        return None
+    longest = max(hit.end - hit.start for hit in hits)
+    tied = sorted((hit for hit in hits if hit.end - hit.start == longest), key=lambda h: h.start)
+    best = tied[0]
+    for hit in tied[1:]:
+        if hit.start == best.end and tuple(words[best.start : best.end]) in index.heads.get(
+            hit.ingredient_id, frozenset()
+        ):
+            best = hit
+    return best.ingredient_id
 
 
 def _fuzzy(name_words: Sequence[str], catalog: Catalog, index: _Index) -> IngredientId | None:

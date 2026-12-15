@@ -707,7 +707,7 @@ Pagina Dispensa e stato della dispensa (`PIANO.md` §3 "Dispensa", §4.8). Route
   "is_stock": false,
   "unit": "g",
   "amount": 250.0,
-  "shown": { "amount": 250.0, "unit": "g", "whole": 250, "fraction": null, "exact": null },
+  "shown": { "amount": 250.0, "unit": "g", "whole": 250, "fraction": null, "exact": null, "below": false },
   "level": 1.0,
   "confidence": "high",
   "status": "in_casa",
@@ -724,7 +724,7 @@ Pagina Dispensa e stato della dispensa (`PIANO.md` §3 "Dispensa", §4.8). Route
 - `ingredient_id`: la voce del catalogo, `null` per un prodotto a testo. `name_it` / `name_en`: i nomi del catalogo; per un prodotto a testo entrambi = `item_key` (la UI mette la maiuscola).
 - `tab`: la scheda della pagina — `stock` se `is_stock`, altrimenti `fresh` o `long_life` secondo `kind`.
 - `kind`: `fresh|long_life`; `is_stock`: scorta; `unit`: `g|ml|piece` (unità di `amount`).
-- `amount`: la stima (`PantryState.amount`), `null` = quantità sconosciuta. `shown`: la stessa arrotondata per mostrarla ("circa 250 g", `DisplayQuantity` di "Quantità"), `null` se `amount` è `null`. `level`: riempimento della barretta, `amount` / quantità dell'ultimo allineamento (o la confezione abituale se quella manca o è 0), tra 0 e 1; `null` se non si può calcolare. **Sono sempre indicazioni.**
+- `amount`: la stima (`PantryState.amount`), `null` = quantità sconosciuta. `shown`: la stessa arrotondata **per difetto** ai passi leggibili per mostrarla, mai più della stima (FIX-20, `app.domain.pantry.shown_estimate`: 136 g → "circa 130 g", 425 ml → "circa 420 ml"; la lista della spesa arrotonda invece per eccesso), `DisplayQuantity` di "Quantità" più `below`; `null` se `amount` è `null`. `below`: vero quando la stima è positiva ma sotto il primo passo dell'unità (0,1 g/ml, ¼ di cucchiaio, ½ pezzo): `shown` è allora quel primo passo e il client scrive "meno di ½" invece di "circa", mai 0 (sembrerebbe finito senza una risposta). `level`: riempimento della barretta, `amount` / quantità dell'ultimo allineamento (o la confezione abituale se quella manca o è 0), tra 0 e 1; `null` se non si può calcolare. **Sono sempre indicazioni.**
 - `confidence` (`high|medium|low`), `status` (freschi `in_casa|incerto|finito|sconosciuto`; lunga conservazione `ok|basso|finito|sconosciuto`), `stock_state` (`ok|running_low|finished`), `answer` (`to_buy|finished|null`), `reasons` (codici, "Stima della dispensa"): come `PantryState` del dominio. `finito` nasce solo da una risposta esplicita (regola 10).
 - `expires_on`: scadenza scritta a mano (o `null`); `expiring_soon`: scade entro `EXPIRY_SOON_DAYS` (D4, 5 giorni) o è già scaduto (`pantry.is_expiring_soon`).
 - `last_purchase_on`: giorno dell'ultimo acquisto (o `null`). `usual_package`: confezione abituale del catalogo `{amount, unit}` o `null` (la UI offre "confezioni" nel campo quantità solo se c'è).
