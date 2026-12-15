@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-15 — collaudo finale giro 2: FIX-17…FIX-23 mergiati, make ci verde, flow_check 14/14; verificatore finale (giro 2) in corso
+Ultimo aggiornamento: 2026-12-15 — collaudo finale giro 2: "OK con riserve" (report `collaudo/mestolo-collaudo-finale.html`), 4 problemi bassi → FIX-24…FIX-26 in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -67,6 +67,9 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | FIX-21 | T23 (collaudo finale) | Le voglie mostrano al massimo 12 tag e non c'è modo di vedere gli altri (`frontend/src/features/wishes/format.ts:13` `MAX_TAG_CHIPS`, `WishesRow.tsx:42`) | mergiato | `task/FIX-21-voglie-altri-tag` | merge `f5a781e`: lint ok; pytest 1601; Vitest 283; E2E 61 + 2 saltati motivati. Chip "Altri (N)"/"Meno" sul posto; `MAX_TAG_CHIPS` invariato (12) |
 | FIX-22 | T07/T11/T41 (collaudo finale) | Unità poco leggibili per le ricette in tazze (fixture Budget Bytes): "Cheddar circa 40 ml" e "Polpa di pomodoro serve 1" senza unità | mergiato | `task/FIX-22-unita-tazze` | merge `0e8a11f`: lint ok; pytest 1662; Vitest 286; E2E 65 + 2 saltati motivati. Unità `cup`/`can`/`jar`, densità dei formaggi (per eccesso), misura scritta col contenitore; `PARSER_VERSION` 3.3 |
 | FIX-23 | T23 (scoperto da FIX-21) | Con un ricettario ricco la riga delle voglie aperta supera 844 px già con i 12 chip: toccando il campo degli ingredienti la pagina scorre e "Ripeti una settimana" (e Proponimi) escono dallo schermo (§1, §5: azioni principali visibili senza scorrere a 390×844); `wishes.spec.ts` passa solo perché il DB degli E2E ha pochi tag | mergiato | `task/FIX-23-voglie-compatte` | merge `7dfb2f4`: lint ok; pytest 1639; Vitest 285; E2E 63 + 2 saltati motivati. `MAX_TAG_CHIPS` 6, tag su una riga scorrevole su telefono, "Altri (N)" accanto al titolo, campi prima dei chip |
+| FIX-24 | T23/FIX-23 (collaudo finale, giro 2) | Voglie su telefono: con "Altri" aperto i tag vanno a capo (304 px con 16 tag) e il campo "Ingredienti da usare" scende sotto la barra in basso (819–863 px contro 775): Proponimi e "Ripeti una settimana" escono dallo schermo (`frontend/src/features/wishes/WishesRow.tsx:78`, `flex-wrap` anche da aperta). Inoltre il pulsante disattivato degli ingredienti ha nome accessibile «Aggiungi «»» con virgolette vuote (`WishesRow.tsx:199`) | in corso | `task/FIX-24-voglie-altri-aperto` | — |
+| FIX-25 | T31 (collaudo finale, giro 2; regola 8 di §4.8) | Cambiare il tipo di un prodotto da "Fresco" a "Lunga conservazione" cancella il dubbio della card ignorata: l'aglio passa da "Da controllare" (fiducia bassa) a "C'è" (fiducia media) senza risposta; riportandolo a fresco il dubbio torna (`backend/app/domain/pantry.py:529–531`, `fresh_uncertain` → `uncertain` conta solo per i freschi) | in corso | `task/FIX-25-dubbio-cambio-tipo` | — |
+| FIX-26 | T11/FIX-22 (collaudo finale, giro 2) | L'anteprima dell'editor delle ricette mostra le quantità convertite senza arrotondare ("453,6 g", "425,25 g", "226,8 g" con la fixture Budget Bytes): `frontend/src/features/recipes/RecipeEditorPage.tsx:315` | in corso | `task/FIX-26-anteprima-arrotondata` | — |
 
 ## Verifiche di ondata
 
