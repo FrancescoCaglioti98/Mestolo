@@ -20,8 +20,9 @@ Output
 
 Functions
     ``estimate``, ``calibrate``, ``purchase_rhythm``, ``confidence``, ``needs_check``,
-    ``counts_as_to_buy``, ``shows_on_card``, ``is_expiring_soon``, ``urgent_questions``,
-    ``rhythm_question_paused``, ``shown_estimate``.
+    ``prudent_check``, ``is_counted_shortage``, ``counts_as_to_buy``, ``shows_on_card``,
+    ``is_expiring_soon``, ``urgent_questions``, ``rhythm_question_paused``,
+    ``shown_estimate``.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -57,6 +58,25 @@ TO_TASTE_USE_LOWERS_CONFIDENCE = False
 # (``rhythm_question_paused``). The rhythm still counts from the last purchase, so the
 # stock stays in "Controlla prima di uscire" until the next purchase.
 RHYTHM_QUESTION_PAUSE_DAYS = 7
+# D16 (PIANO.md §0, FIX-17): what the list does with an estimate that the counted uses
+# alone brought below the need (or to zero): only the alignment's quantity minus the
+# done meals' exact doses, with no unknown or "q.b." use, no "sta finendo", no answer,
+# confidence ``high``/``medium`` from time and uses and the purchase rhythm not due
+# (``is_counted_shortage``). "buy" = (a): to buy, and a zero reached this way does not
+# lower the confidence to ``low`` (the status stays ``basso``/``incerto``, never
+# ``finito``); "check" = (c): "Controlla prima di uscire" (rules 10-11 to the letter).
+# The estimate itself never changes, and the home's urgent questions (rule 12) neither.
+CountedShortageRule = Literal["buy", "check"]
+COUNTED_SHORTAGE_RULE: CountedShortageRule = "buy"
+# D17 (PIANO.md §0, FIX-17): a counted shortage that also has a doubt which can only lower
+# the estimate (``LOWERING_DOUBTS``: a fresh product past its typical shelf life, a card
+# ignored, the expiry date passed, the purchase rhythm due; not the rhythm of a stock,
+# which D15 keeps in "Controlla" until the next purchase). "buy" = (a): to buy anyway, the
+# estimate is already short and the doubt says there may be even less; "check" = (b): in
+# "Controlla prima di uscire", as D16 reads to the letter. Only with D16 (a). Unknown and
+# "q.b." uses stay with D16: the amount is not counted, so they keep "Controlla".
+LoweringDoubtRule = Literal["buy", "check"]
+SHORTAGE_WITH_LOWERING_DOUBT_RULE: LoweringDoubtRule = "buy"
 # D11 (PIANO.md §0): which dose a done meal uses when its recipe changed afterwards
 # (``app.domain.pantry_uses.dose_versions``). "as_cooked" = (a), the recipe as it was
 # when the meal was cooked; "lowest_estimate" = (b), the old or the new one, whichever
@@ -139,6 +159,12 @@ _ALIGNING: frozenset[EventType] = frozenset(
 )
 #: Explicit answers saying the product is there ("ce l'ho", "Abbastanza"): D15.
 _CONFIRMING: frozenset[EventType] = frozenset({"have", "enough"})
+#: Doubts that can only lower an estimate (D17): a fresh product past its typical shelf
+#: life, a card ignored (it may be finished), the expiry date passed, the purchase rhythm
+#: due (it is usually bought again by now).
+LOWERING_DOUBTS: frozenset[Reason] = frozenset(
+    {Reason.SHELF_LIFE_PASSED, Reason.CARD_IGNORED, Reason.EXPIRED, Reason.RHYTHM_DUE}
+)
 
 
 # --- inputs and outputs ------------------------------------------------------------
@@ -216,6 +242,11 @@ class PantryState:
     #: Day of the last "ce l'ho" / "Abbastanza" (any source) when it is the product's
     #: last event: no purchase or other answer after it (D15, ``rhythm_question_paused``).
     confirmed_on: date | None = None
+    #: D16: confidence of ``amount`` from time and uses alone (rule 7 and the alignment)
+    #: when it is the alignment's quantity minus counted uses only (no unknown or "q.b."
+    #: use, no "sta finendo", no explicit answer); ``None`` otherwise. It leaves out the
+    #: doubts that can only lower the estimate (``LOWERING_DOUBTS``, D17).
+    counted_confidence: Confidence | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -372,6 +403,21 @@ class _Fold:
         self.present = False
         self.reasons = [reason]
 
+    def counted(self) -> bool:
+        """The amount is the alignment's quantity minus counted uses only (D16): at least
+        one use since the alignment, no unknown or "q.b." use, no "sta finendo", no
+        explicit answer, no "ce l'ho" said on a zero estimate without a quantity."""
+        return (
+            self.aligned_on is not None
+            and self.amount is not None
+            and self.uses > 0
+            and self.answer is None
+            and not self.bound_only
+            and self.unknown_uses == 0
+            and not self.running_low
+            and not self.present
+        )
+
     def zero_estimate(self) -> bool:
         """The estimate reached zero without an explicit answer (rule 10)."""
         return (
@@ -399,20 +445,35 @@ def _is_expired(product: Product, day: date) -> bool:
     return product.expires_on is not None and product.expires_on < day
 
 
-def _confidence_on(
-    product: Product, fold: _Fold, purchases: Sequence[date], day: date
-) -> Confidence:
-    """Confidence of the running state on ``day`` (also used for ``carried``, rule 1)."""
+def _time_confidence(fold: _Fold, purchases: Sequence[date], day: date) -> Confidence:
+    """Confidence from the alignment, the time and the uses alone (rule 7)."""
     if fold.aligned_on is None:
         return "low"
     days = max(0, (day - fold.aligned_on).days)
-    level = min_confidence(
+    return min_confidence(
         fold.base,
         confidence(days, fold.uses, fold.unknown_uses, is_rhythm_due(purchases, day)),
     )
+
+
+def _counted_zero(fold: _Fold, purchases: Sequence[date], day: date) -> bool:
+    """D16 (a): a zero reached by counted uses alone, the rhythm not due."""
+    return COUNTED_SHORTAGE_RULE == "buy" and fold.counted() and not is_rhythm_due(purchases, day)
+
+
+def _confidence_on(
+    product: Product, fold: _Fold, purchases: Sequence[date], day: date
+) -> Confidence:
+    """Confidence of the running state on ``day`` (also used for ``carried``, rule 1).
+
+    A zero estimate lowers it to ``low`` (rule 10) unless the counted uses alone brought
+    it there (D16 (a), ``_counted_zero``)."""
+    if fold.aligned_on is None:
+        return "low"
+    level = _time_confidence(fold, purchases, day)
     if (
         fold.uncertain
-        or fold.zero_estimate()
+        or (fold.zero_estimate() and not _counted_zero(fold, purchases, day))
         or _is_expired(product, day)
         or _shelf_life_passed(product, fold, day)
     ):
@@ -598,6 +659,7 @@ def estimate(
         last_purchase_on=max(purchases) if purchases else None,
         last_question_on=last_question_on,
         confirmed_on=confirmed_on,
+        counted_confidence=_time_confidence(fold, purchases, today) if fold.counted() else None,
     )
 
 
@@ -615,8 +677,48 @@ def shown_estimate(amount: float, unit: str) -> DisplayQuantity:
     return round_quantity(amount, unit, Rounding.DOWN)
 
 
+def is_counted_shortage(state: PantryState, need: float | None) -> bool:
+    """D16 (a): the counted uses alone brought the estimate below ``need`` (or to zero).
+
+    The amount is the alignment's quantity minus the exact doses of the done meals
+    (``PantryState.counted_confidence`` is set) and that confidence is ``high`` or
+    ``medium``; the product is needed (``need`` is ``None`` or positive) or is a stock.
+    A doubt that can only lower the estimate (``LOWERING_DOUBTS``: shelf life, card
+    ignored, expiry, purchase rhythm) keeps it out unless D17 (a) applies; a stock whose
+    purchase rhythm is due always stays in "Controlla" until the next purchase (D15).
+    Always false with ``COUNTED_SHORTAGE_RULE == "check"``.
+    """
+    if COUNTED_SHORTAGE_RULE != "buy" or state.amount is None:
+        return False
+    if state.is_stock and state.rhythm_due:
+        return False  # D15: a stock whose rhythm is due stays in "Controlla" until bought
+    if state.counted_confidence is None or state.counted_confidence == "low":
+        return False
+    doubt = state.rhythm_due or bool(LOWERING_DOUBTS & set(state.reasons))
+    if doubt and SHORTAGE_WITH_LOWERING_DOUBT_RULE != "buy":
+        return False
+    if need is not None and need <= 0 and not state.is_stock:
+        return False
+    if state.amount <= 0:
+        return True
+    return need is not None and state.amount < need
+
+
 def needs_check(state: PantryState, need: float | None) -> CheckDecision:
     """What the shopping list does with a product (rule 11, PIANO.md §4.6, §4.7).
+
+    ``prudent_check`` (rule 11 to the letter), except that a counted shortage
+    (``is_counted_shortage``, D16 (a)) is ``buy``: the app knows the planned meals used
+    it, and unanswered it would be bought anyway (§4.7).
+    """
+    decision = prudent_check(state, need)
+    if decision == "check" and is_counted_shortage(state, need):
+        return "buy"
+    return decision
+
+
+def prudent_check(state: PantryState, need: float | None) -> CheckDecision:
+    """Rule 11 to the letter, without D16 (also what the urgent questions ask about).
 
     ``need`` is the quantity needed until Sunday in the product's unit; ``None``
     means "needed without a quantity" (q.b., unconvertible line) and ``0`` "not
@@ -697,11 +799,13 @@ def urgent_questions(
     """At most ``MAX_URGENT`` questions for the home (rule 12).
 
     First the products needed by today's or tomorrow's meals (``needs_next_day``:
-    item → quantity, ``None`` = without a quantity) that ``needs_check`` would send
-    to "Controlla"; then the stock products whose purchase rhythm is due or whose
-    estimate is ``basso``. Products already answered today (an event with source
-    ``question``) and products with an explicit answer are skipped; each group is in
-    ``item_key`` order. Ignoring the questions changes nothing.
+    item → quantity, ``None`` = without a quantity) with an estimate short or not
+    trusted (``prudent_check``: D16 moves a counted shortage to "da comprare" in the
+    list, but the question before the meal stays, as rule 12 says); then the stock
+    products whose purchase rhythm is due or whose estimate is ``basso``. Products
+    already answered today (an event with source ``question``) and products with an
+    explicit answer are skipped; each group is in ``item_key`` order. Ignoring the
+    questions changes nothing.
 
     D15 (b): the rhythm question is not asked during the pause after "Abbastanza" or
     "ce l'ho" (``rhythm_question_paused``); the ``needed_soon`` questions and the
@@ -717,7 +821,7 @@ def urgent_questions(
         state = states.get(key)
         if state is None or not askable(state):
             continue
-        if needs_check(state, needs_next_day[key]) == "check":
+        if prudent_check(state, needs_next_day[key]) == "check":
             questions.append(UrgentQuestion(key, Reason.NEEDED_SOON))
     chosen = {question.item_key for question in questions}
     for key in sorted(stock):

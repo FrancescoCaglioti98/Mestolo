@@ -16,7 +16,16 @@ from hypothesis import strategies as st
 
 from app.domain import pantry
 from app.domain.catalog import UsualPackage
-from app.domain.pantry import INITIAL_MARGIN, Event, Product, Use, estimate, needs_check
+from app.domain.pantry import (
+    INITIAL_MARGIN,
+    Event,
+    Product,
+    Use,
+    estimate,
+    is_counted_shortage,
+    needs_check,
+    prudent_check,
+)
 
 MONDAY = date(2026, 12, 14)
 EPSILON = 1e-6
@@ -85,7 +94,8 @@ def test_no_sequence_without_an_explicit_answer_leads_to_finished_or_to_buy(
 ) -> None:
     """Rules 10 and 11: emptied by uses, expired, stale, card ignored, rhythm due… the
     product can go to "Controlla" but never becomes ``finito`` nor goes straight to
-    "da comprare" (``buy``): only an explicit answer can do that."""
+    "da comprare" (``buy``): only an explicit answer can do that. D16 (a) has one
+    exception, a shortage made by the counted meals alone (``is_counted_shortage``)."""
     on = day(0)
     events: list[Event] = []
     uses: list[Use] = []
@@ -100,7 +110,8 @@ def test_no_sequence_without_an_explicit_answer_leads_to_finished_or_to_buy(
     assert state.status != "finito"
     assert state.stock_state == "ok"
     assert state.answer is None
-    assert needs_check(state, need) != "buy"
+    assert prudent_check(state, need) != "buy"
+    assert needs_check(state, need) != "buy" or is_counted_shortage(state, need)
 
 
 # --- 2. a rotten fresh product is never carried into a new purchase -------------------------

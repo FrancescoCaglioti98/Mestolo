@@ -172,7 +172,8 @@ def test_have_tapped_many_times_on_a_zero_estimate_keeps_the_margin_at_least_one
     _rice_bought(client, 400)
     _plan(client, recipe_id, MON)  # 400 g x 1.15: the estimate is at zero on Tuesday
     zero = _product(client, "rice", TUE)
-    assert (zero["amount"], zero["status"], zero["confidence"]) == (0, "basso", "low")
+    # D16 (a): emptied by a counted meal, the confidence is not lowered for the zero alone.
+    assert (zero["amount"], zero["status"], zero["confidence"]) == (0, "basso", "high")
     for _ in range(30):  # no meal until Sunday: each "ce l'ho" sees a zero estimate
         _event(client, "rice", {"type": "have"}, TUE)
     assert MARGIN_MIN <= _margin("rice") < INITIAL_MARGIN

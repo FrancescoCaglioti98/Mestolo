@@ -7,7 +7,7 @@
  * - The instance: `MESTOLO_LIGHTHOUSE_URL` (e.g. the container of `make ci`), or else a
  *   dedicated server started here (`scripts/e2e_server.py`: production build of the SPA
  *   served by FastAPI, empty temporary database) on `MESTOLO_LIGHTHOUSE_PORT` (default
- *   `MESTOLO_E2E_PORT`, default 8765; it also uses that port + 2 and + 3, like the E2E).
+ *   `MESTOLO_E2E_PORT`, default 8765; it also uses that port + 2, + 3 and + 4, like the E2E).
  * - With the dedicated server every page is audited twice: **empty** (first launch, the
  *   empty states) and **with the demo data** (`POST /api/demo`, T53).
  * - Accessibility must be ≥ 90 on every page; the installability check (the one behind
