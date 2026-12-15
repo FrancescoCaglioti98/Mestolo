@@ -4,13 +4,25 @@
 
 Mestolo (Italian for *ladle*) is a web app built for the home lab. It is designed for the phone at the supermarket and in the kitchen, and for the computer when you add recipes and plan the week. It needs no account and no cloud service, and it does not use AI. Its guiding rule is **few taps**: a typical week (14 meals, one shopping trip) takes about 10–15 taps, almost all of them at shopping time.
 
-> **Status:** v3 feature-complete (27/27 planned tasks). Built for a single user on a home network. The UI is available in Italian and English; the project documentation is in Italian.
+> **Status:** v3 feature-complete (27/27 planned tasks). Built for a single user on a home network. The UI is available in Italian and English; most of the project documentation is in Italian, except [How Mestolo works](docs/how-it-works.md).
+
+<p align="center">
+  <img src="docs/images/mobile-today.png" alt="Today: meals of the day and feedback cards" width="200">
+  <img src="docs/images/mobile-shopping.png" alt="Shopping list with the Check before you go section" width="200">
+  <img src="docs/images/mobile-pantry.png" alt="Pantry with estimated states" width="200">
+  <img src="docs/images/mobile-cook.png" alt="Cooking mode with a timer" width="200">
+</p>
+
+<p align="center"><img src="docs/images/desktop-plan.png" alt="Weekly plan on a computer" width="820"></p>
+
+<p align="center"><sub>Today, shopping list, pantry and cooking mode on a phone; the weekly plan on a computer. Screenshots taken with the built-in demo data.</sub></p>
 
 ---
 
 ## Table of contents
 
 - [Features](#features)
+- [How it works](#how-it-works)
 - [Quick start (Docker)](#quick-start-docker)
 - [Configuration](#configuration)
 - [Data and backups](#data-and-backups)
@@ -37,6 +49,21 @@ Mestolo (Italian for *ladle*) is a web app built for the home lab. It is designe
 - **Demo data**: load a realistic sample dataset from the empty recipe book (or with `make seed-demo`) to try everything out.
 
 Planned meals count as cooked once their date has passed, and the app never asks you to confirm a meal.
+
+## How it works
+
+Mestolo connects four things: the **plan** decides what you will cook, the **shopping list** is derived from the plan and the pantry every time you open it, the **pantry** is estimated from purchases and cooked meals, and your one-tap answers correct the estimate. The estimate errs on the safe side: when it is unsure, it puts the item in **Check before you go** instead of assuming you have it.
+
+A typical week looks like this:
+
+| When | What you do | Taps |
+|---|---|---|
+| Sunday | **Suggest meals**, change a couple of suggestions, **Accept all** | ≈ 4 |
+| Before shopping | Answer **Check before you go** (about 5 items) | ≈ 5 |
+| At the supermarket | **I went shopping**, untick what you didn't find, **Confirm** | ≈ 3 |
+| During the week | Feedback cards and questions on the home screen | 0 required |
+
+The full explanation (how the list is built, how the pantry estimate moves and is calibrated, which rules you can change) is in **[How Mestolo works](docs/how-it-works.md)**.
 
 ## Quick start (Docker)
 
@@ -177,10 +204,11 @@ The tests never make real network calls. Open Food Facts and Bring! are replaced
 
 ## Documentation
 
-The project documentation is written in Italian:
+Apart from the guide on how Mestolo works, the project documentation is written in Italian:
 
 | File | Contents |
 |---|---|
+| [`docs/how-it-works.md`](docs/how-it-works.md) | **How Mestolo works** (in English): the weekly loop, the shopping list, the pantry estimate |
 | [`PIANO.md`](PIANO.md) | Product plan: vision, interface principles, owner decisions, features, tasks |
 | [`LEZIONI.md`](LEZIONI.md) | Lessons learned from the prototype and the previous version |
 | [`docs/API.md`](docs/API.md) | HTTP API contract |
