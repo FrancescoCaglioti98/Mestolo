@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-15 · T60 mergiato (tutti i task di §8 mergiati); verifica dell'ondata 10 in corso
+Ultimo aggiornamento: 2026-12-15 · ondata 10 verificata senza FIX: tutti i task di §8 mergiati; collaudo finale in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -74,6 +74,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | 7 | `a1b9d3e` | `17be9a3` | superata, 1 problema → FIX-14 | `make ci` verde (pytest 1369, Vitest 219, E2E 40 + 1 saltato motivato, flow_check contro il container 11 ok / 3 saltati); CA di T23, T41, T50 con prova; FIX-12 e FIX-13 risolti; test del verificatore `2a418bb` mergiati (`b3b7aa4`: 4 test avversari verdi + 1 xfail strict = FIX-14)
 | 8 | `bb72030` | `064387b` | superata, nessun FIX | `make ci` verde (pytest 1517, Vitest 272, E2E 50 + 2 saltati motivati, flow_check contro il container 13 ok / 1 saltato: passo 12 di T60); CA di T25, T32, T43, T52 con prova; FIX-14 risolto; settimana tipo stimata 12 tocchi (13 con Bring!); test del verificatore `89b50b6` mergiati (`a37934a`: 4 test avversari sulla dispensa verdi + E2E Bring! senza credenziali)
 | 9 | `e075a8a` | `a4151f7` | 1 problema → FIX-16 | `make ci` verde (pytest 1571, Vitest 279, E2E 55 + 2 saltati motivati, flow_check contro il container 13 ok / 1 saltato: passo 12 di T60); CA di T51 e T53 con prova; 4 test avversari dispensa → home (3 verdi, 1 xfail strict = FIX-16), mergiati `16fc317`
+| 10 | `2003514` | `864bf2a` | superata, nessun FIX | `make ci` verde (pytest 1601 con i test del verificatore, Vitest 279, E2E 59 + 2 saltati motivati, flow_check contro il container 14 ok / 0 saltati); CA di T60 con prova (tocchi 12 / 13 con Bring!, Lighthouse accessibilità 100 su 11 pagine, installabilità senza errori, lista 179 ms e home 350 ms di mediana); FIX-15 e FIX-16 risolti; 4 test avversari sulla dispensa (cache degli usi di T60, pausa D15) verdi, mergiati `bb8708e`
 
 ## Da fare scoperti
 
