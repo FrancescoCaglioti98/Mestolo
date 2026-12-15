@@ -19,7 +19,7 @@
  *
  * "Controlla" stays short because what the counted meals used up is to buy (D16, D17):
  * with rules 10-11 of §4.8 to the letter it had about 28 items in such a week (FIX-17).
- * Data in `support/typical-week.ts` (October and November 2028).
+ * Data in `support/typical-week.ts` (January 2029).
  */
 import type { APIRequestContext, APIResponse, Page } from '@playwright/test';
 

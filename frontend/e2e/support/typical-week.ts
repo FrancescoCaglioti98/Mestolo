@@ -22,12 +22,12 @@ export interface CountedWeek {
 }
 
 /** Monday of the warm-up week: the demo data are loaded on this day. */
-export const WARM_UP_MONDAY = '2028-10-30';
+export const WARM_UP_MONDAY = '2029-01-15';
 
 /** The weeks walked in the browser, in order (each one shops for the next). */
 export const COUNTED_WEEKS: readonly CountedWeek[] = [
-  { name: 'senza Bring!', monday: '2028-11-06', bring: false },
-  { name: 'con Bring!', monday: '2028-11-13', bring: true },
+  { name: 'senza Bring!', monday: '2029-01-22', bring: false },
+  { name: 'con Bring!', monday: '2029-01-29', bring: true },
 ];
 
 /**
@@ -35,7 +35,7 @@ export const COUNTED_WEEKS: readonly CountedWeek[] = [
  * there), the warm-up week and the counted weeks.
  */
 export const TYPICAL_WEEK_MONDAYS: readonly string[] = [
-  '2028-10-23',
+  '2029-01-08',
   WARM_UP_MONDAY,
   ...COUNTED_WEEKS.map((week) => week.monday),
 ];

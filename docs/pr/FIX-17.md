@@ -17,7 +17,7 @@ FIX-17 — "Controlla prima di uscire" resta breve: quello che i pasti contati h
   - poi vive nel browser **due settimane vere una dopo l'altra** (senza e con Bring!): domenica Proponimi + 2 "cambia" + Accetta tutto, lunedì una risposta a **ogni** voce di "Controlla" (quante ce ne sono), poi Ho fatto la spesa (apri, togli una voce, Conferma), poi i giorni passano;
   - asserisce `tocchi == 7 (+1 con Bring!) + voci di Controlla` e ≤ 15, più "da comprare > Controlla";
   - il numero di voci di "Controlla" finisce nelle annotazioni del report;
-  - `data-registry.ts` aggiornato (settimane 2028-10-23…2028-11-13, nessun nome: è su un server suo).
+  - `data-registry.ts` aggiornato (settimane 2029-01-08…2029-01-29, libere: agosto–dicembre 2028 sono di FIX-19…FIX-23; nessun nome: è su un server suo).
 - **`scripts/flow_check` passo 12** (`flow_steps/t60_typical_week.py`):
   - settimana di riscaldamento (2093-12-28) pianificata e comprata;
   - poi la settimana contata (2094-01-04) che risponde a **ogni** voce di "Controlla" e asserisce ≤ 15 azioni e "da comprare > Controlla";
@@ -39,7 +39,7 @@ Nessuno.
   | D16 a alla lettera, D17 b | 15 / 20 | 22 / 7 | 21 / 9 | 28 / 3 |
   | **D16 a + D17 a (applicate)** | 15 / 20 | **6 / 23** | 6 / 24 | 6 / 25 |
 
-  Ogni cella è "voci in Controlla / voci da comprare". Senza rispondere a Controlla (tutto comprato): 8, 7, 8 dalla seconda settimana in poi. Nella settimana tipo di Playwright: **7 voci** (senza Bring!) e **4** (con Bring!), quindi 14 e 12 tocchi.
+  Ogni cella è "voci in Controlla / voci da comprare". Senza rispondere a Controlla (tutto comprato): 8, 7, 8 dalla seconda settimana in poi. Nella settimana tipo di Playwright: **7 voci** (senza Bring!) e **5** (con Bring!), quindi 14 e 13 tocchi.
 - **Perché D17.** Dei 28 prodotti della seconda settimana, 23 erano freschi comprati il lunedì con la quantità, mangiati dai pasti e con la card ignorata o la durata tipica passata. Dalla terza settimana ogni prodotto comprato ogni settimana ha il ritmo d'acquisto superato proprio il lunedì della spesa. D16 esclude "durata o ritmo superati", quindi alla lettera "Controlla" restava a 21–28 voci e la settimana tipo non stava nel budget. Questi dubbi possono solo **abbassare** la stima, e la stima dice già di comprare: la voce senza risposta veniva comprata comunque. Resta in "Controlla" il ritmo di una scorta, per D15, scelta dal proprietario; il test D15 di `test_verify_ondata10` passa invariato.
 - **Cosa resta in "Controlla"** (dubbi veri, test parametrizzati): usi di quantità sconosciuta o "q.b." (D9), stima vecchia (fiducia bassa), acquisto senza quantità, "ce l'ho" senza quantità, fresco senza quantità con card ignorata, fresco con abbastanza ma durata passata, scorta con il ritmo superato (D15), mai visti di lunga conservazione (D3), righe non riconosciute (D10).
 - **Vincoli rispettati, con prova:**
@@ -68,7 +68,7 @@ Nessuno.
 
 ## Come testare (comandi ed esito)
 - `make lint test` (dopo `git merge main`): **verde**. ruff, mypy (`--strict` su `app/domain`), eslint e tsc ok; pytest **1662 passed**; vitest **285 passed** (45 file).
-- `MESTOLO_E2E_PORT=18100 MESTOLO_E2E_FIXTURE_PORT=18101 make e2e`: **verde**, 62 passed e 2 skipped. I due skipped sono i trascinamenti solo-desktop su mobile, già esistenti; i due ✘ di `network-isolation` sono fallimenti attesi (`test.fail`). La settimana tipo (mobile) passa: senza Bring! 7 voci in Controlla e 14 tocchi; con Bring! 4 voci e 12 tocchi.
+- `MESTOLO_E2E_PORT=18100 MESTOLO_E2E_FIXTURE_PORT=18101 make e2e`: **verde**, 63 passed e 2 skipped (dopo il merge di main `f7c5b68`). I due skipped sono i trascinamenti solo-desktop su mobile, già esistenti; i due ✘ di `network-isolation` sono fallimenti attesi (`test.fail`). La settimana tipo (mobile) passa: senza Bring! 7 voci in Controlla e 14 tocchi; con Bring! 5 voci e 13 tocchi (settimane di gennaio 2029).
 - Nuovi test:
   - `backend/tests/test_pantry_counted_shortage.py`, 22 test: scenari D16, casi che restano in Controlla, D15, D17, 3 proprietà Hypothesis e la regressione `test_collaudo_demo_weeks_keep_check_short_and_buy_what_the_meals_used`. La regressione usa i dati di esempio dal 1° marzo 2027 per tre settimane e asserisce: settimane 2 e 3 con "Controlla" ≤ 7 (budget 15 − 8 tocchi fissi); ≥ 10 prodotti svuotati dai pasti, tutti da comprare; da comprare > Controlla; nessun `finito`;
   - `backend/tests/test_shopping_list.py::test_have_on_an_unconvertible_need_removes_the_item_until_a_use`.
