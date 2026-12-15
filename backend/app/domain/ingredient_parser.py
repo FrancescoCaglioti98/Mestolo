@@ -1267,9 +1267,8 @@ def parse_line(
     ingredient = catalog.get(ingredient_id) if ingredient_id is not None else None
     if ingredient is not None and unit in PIECE_LIKE_UNITS and ingredient.default_unit == "piece":
         unit = "piece"  # a garlic clove, a celery stalk
-    if ingredient is not None and unit == "cup" and quantity is not None:
-        if ingredient.default_unit == "ml":
-            quantity, unit = quantity * CUP_ML, "ml"  # a cup of milk, of broth
+    if ingredient is not None and ingredient.default_unit == "ml" and unit == "cup" and quantity:
+        quantity, unit = quantity * CUP_ML, "ml"  # a cup of milk, of broth
 
     line = ParsedLine(
         raw_text=raw_text,

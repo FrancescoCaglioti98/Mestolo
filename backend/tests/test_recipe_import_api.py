@@ -24,7 +24,7 @@ from app.domain.ingredient_parser import SectionKind, split_sections
 from app.main import create_app
 from app.services import recipe_import
 from app.services.url_fetch import Fetched, FetchError, FetchLimits, FetchProblem
-from tests.recipes_helpers import Q, TODAY
+from tests.recipes_helpers import TODAY, Q
 
 PAGES = Path(__file__).parent / "fixtures" / "pages"
 
