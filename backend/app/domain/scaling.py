@@ -137,12 +137,17 @@ class Rounding(StrEnum):
 
 #: Units measured by weight or volume; shown as kg / l from 1000 upwards.
 MASS_VOLUME_UNITS: frozenset[str] = frozenset({"g", "ml"})
-#: Spoons: quarters below 1, halves up to 10, then whole numbers.
-SPOON_UNITS: frozenset[str] = frozenset({"tbsp", "tsp"})
-#: Countable units: halves below 10, then whole numbers.
+#: Kitchen measures (spoons and cups): quarters below 1, halves up to 10, then whole
+#: numbers.
+SPOON_UNITS: frozenset[str] = frozenset({"tbsp", "tsp", "cup"})
+#: Countable units: halves below 10, then whole numbers. ``can`` and ``jar`` are
+#: containers ("1 can diced tomatoes", "1 vasetto di pesto", FIX-22).
 COUNT_UNITS: frozenset[str] = frozenset(
-    {"piece", "pack", "pinch", "clove", "bunch", "stalk", "head"}
+    {"piece", "pack", "pinch", "clove", "bunch", "stalk", "head", "can", "jar"}
 )
+#: Millilitres in a cup ("1 cup", "1 tazza"): the only place of this constant (the
+#: parser, ``split_amount`` and the conversions of ``app.domain.shopping`` use it).
+CUP_ML = 240.0
 #: Display units for 1000 g and 1000 ml (only in ``DisplayQuantity.unit``).
 LARGE_UNITS: dict[str, str] = {"g": "kg", "ml": "l"}
 
@@ -290,16 +295,17 @@ class AmountSplit:
     keeps_unit: bool
 
 
-#: Unit words taken out of the text, with the parser's unit and factor (T07). Only
-#: measures: the words for pieces and packs ("foglie", "lattina", "confezione")
-#: stay in the label. A word read here that the parser did not read as this unit
-#: makes the amounts differ, and then the text is not split (see ``split_amount``).
-_UNIT_WORDS: dict[str, tuple[str, float]] = {}
+#: Unit words taken out of the text, with the parser's units and factors (T07). Only
+#: measures: the words for pieces, packs and containers ("foglie", "lattina",
+#: "confezione") stay in the label. A word read here that the parser did not read as
+#: one of these units makes the amounts differ, and then the text is not split (see
+#: ``split_amount``). A cup is kept as ``cup``, or read in ml for a liquid (FIX-22).
+_UNIT_WORDS: dict[str, tuple[tuple[str, float], ...]] = {}
 
 
 def _add_units(words: str, unit: str, factor: float = 1.0) -> None:
     for word in words.split():
-        _UNIT_WORDS[word] = (unit, factor)
+        _UNIT_WORDS[word] = (*_UNIT_WORDS.get(word, ()), (unit, factor))
 
 
 _add_units("g gr grammo grammi gramm grs gram grams", "g")
@@ -312,7 +318,8 @@ _add_units("ml millilitro millilitri milliliter milliliters millilitre millilitr
 _add_units("cl centilitro centilitri", "ml", 10)
 _add_units("dl decilitro decilitri", "ml", 100)
 _add_units("l lt litro litri liter liters litre litres", "ml", 1000)
-_add_units("cup cups tazza tazze", "ml", 240)
+_add_units("cup cups tazza tazze", "cup")
+_add_units("cup cups tazza tazze", "ml", CUP_ML)
 _add_units("bicchiere bicchieri", "ml", 200)
 _add_units("cucchiaio cucchiai tablespoon tablespoons tbsp tbs tbl tbsps", "tbsp")
 _add_units("cucchiaino cucchiaini teaspoon teaspoons tsp tsps", "tsp")
@@ -407,6 +414,10 @@ def _range_value(text: str) -> float | None:
     return max(v for v in values if v is not None)
 
 
+#: Units whose word stays in the label ("2 confezioni di panna", "1 can diced tomatoes").
+_LABEL_UNITS: frozenset[str] = frozenset({"piece", "pack", "can", "jar"})
+
+
 def _same(a: float, b: float) -> bool:
     return abs(a - b) <= 1e-3 * max(1.0, abs(b))
 
@@ -418,15 +429,12 @@ def _matches(
     if value is None or value <= 0:
         return None
     if unit_word is None:
-        if unit in {"piece", "pack"} and _same(value, quantity):
+        if unit in _LABEL_UNITS and _same(value, quantity):
             return True, True
         return None
-    entry = _UNIT_WORDS.get(unit_word.lower().rstrip("."))
-    if entry is None:
-        return None
-    word_unit, factor = entry
-    if word_unit == unit and _same(value * factor, quantity):
-        return True, False
+    for word_unit, factor in _UNIT_WORDS.get(unit_word.lower().rstrip("."), ()):
+        if word_unit == unit and _same(value * factor, quantity):
+            return True, False
     return None
 
 
