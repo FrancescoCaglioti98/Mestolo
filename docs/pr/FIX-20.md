@@ -7,7 +7,7 @@ FIX-20 — La Dispensa mostra la stima arrotondata per difetto, mai sopra la sti
 - **API** (`backend/app/api/pantry.py`): `PantryItemOut.of` usa `shown_estimate`; `shown` ha il campo nuovo `below`. `docs/API.md` ("Dispensa") aggiornato.
 - **Frontend** (`frontend/src/features/pantry/`): tipo `ShownEstimate` (`DisplayQuantity` + `below`), helper `shownEstimate(t, shown, language)` in `format.ts` usato dalla riga della pagina (`PantryPage.tsx`) e dalla scheda del prodotto (`ProductSheet.tsx`): "circa 130 g", oppure "meno di ½" / "meno di 0,1 g" quando `below`. Testi nuovi `pantry:below` (it "meno di {{quantity}}", en "less than {{quantity}}"). Il client non arrotonda di nuovo (formatta con al più 2 decimali valori che sono già su un passo).
 - **Lista della spesa**: invariata (per eccesso, `Rounding.UP`).
-- **Test di accettazione**: `scripts/flow_check` passo 8 (T31) controlla anche che `shown` non superi la stima; E2E nuovo `frontend/e2e/pantry-rounding.spec.ts` (registrato in `data-registry.ts`: settimana `2028-08-07`, prodotti `vegetable_broth`, `star_anise`).
+- **Test di accettazione**: `scripts/flow_check` passo 8 (T31) controlla anche che `shown` non superi la stima; E2E nuovo `frontend/e2e/pantry-rounding.spec.ts` (registrato in `data-registry.ts`: settimana `2028-10-09`, spostata da `2028-08-07` già usata da FIX-19, prodotti `vegetable_broth`, `star_anise`).
 - `docs/DECISIONI.md`: una riga (per difetto; caso sotto il primo passo; tolleranza dei float).
 
 ### Tutti i punti in cui l'app mostra una quantità "in casa" stimata
@@ -28,10 +28,10 @@ Nessuno.
 - **`below` solo nella risposta della dispensa**: le altre API (`recipes`, `shopping`) serializzano campi espliciti e non cambiano contratto.
 
 ## Come testare (comandi ed esito)
-- `git merge main` → già aggiornato (`main` = `eb9d7cd`).
+- `git merge main` → `main` = `05cde30` (merge `01393db`; settimana E2E spostata a `2028-10-09` dopo il conflitto con FIX-19 nel registro).
 - `make lint` → verde (ruff check + format, mypy, mypy --strict su `app/domain`, eslint, tsc).
-- `make test` → pytest **1622 passed**, Vitest **281 passed** (45 file).
-- `MESTOLO_E2E_PORT=18400 MESTOLO_E2E_FIXTURE_PORT=18401 make e2e` → **60 passed, 2 skipped** (i due "computer: … trascinat…" sul progetto mobile, come sempre; il ✘ di `network-isolation.spec.ts` "una richiesta esterna fa fallire il test" è il test che deve fallire, contato tra i passati). Lo spec nuovo gira sul progetto mobile come gli altri `@flow`.
+- `make test` → pytest **1622 passed**, Vitest **285 passed** (45 file).
+- `MESTOLO_E2E_PORT=18400 MESTOLO_E2E_FIXTURE_PORT=18401 make e2e` → **62 passed, 2 skipped** (i due "computer: … trascinat…" sul progetto mobile, come sempre; il ✘ di `network-isolation.spec.ts` "una richiesta esterna fa fallire il test" è il test che deve fallire, contato tra i passati). Lo spec nuovo gira sul progetto mobile come gli altri `@flow`.
 - Test nuovi:
   - `backend/tests/test_scaling.py::test_round_down_for_the_pantry_estimate` (16 casi: 136 g → 130 g, 425 ml → 420 ml, 1049 g → 1 kg, 2,7 pezzi → 2½, rumore dei float, sotto il primo passo → `below`, 0 → 0) e `test_rounding_properties` esteso (Hypothesis: per difetto mai sopra il valore, oppure `below` con valore < primo passo; mai 0 per un valore positivo; `NEAREST`/`UP` mai `below`);
   - `backend/tests/test_pantry_properties.py` **P9** (Hypothesis): `test_p9_the_shown_estimate_is_never_more_than_the_estimate` (storie casuali di acquisti, usi, risposte, giorni) e `test_p9_any_estimate_in_any_pantry_unit_is_shown_rounded_down` (g, ml, piece);
