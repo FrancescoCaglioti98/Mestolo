@@ -129,6 +129,8 @@ export interface ParsedLine {
   ingredient: IngredientRef | null;
   note: string;
   optional: boolean;
+  /** The quantity to show, rounded by the server like the recipe page (FIX-26); `null` without quantity. */
+  display: DisplayQuantity | null;
 }
 
 /** A catalog entry from `GET /api/ingredients?q=` (only the fields the editor uses). */

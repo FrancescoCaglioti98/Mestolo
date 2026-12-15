@@ -15,6 +15,10 @@ def _preview(client: TestClient, text: str) -> list[dict[str, object]]:
     return lines
 
 
+def _display(amount: float, unit: str) -> dict[str, object]:
+    return {"amount": amount, "unit": unit, "whole": int(amount), "fraction": None, "exact": None}
+
+
 def test_preview_gives_sections_quantities_and_recognition(client: TestClient) -> None:
     lines = _preview(
         client,
@@ -31,6 +35,7 @@ def test_preview_gives_sections_quantities_and_recognition(client: TestClient) -
             "ingredient": {"id": "flour", "name_it": "farina 00", "name_en": "all-purpose flour"},
             "note": "",
             "optional": False,
+            "display": _display(200.0, "g"),
         },
         {
             "group": "Per la base",
@@ -41,6 +46,7 @@ def test_preview_gives_sections_quantities_and_recognition(client: TestClient) -
             "ingredient": {"id": "zucchini", "name_it": "zucchina", "name_en": "zucchini"},
             "note": "",
             "optional": False,
+            "display": _display(2.0, "piece"),
         },
         {
             "group": "Per la crema",
@@ -51,6 +57,7 @@ def test_preview_gives_sections_quantities_and_recognition(client: TestClient) -
             "ingredient": {"id": "cream", "name_it": "panna", "name_en": "cream"},
             "note": "",
             "optional": True,
+            "display": None,
         },
         {
             "group": "Per la crema",
@@ -61,6 +68,7 @@ def test_preview_gives_sections_quantities_and_recognition(client: TestClient) -
             "ingredient": {"id": "salt", "name_it": "sale", "name_en": "salt"},
             "note": "q.b.",
             "optional": False,
+            "display": None,
         },
         {
             "group": "Per la crema",
@@ -71,6 +79,7 @@ def test_preview_gives_sections_quantities_and_recognition(client: TestClient) -
             "ingredient": None,
             "note": "",
             "optional": False,
+            "display": _display(200.0, "g"),
         },
     ]
 
@@ -90,7 +99,46 @@ def test_preview_is_the_same_as_the_saved_lines_and_saves_nothing(client: TestCl
         "note",
         "optional",
     )
-    assert preview == [{key: line[key] for key in keys} for line in saved]
+    # ``display`` is only in the preview (the recipe gives it for the shown servings).
+    assert [{key: line[key] for key in keys} for line in preview] == [
+        {key: line[key] for key in keys} for line in saved
+    ]
+
+
+def test_preview_shows_converted_quantities_rounded_and_the_saved_line_stays_exact(
+    client: TestClient,
+) -> None:
+    """FIX-26 (collaudo finale): the preview showed "453,6 g", "425,25 g", "226,8 g"."""
+    text = (
+        "1 lb. ground beef\n1 15oz. can diced tomatoes\n8 oz. elbow macaroni\n"
+        "2 cups beef broth\n1/2 tsp salt\n2 green onions"
+    )
+    shown = {}
+    for line in _preview(client, text):
+        display = line["display"]
+        assert isinstance(display, dict)
+        shown[line["raw_text"]] = (
+            line["quantity"],
+            (display["amount"], display["unit"], display["fraction"]),
+        )
+    assert shown == {
+        "1 lb. ground beef": (453.6, (450.0, "g", None)),
+        "1 15oz. can diced tomatoes": (425.25, (430.0, "g", None)),
+        "8 oz. elbow macaroni": (226.8, (230.0, "g", None)),
+        "2 cups beef broth": (480.0, (480.0, "ml", None)),
+        "1/2 tsp salt": (0.5, (0.5, "tsp", "1/2")),
+        "2 green onions": (2.0, (2.0, "piece", None)),
+    }
+    # Only what is shown is rounded: the saved lines keep the exact conversion.
+    saved = create_recipe(client, ingredients_text=text)["ingredients"]
+    assert [(line["raw_text"], line["quantity"], line["unit"]) for line in saved] == [
+        ("1 lb. ground beef", 453.6, "g"),
+        ("1 15oz. can diced tomatoes", 425.25, "g"),
+        ("8 oz. elbow macaroni", 226.8, "g"),
+        ("2 cups beef broth", 480.0, "ml"),
+        ("1/2 tsp salt", 0.5, "tsp"),
+        ("2 green onions", 2.0, "piece"),
+    ]
 
 
 def test_preview_of_empty_or_too_long_text(client: TestClient) -> None:

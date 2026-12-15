@@ -22,6 +22,7 @@ from app.domain.scaling import (
     ScaleType,
     display_quantity,
     effective_factor,
+    preview_quantity,
     round_pieces,
     round_quantity,
     scale_factor,
@@ -285,6 +286,27 @@ def test_display_quantity_not_scaled_keeps_the_written_value() -> None:
     assert display_quantity(337, "g", ScaleType.LINEAR, scaled=False).amount == 337
     half = display_quantity(0.5, "tsp", ScaleType.TO_TASTE, scaled=False)
     assert (half.whole, half.fraction) == (0, "1/2")
+
+
+@pytest.mark.parametrize(
+    ("quantity", "unit", "expected"),
+    [
+        # US measures converted exactly by the parser (FIX-26, fixture Budget Bytes).
+        (453.6, "g", DisplayQuantity(450.0, "g", 450)),  # 1 lb
+        (425.25, "g", DisplayQuantity(430.0, "g", 430)),  # 15 oz
+        (226.8, "g", DisplayQuantity(230.0, "g", 230)),  # 8 oz
+        (236.6, "ml", DisplayQuantity(240.0, "ml", 240)),  # 8 fl oz
+        (1360.8, "g", DisplayQuantity(1.35, "kg", 1)),  # 3 lb
+        (480, "ml", DisplayQuantity(480.0, "ml", 480)),  # already readable: unchanged
+        (1.5, "tbsp", DisplayQuantity(1.5, "tbsp", 1, "1/2")),
+        (1.5, "piece", DisplayQuantity(1.5, "piece", 1, "1/2")),  # as written, not "2 (1,5)"
+        (3, None, DisplayQuantity(3.0, "piece", 3)),  # a number alone counts pieces
+    ],
+)
+def test_preview_quantity_is_rounded_like_the_recipe_page(
+    quantity: float, unit: str | None, expected: DisplayQuantity
+) -> None:
+    assert preview_quantity(quantity, unit) == expected
 
 
 @given(

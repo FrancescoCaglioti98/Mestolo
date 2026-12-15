@@ -1,7 +1,9 @@
 """Recipe lines in the editor (T10, PIANO.md §4.1, §4.3): parser preview and corrections.
 
 - ``POST /api/ingredients/parse``: live preview of the recognition of pasted
-  ingredients (sections, quantity, unit, ingredient or "non riconosciuto"); nothing saved;
+  ingredients (sections, quantity, unit, ingredient or "non riconosciuto"); nothing saved.
+  The quantity to show (``display``) is rounded with the steps of the recipe page
+  (FIX-26: "450 g", not "453,6 g"); ``quantity`` stays the exact value that is saved;
 - ``PUT /api/ingredients/aliases?today=``: the user corrects the ingredient of a line; the
   choice becomes an alias on the line's name and every saved line follows at once (the
   meals already cooked keep the old dose, D11).
@@ -20,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.db import SessionDep
 from app.domain.catalog import Ingredient
 from app.domain.ingredient_parser import parse_ingredients
+from app.domain.scaling import DisplayQuantity, preview_quantity
 from app.domain.types import ParsedLine
 from app.services.catalog import get_catalog
 from app.services.recipe_lines import load_aliases
@@ -45,6 +48,20 @@ class IngredientRef(BaseModel):
         return cls(id=ingredient.id, name_it=ingredient.name_it, name_en=ingredient.name_en)
 
 
+class DisplayQuantityOut(BaseModel):
+    """``DisplayQuantity`` of ``app.domain.scaling`` (docs/API.md, "Quantità")."""
+
+    amount: float
+    unit: str
+    whole: int
+    fraction: str | None
+    exact: float | None
+
+    @classmethod
+    def of(cls, display: DisplayQuantity) -> DisplayQuantityOut:
+        return cls.model_validate(display, from_attributes=True)
+
+
 class ParsedLineOut(BaseModel):
     group: str
     raw_text: str
@@ -54,9 +71,16 @@ class ParsedLineOut(BaseModel):
     ingredient: IngredientRef | None
     note: str
     optional: bool
+    display: DisplayQuantityOut | None
 
     @classmethod
     def of(cls, line: ParsedLine, ingredient: Ingredient | None) -> ParsedLineOut:
+        # ``display``: rounded like the recipe page (FIX-26); ``quantity`` stays exact.
+        display = (
+            None
+            if line.quantity is None
+            else DisplayQuantityOut.of(preview_quantity(line.quantity, line.unit))
+        )
         return cls(
             group=line.group,
             raw_text=line.raw_text,
@@ -66,6 +90,7 @@ class ParsedLineOut(BaseModel):
             ingredient=None if ingredient is None else IngredientRef.of(ingredient),
             note=line.note,
             optional=line.optional,
+            display=display,
         )
 
 
