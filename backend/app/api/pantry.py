@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, 
 
 from app.api.recipes import Today
 from app.db import SessionDep
-from app.domain.scaling import round_quantity
+from app.domain.pantry import shown_estimate
 from app.services import pantry as service
 from app.services.catalog import get_catalog
 from app.services.pantry import PantryError, ProductView, Quantity
@@ -52,6 +52,8 @@ class DisplayOut(BaseModel):
     whole: int
     fraction: str | None
     exact: float | None
+    #: The estimate is less than ``amount`` (the first step): "meno di ½".
+    below: bool
 
 
 class PackageOut(BaseModel):
@@ -86,13 +88,14 @@ class PantryItemOut(BaseModel):
         row, state, ingredient = view.row, view.state, view.ingredient
         shown = None
         if state.amount is not None:
-            display = round_quantity(state.amount, row.unit)
+            display = shown_estimate(state.amount, row.unit)
             shown = DisplayOut(
                 amount=display.amount,
                 unit=display.unit,
                 whole=display.whole,
                 fraction=display.fraction,
                 exact=display.exact,
+                below=display.below,
             )
         package = None
         if ingredient is not None and ingredient.usual_package is not None:

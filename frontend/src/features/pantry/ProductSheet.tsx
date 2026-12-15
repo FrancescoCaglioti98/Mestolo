@@ -3,9 +3,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Chip, ChipButton, Input, Sheet, useToast } from '../../components/ui';
-import { formatQuantity } from '../../lib/quantity';
 import { usePantryEvent, usePatchProduct } from './api';
-import { parseAmount, productName, productUnits, saveErrorMessage, stateChip } from './format';
+import { parseAmount, productName, productUnits, saveErrorMessage, shownEstimate, stateChip } from './format';
 import { QuantityField, type QuantityValue } from './QuantityField';
 import type { PantryAnswer, PantryItem, ProductPatch } from './types';
 
@@ -65,7 +64,7 @@ export function ProductSheet({ item, onClose }: { item: PantryItem; onClose: () 
       description={
         <span className="flex flex-wrap items-center gap-2">
           <Chip tone={chip.tone}>{t(`state.${chip.key}`)}</Chip>
-          {item.shown && <span>{t('about', { quantity: formatQuantity(t, item.shown, i18n.language) })}</span>}
+          {item.shown && <span>{shownEstimate(t, item.shown, i18n.language)}</span>}
         </span>
       }
     >

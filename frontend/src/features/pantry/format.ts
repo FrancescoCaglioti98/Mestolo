@@ -2,15 +2,27 @@
  * Display helpers of the pantry (pure, no React). The estimate is computed by the server
  * (`app/domain/pantry.py`): here we only choose words, chips and units to show.
  */
+import type { TFunction } from 'i18next';
+
 import type { ChipTone } from '../../components/ui';
 import { ApiError } from '../../lib/api';
+import { formatQuantity } from '../../lib/quantity';
 import { parseDay } from '../../lib/today';
-import type { CatalogEntry, PantryItem, ProductUnit, QuantityUnit } from './types';
+import type { CatalogEntry, PantryItem, ProductUnit, QuantityUnit, ShownEstimate } from './types';
 
 /** The name of a product in the UI language, with a capital letter (text products are lowercase). */
 export function productName(item: { name_it: string; name_en: string }, language: string): string {
   const name = language.startsWith('en') ? item.name_en : item.name_it;
   return name.charAt(0).toLocaleUpperCase(language) + name.slice(1);
+}
+
+/**
+ * The estimate in words: "circa 130 g", or "meno di ½" when it is below the first step.
+ * The server already rounded it down (never more than the estimate, FIX-20): no rounding here.
+ */
+export function shownEstimate(t: TFunction, shown: ShownEstimate, language: string): string {
+  const quantity = formatQuantity(t, shown, language);
+  return t(shown.below ? 'pantry:below' : 'pantry:about', { quantity });
 }
 
 /** Key of `pantry:state.*` and tone of the state chip of a product. */
