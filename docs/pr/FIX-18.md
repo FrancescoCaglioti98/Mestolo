@@ -23,7 +23,7 @@ Nessuno.
 
 ## Come testare (comandi ed esito)
 - `cd backend && uv run pytest -q tests/test_ingredient_parser.py tests/test_ingredient_parser_fixture.py tests/test_catalog_data.py tests/test_catalog_validation.py tests/test_recipe_lines_reparse.py` → 281 passed.
-- `make lint test` dopo `git merge main` → vedi sotto (esito reale nella risposta all'orchestratore e nella riga di `docs/STATO.md`).
+- `make lint test` dopo `git merge main` (`05cde30` e poi `980577b`, FIX-20): verde — ruff "All checks passed!", mypy senza problemi (173 + 21 file), eslint/tsc ok, pytest **1639 passed**, Vitest **285 passed** (45 file).
 - **Controprova**: con `ingredient_parser.py` e `ingredients.yaml` di `main` falliscono i 2 casi "pasta brisé"/"pasta brisè" del test parametrico, il test dello spareggio e il test API (`'brisee_pastry' in {'pasta', 'ricotta', 'spinach'}`; togliendo le prime asserzioni, anche la dispensa: pasta `(1000.0, 'low')` invece di `(1000, 'high')`, perché "1 rotolo" di pasta abbassava la fiducia). Con il solo sinonimo nel catalogo fallisce ancora il test dello spareggio.
 
 ## Cosa NON ho verificato
