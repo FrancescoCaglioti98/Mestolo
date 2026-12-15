@@ -20,7 +20,9 @@ import { expect, test } from './support/test';
 import { toast } from './support/toast';
 
 const TITLE = 'Lasagne alla bolognese';
+const BB_TITLE = 'One Pot Chili Mac';
 const GZ_PAGE = `${FIXTURE_URL}/import-gz-lasagne.html`;
+const BB_PAGE = `${FIXTURE_URL}/import-budgetbytes-chili-mac.html`;
 const NO_RECIPE_PAGE = `${FIXTURE_URL}/import-no-recipe.html`;
 
 /** The client's local date, as the app sends it (`?today=`). */
@@ -32,11 +34,13 @@ function today(): string {
 
 /** Delete the recipes of this spec left by an earlier test (the database is shared). */
 async function removeOwnRecipes(request: APIRequestContext): Promise<void> {
-  const response = await request.get(`/api/recipes?today=${today()}&q=${encodeURIComponent(TITLE)}`);
-  expect(response.status()).toBe(200);
-  const { items } = (await response.json()) as { items: { id: number; title: string }[] };
-  for (const item of items.filter((recipe) => recipe.title === TITLE)) {
-    expect((await request.delete(`/api/recipes/${item.id}?today=${today()}`)).status()).toBe(204);
+  for (const title of [TITLE, BB_TITLE]) {
+    const response = await request.get(`/api/recipes?today=${today()}&q=${encodeURIComponent(title)}`);
+    expect(response.status()).toBe(200);
+    const { items } = (await response.json()) as { items: { id: number; title: string }[] };
+    for (const item of items.filter((recipe) => recipe.title === title)) {
+      expect((await request.delete(`/api/recipes/${item.id}?today=${today()}`)).status()).toBe(204);
+    }
   }
 }
 
@@ -134,5 +138,28 @@ test.describe('import da link', () => {
     await captureScreenshot('recipe-import-failed');
     await page.getByRole('button', { name: t('recipeImport:restart') }).click();
     await expect(page.getByLabel(t('recipeImport:url.label'), { exact: true })).toBeVisible();
+  });
+
+  test('una ricetta americana in tazze e lattine mostra unità leggibili (FIX-22)', async ({ page }) => {
+    await openApp(page, '/');
+    await navigateByLink(page, page.getByRole('link', { name: t('common:nav.recipes'), exact: true }), '/recipes');
+    await navigateByLink(page, importLink(page), '/recipes/import');
+    await readLink(page, BB_PAGE);
+    await expect(page.getByLabel(t('recipes:editor.title'), { exact: true })).toHaveValue(BB_TITLE);
+
+    // The preview of the parser: a cup of cheddar is "1 tazza", the can is its weight.
+    const preview = page.getByRole('region', { name: t('recipes:editor.preview') });
+    const row = (text: string) => preview.getByRole('listitem').filter({ hasText: text });
+    await expect(row('1 cup shredded cheddar')).toContainText('1 tazza');
+    await expect(row('1 15oz. can diced tomatoes')).toContainText('425,25 g');
+    await expect(row('2 cups beef broth')).toContainText('480 ml');
+    await chooseCategoryAndSave(page);
+
+    // The recipe for 3 (it is for 6): half a cup of cheddar, never millilitres.
+    for (let i = 0; i < 3; i += 1) {
+      await page.getByRole('button', { name: t('common:servings.decrease') }).click();
+    }
+    const cheddar = page.getByRole('listitem').filter({ hasText: 'shredded cheddar' });
+    await expect(cheddar).toHaveText('½ tazza shredded cheddar');
   });
 });

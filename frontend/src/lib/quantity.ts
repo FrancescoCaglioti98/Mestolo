@@ -29,7 +29,8 @@ export interface IndicativeQuantity {
 
 /** Units the client knows how to name (`quantity:units.*`). */
 export const UNITS = [
-  'g', 'kg', 'ml', 'l', 'tbsp', 'tsp', 'pinch', 'clove', 'bunch', 'stalk', 'head', 'pack', 'piece',
+  'g', 'kg', 'ml', 'l', 'tbsp', 'tsp', 'cup', 'pinch', 'clove', 'bunch', 'stalk', 'head', 'pack',
+  'can', 'jar', 'piece',
 ] as const;
 
 const GLYPHS: Record<string, string> = { '1/4': '¼', '1/2': '½', '3/4': '¾' };

@@ -13,7 +13,7 @@ is built at every read.
    here but never counted in the need (§4.6, "Fabbisogno").
 2. ``aggregate``: one ``NeedEntry`` per ingredient (or per unrecognized text) with the
    **exact** totals, normalized towards the catalog's ``default_unit`` (the product
-   unit, also the unit of the pantry): g; ml and spoons through the density; pieces
+   unit, also the unit of the pantry): g; ml, spoons and cups through the density; pieces
    (cloves, stalks) through ``piece_weight_g``; the purchase unit through
    ``purchase_unit_g``. What cannot be converted stays a **separate amount** of the
    same entry: nothing is guessed. "q.b." lines and pinches add no quantity
@@ -55,6 +55,7 @@ from app.domain.pantry import (
 )
 from app.domain.recipes import MealRecord, is_done
 from app.domain.scaling import (
+    CUP_ML,
     EPSILON,
     MASS_VOLUME_UNITS,
     DisplayQuantity,
@@ -69,8 +70,8 @@ from app.domain.types import IngredientId, ParsedLine, SlotId
 
 #: Millilitres in a spoon (Lezioni §6.2).
 SPOON_ML: Mapping[str, float] = {"tbsp": 15.0, "tsp": 5.0}
-#: Volume units and their millilitres.
-VOLUME_ML: Mapping[str, float] = {"ml": 1.0, **SPOON_ML}
+#: Volume units and their millilitres (a cup: ``scaling.CUP_ML``, FIX-22).
+VOLUME_ML: Mapping[str, float] = {"ml": 1.0, **SPOON_ML, "cup": CUP_ML}
 #: Units that count one catalog piece: a clove of garlic and a stalk of celery are the
 #: ``piece`` of their entries (``piece_weight_g`` 5 and 40, decision T06).
 PIECE_UNITS: frozenset[str] = frozenset({"piece", "clove", "stalk"})
@@ -235,7 +236,7 @@ def round_up_total(value: float, unit: str | None) -> float:
     """
     if value <= EPSILON:
         return 0.0
-    if unit is not None and (unit in MASS_VOLUME_UNITS or unit in SPOON_ML):
+    if unit is not None and (unit in MASS_VOLUME_UNITS or unit in VOLUME_ML):
         rounded = round_quantity(value, unit, Rounding.UP)
         return rounded.amount * 1000 if rounded.unit in ("kg", "l") else rounded.amount
     return float(max(1, math.ceil(value - EPSILON)))
@@ -246,7 +247,7 @@ def display_total(quantity: float, unit: str | None) -> DisplayQuantity:
     unit = _unit(unit)
     if quantity <= EPSILON:
         return DisplayQuantity(0.0, unit, 0)
-    if unit in MASS_VOLUME_UNITS or unit in SPOON_ML:
+    if unit in MASS_VOLUME_UNITS or unit in VOLUME_ML:
         return round_quantity(quantity, unit, Rounding.UP)
     whole = max(1, math.ceil(quantity - EPSILON))
     return DisplayQuantity(float(whole), unit, whole)
@@ -340,15 +341,16 @@ def _normalized(ingredient: Ingredient, lines: Sequence[ShoppingLine]) -> tuple[
     by_unit = _sum_by_unit(rest)
     volumes = {unit: value for unit, value in by_unit.items() if unit in VOLUME_ML}
     if volumes:
-        # Spoons stay spoons ("2 cucchiai", not "30 ml") unless millilitres are written.
+        # Spoons stay spoons ("2 cucchiai", not "30 ml") and cups stay cups ("1 tazza")
+        # unless millilitres are written; never millilitres for a solid (FIX-22).
         if len(volumes) == 1:
             ((unit, value),) = volumes.items()
         else:
-            unit = "ml" if "ml" in volumes else "tbsp"
+            unit = next(u for u in ("ml", "cup", "tbsp", "tsp") if u in volumes)
             value = sum(v * VOLUME_ML[u] for u, v in volumes.items()) / VOLUME_ML[unit]
         by_unit = {u: v for u, v in by_unit.items() if u not in VOLUME_ML}
         by_unit[unit] = value
-    order = {"g": 0, "ml": 1, "tbsp": 1, "tsp": 1}
+    order = {"g": 0, "ml": 1, "cup": 1, "tbsp": 1, "tsp": 1}
     for unit in sorted(by_unit, key=lambda u: (order.get(u, 2), u)):
         out.append(Amount(by_unit[unit], unit))
     return tuple(out)
@@ -483,7 +485,7 @@ def purchase_units(ingredient: Ingredient, amounts: Sequence[Amount]) -> int:
 
 def _plain(amount: Amount) -> IndicativeQuantity:
     """A single amount: "circa" for weights, volumes and spoons, whole units otherwise."""
-    if amount.unit in MASS_VOLUME_UNITS or amount.unit in SPOON_ML:
+    if amount.unit in MASS_VOLUME_UNITS or amount.unit in VOLUME_ML:
         return IndicativeQuantity(QuantityKind.ABOUT, display_total(amount.quantity, amount.unit))
     return IndicativeQuantity(QuantityKind.COUNT, display_total(amount.quantity, amount.unit))
 
