@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-15 · ondata 10 verificata senza FIX: tutti i task di §8 mergiati; collaudo finale in corso
+Ultimo aggiornamento: 2026-12-15 · collaudo finale, giro 1: make ci verde (flow_check 14/14); verificatore finale in Chromium in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -226,3 +226,4 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 - (T60) **Collaudo finale, settimana tipo**: `frontend/e2e/typical-week.spec.ts` (mobile, `@flow`) gira sul backend con Bring! finto (`BRING_APP_URL` = porta E2E + 2) con dati propri (novembre e dicembre 2028, `e2e/support/typical-week.ts`): 12 tocchi senza Bring!, 13 con; il dettaglio per momento è nell'allegato `tocchi` del report di Playwright. In `scripts/flow_check` è il passo 12 (`flow_steps/t60_typical_week.py`, settimana del 2094): nessun passo è più "saltato".
 - (T60) **Collaudo finale, Lighthouse e installabilità**: `MESTOLO_LIGHTHOUSE_PORT=<porta libera> make lighthouse` (build di produzione + `scripts/e2e_server.py`, usa anche porta+2 e +3; rapporti in `.cache/lighthouse/`). Contro un'istanza già avviata (per esempio il container): `MESTOLO_LIGHTHOUSE_URL=http://127.0.0.1:<porta>`, una sola fase ("istanza") con i dati che ha, senza scrivere nulla. L'installabilità vale solo nel Chromium completo in un profilo normale: lo script lo fa da solo.
 - (T60) **Collaudo finale, prestazioni**: `make perf` (circa 30 minuti sul Mac: genera 500 ricette e 52 settimane dalle rotte pubbliche); `make perf PERF_ARGS="--data-dir <cartella>"` conserva i dati e una seconda esecuzione li rimisura in pochi secondi. In `make test` c'è solo la versione piccola (`tests/test_perf_check.py`).
+- (orchestratore, collaudo finale, giro 1, 2026-12-15) Punti 1–2 su `main` (`5b1d945`): `make ci` verde in 264 s (lint; pytest 1601; Vitest 279; E2E 59 + 2 saltati motivati; build dell'immagine `mestolo-collaudo:latest`; flow_check contro il container, progetto Compose `mestolo-collaudo-ci`, porta 18904, volume con nome e senza `.env`: **14 ok, 0 falliti, 0 saltati**). Il container è stato avviato con `docker-compose.yml` + `docker/compose.ci.yml` invece del solo `docker compose up --build`, per non sovrascrivere l'immagine `mestolo:latest` e la cartella `data/` del proprietario. Punto 3: verificatore finale in Chromium con report HTML in `collaudo/`.
