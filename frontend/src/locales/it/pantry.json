@@ -30,6 +30,7 @@
     "ok": "C'è"
   },
   "about": "circa {{quantity}}",
+  "below": "meno di {{quantity}}",
   "expires": "Scade il {{day}}",
   "expired": "Scaduto il {{day}}",
   "sheet": {

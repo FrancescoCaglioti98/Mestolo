@@ -23,7 +23,6 @@ import { setToday } from './support/clock';
 import { t } from './support/i18n';
 import { expectNoReload, navigateByLink, openApp } from './support/navigation';
 import { expect, test } from './support/test';
-import { toast } from './support/toast';
 
 const EGGPLANT_RECIPE = 'E2E T41 Melanzane ripiene';
 const SOUP_RECIPE = 'E2E T41 Zuppa di legumi';
@@ -246,7 +245,6 @@ test.describe('Spesa', () => {
 
     // One tap: bought, with the prefilled quantity (one usual package of 500 g).
     await page.getByRole('button', { name: t('shopping:tick.action', { name: 'Orzo' }) }).click();
-    await expect(toast(page, t('shopping:tick.done', { name: 'Orzo' }))).toBeVisible();
     const inCart = row(cartList(page), 'barley');
     await expect(inCart).toContainText('500 g');
     await goTo(page, 'pantry');

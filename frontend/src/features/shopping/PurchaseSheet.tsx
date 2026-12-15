@@ -37,10 +37,9 @@ export function PurchaseSheet({ item, onClose }: { item: ShoppingItem; onClose: 
     update.mutate(
       { cartId, quantity },
       {
-        onSuccess: () => {
-          onClose();
-          toast({ title: t('purchase.done', { name }), tone: 'success' });
-        },
+        // No success toast: the cart row shows the new quantity at once, and a toast would
+        // cover that row and its "Annulla" (FIX-19).
+        onSuccess: onClose,
         onError: (error) => toast({ title: shoppingErrorText(t, error), tone: 'danger' }),
       },
     );

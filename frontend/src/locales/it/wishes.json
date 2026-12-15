@@ -6,7 +6,9 @@
   "saveError": "Non è stato possibile salvare le voglie.",
   "remove": "Togli {{name}}",
   "tags": {
-    "label": "Tag"
+    "label": "Tag",
+    "more": "Altri ({{count}})",
+    "less": "Meno"
   },
   "words": {
     "label": "Parole",
