@@ -10,7 +10,7 @@ Se `docs/` non esiste ancora, la crea **T01** (`STATO.md`, `DECISIONI.md`, `API.
 
 ## Come scegliere e svolgere un task
 
-1. Prendi **un solo** task di `PIANO.md` §8 ancora aperto in `docs/STATO.md`, non assegnato a un altro agente (senza remoto: nessun branch `task/<ID>-*` già esistente) e con le dipendenze **già mergiate** su `main`. Il branch è la tua prenotazione: crealo subito.
+1. Prendi **un solo** task di `PIANO.md` §8 ancora aperto in `docs/STATO.md`, non assegnato a un altro agente (i branch dei task sono solo locali: nessun branch `task/<ID>-*` già esistente) e con le dipendenze **già mergiate** su `main`. Il branch è la tua prenotazione: crealo subito.
 2. Crea il branch da `main` aggiornato: `git checkout -B task/<ID>-<slug> main`, e controlla con `git log -1` che la base sia l'ultimo `main`.
 3. Lavora solo nello scope del task. Lavoro necessario fuori scope: **non farlo**, annotalo in `docs/STATO.md` alla voce "Da fare scoperti".
 4. **Pezzi di `riuso/`**: se il task ne riprende uno, **copialo** nella posizione giusta e adattalo seguendo `riuso/INDICE.md` (cosa togliere, cosa cambiare). Non importare mai da `riuso/` e non modificarlo: è un archivio di sola lettura.
@@ -78,7 +78,7 @@ Gli agenti girano sul computer personale del proprietario. Quindi:
 - si lavora **solo dentro la cartella del repository** (più le cache di `uv`, `npm` e Playwright); niente installazioni globali, niente modifiche a file di configurazione fuori dal repository;
 - Docker: si toccano solo container, immagini e volumi di Mestolo. **Mai** `docker system prune`, mai fermare o rimuovere altri container (sulla macchina girano altri progetti, sulle porte 8080 e 5173);
 - si fermano solo i processi avviati da sé, per PID;
-- niente `git push` (il repository è solo locale) e niente operazioni distruttive su `main` (`reset --hard`, `push --force`, riscrittura della cronologia): per annullare si usa `git revert`.
+- il remoto `origin` (GitHub, `git@github.com:FrancescoCaglioti98/Mestolo.git`) contiene **solo `main`**: lo aggiorna con un `git push` normale solo l'orchestratore, dopo un merge con i test verdi; i branch `task/*` restano locali e non si pushano mai. Niente operazioni distruttive su `main` (`reset --hard`, `push --force`, riscrittura della cronologia): per annullare si usa `git revert`.
 
 ## Decisioni
 
