@@ -18,11 +18,10 @@ import {
   TabsTrigger,
   useToast,
 } from '../../components/ui';
-import { formatQuantity } from '../../lib/quantity';
 import { localToday } from '../../lib/today';
 import { useCloseProposal, useConfirmStock, usePantry } from './api';
 import { AddProductSheet } from './AddProductSheet';
-import { formatShortDay, isExpired, productName, saveErrorMessage, stateChip } from './format';
+import { formatShortDay, isExpired, productName, saveErrorMessage, shownEstimate, stateChip } from './format';
 import { ProductSheet } from './ProductSheet';
 import { PANTRY_TABS, type PantryData, type PantryItem, type PantryTab } from './types';
 
@@ -63,7 +62,7 @@ function ProductRow({ item, onOpen }: { item: PantryItem; onOpen: () => void }) 
                   <span className="block h-full rounded-full bg-primary" style={{ width: `${item.level * 100}%` }} />
                 </span>
               )}
-              <span>{t('about', { quantity: formatQuantity(t, item.shown, i18n.language) })}</span>
+              <span>{shownEstimate(t, item.shown, i18n.language)}</span>
             </span>
           )}
         </button>

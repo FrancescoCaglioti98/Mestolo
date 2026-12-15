@@ -2,7 +2,8 @@
 
 - Step 8: a day passes → the planned meal counts as done **and the pantry scales**: the
   flour of the tart of step 4 (``t20_plan``, Monday dinner of ``FLOW_WEEK``) goes down
-  by at least the recipe dose (the margin is ≥ 1) and never becomes "finito".
+  by at least the recipe dose (the margin is ≥ 1) and never becomes "finito"; what the
+  page shows ("circa …", ``shown``) is never more than the estimate (FIX-20).
 - Step 9: marking that meal "saltato" restores the estimate; "annulla" lowers it again.
 - Step 11 (pantry part): an expiry date typed by hand makes the product "in scadenza".
 
@@ -70,6 +71,17 @@ def _scaled(ctx: FlowContext, amount: float | None, dose: float, what: str) -> N
     )
 
 
+def _shown_not_more(ctx: FlowContext, item: dict[str, Any], what: str) -> None:
+    """FIX-20: the page shows the estimate rounded down, never above it."""
+    shown = item["shown"]
+    ctx.expect(shown is not None, f"{what}: nessuna quantità mostrata")
+    grams = shown["amount"] * (1000 if shown["unit"] in ("kg", "l") else 1)
+    ctx.expect(
+        grams <= item["amount"] + 1e-6 or (shown["below"] and item["amount"] < grams),
+        f"{what}: mostrati {grams} g, più della stima di {item['amount']} g",
+    )
+
+
 def pantry_scales_after_a_day(ctx: FlowContext) -> None:
     dinner = _monday_dinner(ctx, TUESDAY)
     ctx.expect(dinner["done"] and not dinner["skipped"], "la cena di lunedì non conta come fatta")
@@ -79,6 +91,7 @@ def pantry_scales_after_a_day(ctx: FlowContext) -> None:
     ctx.expect(monday["amount"] == FLOUR_SET, f"lunedì: {monday['amount']} g di farina")
     tuesday = _product(ctx, FLOUR, TUESDAY)
     _scaled(ctx, tuesday["amount"], dose, "martedì")
+    _shown_not_more(ctx, tuesday, "martedì")
     ctx.expect(tuesday["status"] != "finito", "la farina è finita senza una risposta")
 
 

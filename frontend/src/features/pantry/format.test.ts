@@ -9,9 +9,10 @@ import {
   productName,
   productUnits,
   saveErrorMessage,
+  shownEstimate,
   stateChip,
 } from './format';
-import type { CatalogEntry, PantryItem } from './types';
+import type { CatalogEntry, PantryItem, ShownEstimate } from './types';
 
 function item(overrides: Partial<PantryItem> = {}): PantryItem {
   return {
@@ -24,7 +25,7 @@ function item(overrides: Partial<PantryItem> = {}): PantryItem {
     is_stock: false,
     unit: 'g',
     amount: 500,
-    shown: { amount: 500, unit: 'g', whole: 500, fraction: null, exact: null },
+    shown: { amount: 500, unit: 'g', whole: 500, fraction: null, exact: null, below: false },
     level: 0.5,
     confidence: 'high',
     status: 'ok',
@@ -38,6 +39,33 @@ function item(overrides: Partial<PantryItem> = {}): PantryItem {
     ...overrides,
   };
 }
+
+describe('shownEstimate', () => {
+  const shown = (amount: number, unit: string, extra: Partial<ShownEstimate> = {}): ShownEstimate => ({
+    amount,
+    unit,
+    whole: Math.floor(amount),
+    fraction: null,
+    exact: null,
+    below: false,
+    ...extra,
+  });
+
+  it('shows the amount rounded down by the server as it is, never rounding it again (FIX-20)', () => {
+    const it_ = i18n.getFixedT('it');
+    expect(shownEstimate(it_, shown(130, 'g'), 'it')).toBe('circa 130 g'); // estimate 136 g
+    expect(shownEstimate(it_, shown(420, 'ml'), 'it')).toBe('circa 420 ml'); // estimate 425 ml
+    expect(shownEstimate(it_, shown(1.05, 'kg'), 'it')).toBe('circa 1,05 kg');
+    expect(shownEstimate(i18n.getFixedT('en'), shown(1.05, 'kg'), 'en')).toBe('about 1.05 kg');
+  });
+
+  it('says "meno di" for an estimate below the first step, never 0 or "finito"', () => {
+    const half = shown(0.5, 'piece', { whole: 0, fraction: '1/2', below: true });
+    expect(shownEstimate(i18n.getFixedT('it'), half, 'it')).toBe('meno di ½');
+    expect(shownEstimate(i18n.getFixedT('en'), half, 'en')).toBe('less than ½');
+    expect(shownEstimate(i18n.getFixedT('it'), shown(0.1, 'g', { below: true }), 'it')).toBe('meno di 0,1 g');
+  });
+});
 
 describe('stateChip', () => {
   it('says "finito" only for the explicit answer of the server', () => {

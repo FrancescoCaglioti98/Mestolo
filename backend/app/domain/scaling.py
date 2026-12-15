@@ -27,6 +27,10 @@ use this module. Pure functions, no I/O.
 - ``round_quantity(value, unit, Rounding.UP)`` is the same readable rounding but
   **upwards**: it is what the shopping list applies to its totals
   (``app.domain.shopping``).
+- ``round_quantity(value, unit, Rounding.DOWN)`` rounds **downwards**: it is what the
+  pantry shows of its estimate (``app.domain.pantry.shown_estimate``, PIANO.md §4.8 "in
+  doubt less, never more"). A positive value below the first step is not shown as 0
+  (it would look finished): it keeps the first step with ``below`` true ("meno di ½").
 
 Scaling never changes what a recipe contains: the original ``ParsedLine`` is kept
 untouched inside every ``ScaledLine``. The server returns numbers and unit codes,
@@ -128,6 +132,7 @@ def scale_quantity(quantity: float | None, scale_type: ScaleType, factor: float)
 class Rounding(StrEnum):
     NEAREST = "nearest"  # display (recipe page, cooking mode)
     UP = "up"  # shopping list totals (app.domain.shopping)
+    DOWN = "down"  # pantry estimate (app.domain.pantry.shown_estimate)
 
 
 #: Units measured by weight or volume; shown as kg / l from 1000 upwards.
@@ -165,7 +170,9 @@ class DisplayQuantity:
       fraction (``"1/4"``, ``"1/2"``, ``"3/4"``) for spoons and countable units
       (2.5 tbsp → 2 + ``"1/2"`` → "2½"); ``fraction`` is ``None`` otherwise;
     - ``exact``: for a ``piece`` ingredient rounded up to a whole number, the exact
-      value it came from ("2 (1,5)"); ``None`` when nothing was rounded up.
+      value it came from ("2 (1,5)"); ``None`` when nothing was rounded up;
+    - ``below``: only with ``Rounding.DOWN``, the value is positive but less than
+      ``amount``, the first step of the unit ("meno di ½"); false otherwise.
     """
 
     amount: float
@@ -173,6 +180,7 @@ class DisplayQuantity:
     whole: int
     fraction: str | None = None
     exact: float | None = None
+    below: bool = False
 
 
 def _steps_for(unit: str) -> tuple[tuple[float, float], ...]:
@@ -185,7 +193,13 @@ def _steps_for(unit: str) -> tuple[tuple[float, float], ...]:
 
 def _round_to_step(value: float, step: float, rounding: Rounding) -> float:
     ratio = value / step
-    steps = math.ceil(ratio - EPSILON) if rounding is Rounding.UP else math.floor(ratio + 0.5)
+    if rounding is Rounding.UP:
+        steps = math.ceil(ratio - EPSILON)
+    elif rounding is Rounding.DOWN:
+        # Absolute tolerance: float noise never lifts the value by more than EPSILON.
+        steps = math.floor((value + EPSILON) / step)
+    else:
+        steps = math.floor(ratio + 0.5)
     return round(max(steps, 1) * step, 6)  # never 0 for a positive value
 
 
@@ -198,7 +212,9 @@ def _rounded(value: float, unit: str, rounding: Rounding) -> float:
     raise AssertionError("unreachable: the last step has no bound")  # pragma: no cover
 
 
-def _display(amount: float, unit: str, exact: float | None = None) -> DisplayQuantity:
+def _display(
+    amount: float, unit: str, exact: float | None = None, *, below: bool = False
+) -> DisplayQuantity:
     """Split ``amount`` for spoons/countable units; ``kg``/``l`` from 1000 upwards."""
     if unit in LARGE_UNITS and amount >= 1000 - EPSILON:
         large = round(amount / 1000, 6)
@@ -208,21 +224,24 @@ def _display(amount: float, unit: str, exact: float | None = None) -> DisplayQua
     if unit in SPOON_UNITS or unit in COUNT_UNITS:
         rest = round(amount - whole, 6)
         fraction = next((f for v, f in _FRACTIONS.items() if abs(rest - v) <= EPSILON), None)
-    return DisplayQuantity(float(round(amount, 6)), unit, whole, fraction, exact)
+    return DisplayQuantity(float(round(amount, 6)), unit, whole, fraction, exact, below)
 
 
 def round_quantity(
     value: float, unit: str, rounding: Rounding = Rounding.NEAREST
 ) -> DisplayQuantity:
-    """Readable value of ``value`` (in ``unit``), to the nearest step or upwards.
+    """Readable value of ``value`` (in ``unit``), to the nearest step, upwards or downwards.
 
     Steps for g/ml: 0.1 below 1, 0.5 below 10, 1 below 50, 5 below 100, 10 below
     1000, 50 from 1000 (shown in kg/l). Spoons: ¼ below 1, ½ below 10, then 1.
-    Countable units: ½ below 10, then 1. A positive value never becomes 0.
+    Countable units: ½ below 10, then 1. A positive value never becomes 0: downwards,
+    a value below the first step keeps the first step with ``below`` true.
     """
     if value < 0:
         raise ValueError("a quantity cannot be negative")
-    return _display(_rounded(value, unit, rounding), unit)
+    amount = _rounded(value, unit, rounding)
+    below = rounding is Rounding.DOWN and value < amount - EPSILON
+    return _display(amount, unit, below=below)
 
 
 def round_pieces(value: float) -> DisplayQuantity:

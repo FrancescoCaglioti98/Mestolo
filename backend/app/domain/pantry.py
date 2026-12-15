@@ -21,7 +21,8 @@ Output
 Functions
     ``estimate``, ``calibrate``, ``purchase_rhythm``, ``confidence``, ``needs_check``,
     ``prudent_check``, ``is_counted_shortage``, ``counts_as_to_buy``, ``shows_on_card``,
-    ``is_expiring_soon``, ``urgent_questions``, ``rhythm_question_paused``.
+    ``is_expiring_soon``, ``urgent_questions``, ``rhythm_question_paused``,
+    ``shown_estimate``.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -33,6 +34,7 @@ from statistics import median
 from typing import Literal
 
 from app.domain.catalog import UsualPackage
+from app.domain.scaling import DisplayQuantity, Rounding, round_quantity
 
 # --- constants (PIANO.md §4.8 and §0): each one is defined here and only here ------
 
@@ -662,6 +664,17 @@ def estimate(
 
 
 # --- decisions for the list, the cards and the home -------------------------------------
+
+
+def shown_estimate(amount: float, unit: str) -> DisplayQuantity:
+    """What the UI shows of an estimate ("circa 130 g"): never more than ``amount``.
+
+    The readable steps of ``app.domain.scaling`` rounded **down** (FIX-20: 136 g →
+    130 g, 425 ml → 420 ml; the shopping list rounds its totals up instead). A positive
+    estimate below the first step is not shown as 0, which would look finished without
+    an answer (rule 10): it is the first step with ``below`` true ("meno di ½").
+    """
+    return round_quantity(amount, unit, Rounding.DOWN)
 
 
 def is_counted_shortage(state: PantryState, need: float | None) -> bool:

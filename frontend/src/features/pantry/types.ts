@@ -12,6 +12,14 @@ export type QuantityUnit = ProductUnit | 'pack';
 /** Fresh: `in_casa|incerto|finito|sconosciuto`; long-life: `ok|basso|finito|sconosciuto`. */
 export type PantryStatus = 'in_casa' | 'incerto' | 'finito' | 'sconosciuto' | 'ok' | 'basso';
 
+/**
+ * The estimate as the page shows it: rounded **down** by the server (FIX-20, never more
+ * than `amount`); `below` = the estimate is positive but less than this first step.
+ */
+export interface ShownEstimate extends DisplayQuantity {
+  below: boolean;
+}
+
 export interface PantryItem {
   item_key: string;
   ingredient_id: string | null;
@@ -22,7 +30,7 @@ export interface PantryItem {
   is_stock: boolean;
   unit: ProductUnit;
   amount: number | null;
-  shown: DisplayQuantity | null;
+  shown: ShownEstimate | null;
   level: number | null;
   confidence: 'high' | 'medium' | 'low';
   status: PantryStatus;

@@ -243,6 +243,34 @@ def test_round_up_for_the_shopping_totals(
     assert (display.amount, display.unit) == (expected_amount, expected_unit)
 
 
+@pytest.mark.parametrize(
+    ("value", "unit", "expected"),
+    [
+        (136, "g", DisplayQuantity(130.0, "g", 130)),  # final check (FIX-20): not 140
+        (425, "ml", DisplayQuantity(420.0, "ml", 420)),  # final check (FIX-20): not 430
+        (337, "g", DisplayQuantity(330.0, "g", 330)),
+        (1049, "g", DisplayQuantity(1.0, "kg", 1)),
+        (999.9, "ml", DisplayQuantity(990.0, "ml", 990)),
+        (77, "g", DisplayQuantity(75.0, "g", 75)),
+        (4.31, "g", DisplayQuantity(4.0, "g", 4)),
+        (0.29, "g", DisplayQuantity(0.2, "g", 0)),
+        (2.7, "piece", DisplayQuantity(2.5, "piece", 2, "1/2")),
+        (0.9, "tbsp", DisplayQuantity(0.75, "tbsp", 0, "3/4")),
+        (540.0000000000001, "g", DisplayQuantity(540.0, "g", 540)),
+        (539.9999999, "g", DisplayQuantity(540.0, "g", 540)),  # float noise, not 530
+        # Below the first step: the first step, marked "less than", never 0.
+        (0.3, "piece", DisplayQuantity(0.5, "piece", 0, "1/2", below=True)),
+        (0.05, "g", DisplayQuantity(0.1, "g", 0, below=True)),
+        (0.1, "tsp", DisplayQuantity(0.25, "tsp", 0, "1/4", below=True)),
+        (0, "g", DisplayQuantity(0.0, "g", 0)),
+    ],
+)
+def test_round_down_for_the_pantry_estimate(
+    value: float, unit: str, expected: DisplayQuantity
+) -> None:
+    assert round_quantity(value, unit, Rounding.DOWN) == expected
+
+
 def test_round_pieces_and_negative_values() -> None:
     assert round_pieces(1.5) == DisplayQuantity(2.0, "piece", 2, None, 1.5)
     assert round_pieces(0.2) == DisplayQuantity(1.0, "piece", 1, None, 0.2)
@@ -266,11 +294,19 @@ def test_display_quantity_not_scaled_keeps_the_written_value() -> None:
 def test_rounding_properties(value: float, unit: str) -> None:
     nearest = round_quantity(value, unit)
     up = round_quantity(value, unit, Rounding.UP)
+    down = round_quantity(value, unit, Rounding.DOWN)
     scale = 1000 if nearest.unit in {"kg", "l"} else 1
     scale_up = 1000 if up.unit in {"kg", "l"} else 1
+    scale_down = 1000 if down.unit in {"kg", "l"} else 1
     # Never 0 for a positive value; rounding up never goes below the exact value.
-    assert nearest.amount > 0
+    assert nearest.amount > 0 and down.amount > 0
     assert up.amount * scale_up >= value - 1e-6
+    # Rounding down never goes above it, unless it says "less than" the first step.
+    if down.below:
+        assert value < down.amount * scale_down and down.amount * scale_down <= 0.5
+    else:
+        assert down.amount * scale_down <= value + 1e-6
+    assert not (nearest.below or up.below)
     # The readable value stays close: within 25%, or the smallest step of the unit.
     smallest = {"g": 0.1, "ml": 0.1, "tbsp": 0.25, "tsp": 0.25}.get(unit, 0.5)
     assert abs(nearest.amount * scale - value) <= max(0.25 * value, smallest) + 1e-6
