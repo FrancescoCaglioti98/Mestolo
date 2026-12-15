@@ -167,6 +167,32 @@ def test_today_is_required(client: TestClient) -> None:
     assert client.get("/api/shopping").status_code == 422
 
 
+def test_a_brise_pastry_line_asks_for_the_pastry_not_for_dry_pasta(client: TestClient) -> None:
+    # FIX-18: "pasta brisé" (one "e") was read as "pasta": dry pasta on the list and
+    # the stock of pasta lowered by a meal that does not use it. Real catalog.
+    recipe = create_recipe(
+        client,
+        title="Torta salata agli spinaci",
+        servings=4,
+        ingredients_text="1 rotolo di pasta brisé\n250 g di ricotta\n300 g di spinaci",
+    )
+    line = next(i for i in recipe["ingredients"] if i["raw_text"] == "1 rotolo di pasta brisé")
+    assert line["ingredient_id"] == "brisee_pastry"
+    response = client.post(
+        f"/api/pantry/products?today={MON}",
+        json={"ingredient_id": "pasta", "quantity": {"amount": 1000, "unit": "g"}},
+    )
+    assert response.status_code == 201, response.text
+    plan(client, recipe["id"], MON, servings=4)
+
+    data = shopping(client)
+    assert "brisee_pastry" in every_key(data)
+    assert "pasta" not in every_key(data)
+    # Monday's dinner is done on Tuesday: the pasta is untouched.
+    pasta = pantry_item(client, "pasta", TUE)
+    assert (pasta["amount"], pasta["confidence"]) == (1000, "high")
+
+
 # --- "Controlla prima di uscire" ---------------------------------------------------------
 
 
