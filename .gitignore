@@ -48,3 +48,6 @@ playwright/.cache/
 
 # Report HTML del collaudo finale (screenshot incorporati): restano sul disco, non in git
 /collaudo/
+
+# Descrizioni di consegna dei task (docs/pr/<ID>.md): restano sul disco, non in git
+/docs/pr/

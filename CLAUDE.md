@@ -78,7 +78,7 @@ Gli agenti girano sul computer personale del proprietario. Quindi:
 - si lavora **solo dentro la cartella del repository** (più le cache di `uv`, `npm` e Playwright); niente installazioni globali, niente modifiche a file di configurazione fuori dal repository;
 - Docker: si toccano solo container, immagini e volumi di Mestolo. **Mai** `docker system prune`, mai fermare o rimuovere altri container (sulla macchina girano altri progetti, sulle porte 8080 e 5173);
 - si fermano solo i processi avviati da sé, per PID;
-- il remoto `origin` (GitHub, `git@github.com:FrancescoCaglioti98/Mestolo.git`) contiene **solo `main`**: lo aggiorna con un `git push` normale solo l'orchestratore, dopo un merge con i test verdi; i branch `task/*` restano locali e non si pushano mai. Niente operazioni distruttive su `main` (`reset --hard`, `push --force`, riscrittura della cronologia): per annullare si usa `git revert`.
+- il remoto `origin` (GitHub, `git@github.com:FrancescoCaglioti98/Mestolo.git`) contiene **solo `main`**: lo aggiorna con un `git push` normale solo l'orchestratore, dopo un merge con i test verdi; i branch `task/*` restano locali e non si pushano mai, e `docs/pr/` è ignorata da git (le consegne restano solo sul disco). Niente operazioni distruttive su `main` (`reset --hard`, `push --force`, riscrittura della cronologia): per annullare si usa `git revert`.
 
 ## Decisioni
 
