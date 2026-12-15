@@ -15,7 +15,7 @@
  * Pure module (no Playwright, no Node APIs): it is unit-tested with Vitest.
  */
 
-import { VARIANTS, variantNames, variantWeeks } from './typical-week';
+import { TYPICAL_WEEK_MONDAYS } from './typical-week';
 
 export interface SpecData {
   /** Mondays (`YYYY-MM-DD`) of the weeks the spec plans, shops or cooks in. */
@@ -167,13 +167,10 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
   // Its recipes, guests and products live only in that database, so they are not names here
   // (some, like "Lasagne alla bolognese", are also names of other specs on the shared one).
   'demo.spec.ts': { weeks: ['2028-07-03', '2028-07-10'], names: [] },
-  // T60: the typical week of §5.3 (step 12), without and with Bring!, on the server with the
-  // fake Bring! account: the Sunday's week and the planned one of each variant, its recipes
-  // and its products (`typical-week.ts`; the two variants never share a product).
-  'typical-week.spec.ts': {
-    weeks: VARIANTS.flatMap(variantWeeks),
-    names: VARIANTS.flatMap(variantNames),
-  },
+  // T60, FIX-17: the typical week of §5.3 (step 12) runs on its own server (fake Bring!,
+  // its own database, the demo data): its recipes and products live only there, so they
+  // are not names here; its weeks are the warm-up and the counted ones (`typical-week.ts`).
+  'typical-week.spec.ts': { weeks: [...TYPICAL_WEEK_MONDAYS], names: [] },
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;

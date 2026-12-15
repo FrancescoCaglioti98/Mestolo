@@ -633,6 +633,18 @@ def test_an_unconvertible_part_of_the_need_makes_enough_uncertain() -> None:
     assert sections(build(only_grams, [plenty])) == {}
 
 
+def test_have_on_an_unconvertible_need_removes_the_item_until_a_use() -> None:
+    """FIX-17: "ce l'ho" answers for the whole need, also the part in spoons (§4.7: the
+    answer takes the item out of "Controlla"); a meal that uses it brings the doubt back."""
+    meals = [meal(FRI, "sugo", ("1 cucchiaio di concentrato", 1, "tbsp", "tomato_paste"))]
+    bought = [ev("purchase", MON - timedelta(days=1), 200)]
+    assert sections(build(meals, [state("tomato_paste", *bought)])) == {"tomato_paste": "check"}
+    have = [*bought, Event("have", WED, None, "check")]
+    assert sections(build(meals, [state("tomato_paste", *have)])) == {}
+    used = state("tomato_paste", *have, uses=[Use(WED, None)], today=THU)
+    assert sections(build(meals, [used], today=THU)) == {"tomato_paste": "check"}
+
+
 # --- stock products (always in the list when running low or finished) -----------------
 
 

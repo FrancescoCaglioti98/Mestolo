@@ -18,7 +18,10 @@ Standard library only. It:
 5. a third backend for the demo data (T53) on ``127.0.0.1:$MESTOLO_E2E_DEMO_PORT`` (default
    ``MESTOLO_E2E_PORT + 3``) with its own empty data folder: "Carica dati di esempio" is
    shown only with an empty recipe book, which the shared database never has;
-6. on SIGTERM/SIGINT (or if uvicorn exits) stops them and removes the data folders.
+6. a fourth backend for the typical week (T60, FIX-17) on ``127.0.0.1:$MESTOLO_E2E_WEEK_PORT``
+   (default ``MESTOLO_E2E_PORT + 4``) with its own empty data folder and the fake Bring!
+   account: the demo data, then weeks of real use, with nobody else's products;
+7. on SIGTERM/SIGINT (or if uvicorn exits) stops them and removes the data folders.
 """
 
 from __future__ import annotations
@@ -144,9 +147,11 @@ def main(argv: list[str]) -> int:
     fixture_port = _port("MESTOLO_E2E_FIXTURE_PORT", DEFAULT_FIXTURE_PORT)
     bring_port = _port("MESTOLO_E2E_BRING_PORT", str(int(port) + 2))
     demo_port = _port("MESTOLO_E2E_DEMO_PORT", str(int(port) + 3))
+    week_port = _port("MESTOLO_E2E_WEEK_PORT", str(int(port) + 4))
     data_dir = Path(os.environ.get("MESTOLO_E2E_DATA_DIR") or DEFAULT_DATA_DIR).resolve()
     bring_data_dir = data_dir.with_name(data_dir.name + "-bring")
     demo_data_dir = data_dir.with_name(data_dir.name + "-demo")
+    week_data_dir = data_dir.with_name(data_dir.name + "-week")
 
     if "--no-build" not in argv:
         print("[e2e] building the SPA (npm run build)", flush=True)
@@ -157,7 +162,9 @@ def main(argv: list[str]) -> int:
     prepare_data_dir(data_dir)
     prepare_data_dir(bring_data_dir)
     prepare_data_dir(demo_data_dir)
-    print(f"[e2e] data dirs {data_dir}, {bring_data_dir}, {demo_data_dir} (recreated)", flush=True)
+    prepare_data_dir(week_data_dir)
+    dirs = ", ".join(str(d) for d in (data_dir, bring_data_dir, demo_data_dir, week_data_dir))
+    print(f"[e2e] data dirs {dirs} (recreated)", flush=True)
 
     def backend_cmd(on_port: str) -> list[str]:
         cmd = ["uv", "run", "--locked", "uvicorn", "app.main:app", "--host", "127.0.0.1"]
@@ -175,15 +182,24 @@ def main(argv: list[str]) -> int:
     demo_env = backend_env(
         dict(os.environ), data_dir=demo_data_dir, static_dir=DIST, fixture_port=fixture_port
     )
+    week_env = {
+        **backend_env(
+            dict(os.environ), data_dir=week_data_dir, static_dir=DIST, fixture_port=fixture_port
+        ),
+        **FAKE_BRING_ENVIRONMENT,
+    }
     print(f"[e2e] Bring! (fake) backend on http://127.0.0.1:{bring_port}", flush=True)
     print(f"[e2e] demo-data backend on http://127.0.0.1:{demo_port}", flush=True)
+    print(f"[e2e] typical-week backend on http://127.0.0.1:{week_port}", flush=True)
     servers = {
         "bring backend": _start(backend_cmd(bring_port), BACKEND, bring_env),
         "demo backend": _start(backend_cmd(demo_port), BACKEND, demo_env),
+        "week backend": _start(backend_cmd(week_port), BACKEND, week_env),
     }
     try:
         _wait_for_health(bring_port, servers["bring backend"])
         _wait_for_health(demo_port, servers["demo backend"])
+        _wait_for_health(week_port, servers["week backend"])
     except SystemExit:
         _stop(list(servers.values()))
         raise
@@ -211,6 +227,7 @@ def main(argv: list[str]) -> int:
         shutil.rmtree(data_dir, ignore_errors=True)
         shutil.rmtree(bring_data_dir, ignore_errors=True)
         shutil.rmtree(demo_data_dir, ignore_errors=True)
+        shutil.rmtree(week_data_dir, ignore_errors=True)
     return code
 
 

@@ -45,7 +45,14 @@ from typing import Literal, Protocol
 
 from app.domain.catalog import Ingredient, normalize
 from app.domain.ingredient_parser import strip_to_taste
-from app.domain.pantry import MEDIUM_DAYS, CheckDecision, Kind, PantryState, needs_check
+from app.domain.pantry import (
+    MEDIUM_DAYS,
+    CheckDecision,
+    Kind,
+    PantryState,
+    Reason,
+    needs_check,
+)
 from app.domain.recipes import MealRecord, is_done
 from app.domain.scaling import (
     EPSILON,
@@ -857,7 +864,8 @@ def decide(
     - otherwise ``pantry.needs_check`` with the need in the product unit (``None`` for
       "q.b." lines: they enter only according to the pantry state). When part of the
       need cannot be converted and the pantry has a quantity, "enough" is not certain:
-      ``check``.
+      ``check``, unless "ce l'ho" / "Abbastanza" was answered and no meal used it since
+      (``answered_present``: the answer covers the whole need, FIX-17).
     """
     if ingredient is None and (state is None or UNRECOGNIZED_RULE == "always_buy"):
         return "buy"
@@ -866,11 +874,23 @@ def decide(
         return UNSEEN_RULE[kind]
     assert state is not None
     decision = needs_check(state, _product_need(entry, ingredient))
-    if decision == "none" and state.amount is not None and _unconverted(entry, ingredient):
-        return "check"
+    unconverted = _unconverted(entry, ingredient)
+    if decision == "none" and state.amount is not None and unconverted:
+        return "none" if answered_present(state) else "check"
     if decision == "none" and ingredient is None and used_up:
         return "buy" if UNRECOGNIZED_RULE == "until_used_buy" else "check"
     return decision
+
+
+def answered_present(state: PantryState) -> bool:
+    """ "Ce l'ho" / "Abbastanza" is the pantry's last alignment and no use came after it
+    (the amount is still the one the answer fixed, no use of unknown quantity)."""
+    return (
+        bool(state.reasons)
+        and state.reasons[0] in (Reason.ANSWERED_HAVE, Reason.ANSWERED_ENOUGH)
+        and state.amount == state.reference_amount
+        and Reason.UNKNOWN_USE not in state.reasons
+    )
 
 
 def _kind(ingredient: Ingredient | None) -> Kind:

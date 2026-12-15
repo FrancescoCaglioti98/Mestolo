@@ -30,6 +30,13 @@ export const BRING_E2E_PORT = portFromEnv('MESTOLO_E2E_BRING_PORT', E2E_PORT + 2
  */
 export const DEMO_E2E_PORT = portFromEnv('MESTOLO_E2E_DEMO_PORT', E2E_PORT + 3);
 
+/**
+ * Fourth app server, with the fake Bring! account and its own empty database: the typical
+ * week (T60, FIX-17) loads the demo data and lives weeks of real use there, with no product
+ * of the other specs. Default `MESTOLO_E2E_PORT + 4` (inside the port blocks).
+ */
+export const WEEK_E2E_PORT = portFromEnv('MESTOLO_E2E_WEEK_PORT', E2E_PORT + 4);
+
 /** The app under test: the backend serving the compiled SPA and `/api`. */
 export const APP_URL = `http://127.0.0.1:${E2E_PORT}`;
 /** Static server of the hand-written fixture pages (`backend/tests/fixtures/pages/`). */
@@ -38,10 +45,12 @@ export const FIXTURE_URL = `http://127.0.0.1:${FIXTURE_PORT}`;
 export const BRING_APP_URL = `http://127.0.0.1:${BRING_E2E_PORT}`;
 /** The app with an empty recipe book, for the demo data (`e2e/demo.spec.ts`). */
 export const DEMO_APP_URL = `http://127.0.0.1:${DEMO_E2E_PORT}`;
+/** The app of the typical week (`e2e/typical-week.spec.ts`). */
+export const WEEK_APP_URL = `http://127.0.0.1:${WEEK_E2E_PORT}`;
 
 /** Origins the browser may reach; every other request is aborted (see `test.ts`). */
 export const ALLOWED_ORIGINS: ReadonlySet<string> = new Set(
-  [E2E_PORT, FIXTURE_PORT, BRING_E2E_PORT, DEMO_E2E_PORT].flatMap((port) => [
+  [E2E_PORT, FIXTURE_PORT, BRING_E2E_PORT, DEMO_E2E_PORT, WEEK_E2E_PORT].flatMap((port) => [
     `http://127.0.0.1:${port}`,
     `http://localhost:${port}`,
     `ws://127.0.0.1:${port}`,

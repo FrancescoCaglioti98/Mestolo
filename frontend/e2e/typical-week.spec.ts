@@ -1,123 +1,84 @@
 /**
- * The typical week (PIANO.md §5.3) — step 12 of the acceptance test (§6), T60.
+ * The typical week (PIANO.md §5.3) — step 12 of the acceptance test (§6), T60 and FIX-17.
  *
  * 14 meals, one shop, no guests, a recipe book already filled, a pantry already started.
- * The whole week is walked in the browser (phone viewport, client-side navigation only,
- * the browser clock moves the days) and the `taps` fixture counts every tap and typing
+ * Nothing is built to give a number of items: on its own backend (fake Bring! account,
+ * empty database) the spec loads the demo data on the Monday of a warm-up week, plans it
+ * with Proponimi and shops with "Ho fatto la spesa" through the API (the premise of §5.3,
+ * not counted); the meals are counted in silence and the cards ignored. Then two real weeks
+ * follow, one after the other, walked in the browser (phone viewport, client-side navigation
+ * only, the browser clock moves the days): the `taps` fixture counts every tap and typing
  * asked by Mestolo; opening the app and the navigation entries are not counted (§5.3; the
  * "next week" arrow of the plan is a link, i.e. navigation). The test fails above 15.
  *
  *   Domenica, pianificazione   Proponimi 1 + "cambia" su due proposte 2 + Accetta tutto 1
- *   Prima della spesa          Controlla prima di uscire: 5 voci, un tocco ciascuna
+ *   Prima della spesa          Controlla prima di uscire: **every** item, one tap each
  *   (con Bring!)               Invia a Bring! 1
  *   Ho fatto la spesa          apri 1 + togli una voce non trovata 1 + Conferma 1
  *   Durante la settimana       card in home, domande: 0 obbligatori (si ignorano)
- *   Totale                     12 (13 con Bring!)
  *
- * Both variants run on the server with the fake Bring! account (its own database): the
- * stocks and manual items of the specs on the main server would otherwise change the
- * list. The setup through the API is the premise of §5.3 (recipes, pantry), not counted.
- * Data in `support/typical-week.ts` (November and December 2028).
+ * "Controlla" stays short because what the counted meals used up is to buy (D16, D17):
+ * with rules 10-11 of §4.8 to the letter it had about 28 items in such a week (FIX-17).
+ * Data in `support/typical-week.ts` (October and November 2028).
  */
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, APIResponse, Page } from '@playwright/test';
 
 import { advanceDays, setToday } from './support/clock';
 import { addDays } from './support/data-registry';
-import { BRING_APP_URL } from './support/env';
+import { WEEK_APP_URL } from './support/env';
 import { t } from './support/i18n';
 import { openApp } from './support/navigation';
+import { WEEK_TAP_BUDGET } from './support/tap-log';
 import type { TapCounter } from './support/taps';
 import { expect, test } from './support/test';
 import { toast } from './support/toast';
-import { VARIANTS, WITH_BRING, WITHOUT_BRING, type WeekVariant } from './support/typical-week';
+import { COUNTED_WEEKS, WARM_UP_MONDAY, type CountedWeek } from './support/typical-week';
 
-test.use({ baseURL: BRING_APP_URL });
+test.use({ baseURL: WEEK_APP_URL });
 
-const DEFAULT_SETTINGS = { household_size: 1, language: 'it', bring_list: null };
-/** Expected totals of §5.3. */
-const EXPECTED = { withoutBring: 12, withBring: 13 };
+const SETTINGS = { household_size: 1, language: 'it', bring_list: null };
+/** Taps of §5.3 besides "Controlla": Proponimi, 2 "cambia", Accetta tutto, 3 in the sheet. */
+const FIXED_TAPS = 7;
 
-interface ApiSlot {
-  id: number;
-  date: string;
-  meal: 'lunch' | 'dinner';
-  kind: string;
-  draft: unknown;
-  people: number;
-  guest_names: string[];
+interface ListItem {
+  key: string;
+}
+interface ShoppingList {
+  check: ListItem[];
+  aisles: { items: ListItem[] }[];
 }
 
-async function weekSlots(request: APIRequestContext, monday: string, today: string): Promise<ApiSlot[]> {
-  const response = await request.get(`/api/plan?today=${today}&week=${monday}`);
-  expect(response.status()).toBe(200);
-  return ((await response.json()) as { slots: ApiSlot[] }).slots;
+async function ok<T>(response: Promise<APIResponse>, status = 200): Promise<T> {
+  const answer = await response;
+  expect(answer.status(), await answer.text()).toBe(status);
+  return (await answer.json()) as T;
 }
 
-/** Recipes of both variants are deleted before each test: only the variant's own remain. */
-async function removeOwnRecipes(request: APIRequestContext, today: string): Promise<void> {
-  const response = await request.get(`/api/recipes?today=${today}&q=${encodeURIComponent('E2E T60')}`);
-  const { items } = (await response.json()) as { items: { id: number; title: string }[] };
-  const own = new Set(VARIANTS.flatMap((variant) => variant.recipes.map((recipe) => recipe.title)));
-  for (const item of items.filter((recipe) => own.has(recipe.title))) {
-    expect((await request.delete(`/api/recipes/${item.id}?today=${today}`)).status()).toBe(204);
-  }
-}
-
-/** The planned week starts empty (no drafts, the household's default people). */
-async function resetWeek(request: APIRequestContext, variant: WeekVariant): Promise<void> {
-  const settings = (await (await request.get('/api/settings')).json()) as { household_size: number };
-  const people = settings.household_size;
-  for (const slot of await weekSlots(request, variant.monday, variant.sunday)) {
-    if (slot.kind === 'empty' && !slot.draft && slot.people === people && slot.guest_names.length === 0) continue;
-    const response = await request.patch(`/api/plan/slots/${slot.id}?today=${variant.sunday}`, {
-      data: { kind: 'empty', people, servings: people, guest_names: [] },
-    });
-    expect(response.status()).toBe(200);
-  }
-}
-
-/** The recipe book of the variant: favourites (they win Proponimi), every line recognized. */
-async function createRecipes(request: APIRequestContext, variant: WeekVariant): Promise<void> {
-  const shared = variant.shared.map((line) => line.line).join('\n');
-  for (const recipe of variant.recipes) {
-    const response = await request.post(`/api/recipes?today=${variant.sunday}`, {
-      data: {
-        title: recipe.title,
-        category: recipe.category,
-        servings: 1,
-        ingredients_text: `${recipe.fresh}\n${shared}`,
-      },
-    });
-    expect(response.status()).toBe(201);
-    const created = (await response.json()) as { id: number; ingredients: { raw_text: string; ingredient_id: string | null }[] };
-    const recognized = created.ingredients.map((line) => line.ingredient_id);
-    expect(recognized, `${recipe.title}: every line recognized`).toEqual([
-      recipe.freshKey,
-      ...variant.shared.map((line) => line.key),
-    ]);
-    const flags = await request.patch(`/api/recipes/${created.id}?today=${variant.sunday}`, { data: { is_favorite: true } });
-    expect(flags.status()).toBe(200);
-  }
-}
-
-/** The pantry "already started": some products bought days or weeks before the week. */
-async function startPantry(request: APIRequestContext, variant: WeekVariant): Promise<void> {
-  for (const line of variant.shared) {
-    if (line.bought === null) continue;
-    const day = addDays(variant.monday, -line.bought.daysBefore);
-    const response = await request.post(`/api/pantry/products?today=${day}`, {
-      data: { ingredient_id: line.key, quantity: { amount: line.bought.amount, unit: line.bought.unit } },
-    });
-    expect(response.status()).toBe(201);
-  }
+/**
+ * The premise of §5.3 (not counted): the demo data on the warm-up Monday, Proponimi → Accetta
+ * tutto for that week, then "Ho fatto la spesa" with everything (the items of "Controlla"
+ * without an answer are bought, §4.7).
+ */
+async function warmUp(request: APIRequestContext): Promise<void> {
+  await ok(request.patch('/api/settings', { data: SETTINGS }));
+  const day = WARM_UP_MONDAY;
+  await ok(request.post(`/api/demo?today=${day}`));
+  await ok(request.post(`/api/plan/proposals?today=${day}&week=${day}`));
+  await ok(request.post(`/api/plan/proposals/accept?today=${day}&week=${day}`));
+  const list = await ok<ShoppingList>(request.get(`/api/shopping?today=${day}`));
+  const items = [...list.check, ...list.aisles.flatMap((aisle) => aisle.items)].map(({ key }) => ({ key }));
+  expect(items.length).toBeGreaterThan(10);
+  await ok(request.post(`/api/shopping/bulk-purchase?today=${day}`, { data: { items } }), 201);
 }
 
 function navLink(page: Page, section: 'today' | 'plan' | 'shopping') {
   return page.getByRole('link', { name: t(`common:nav.${section}`), exact: true });
 }
 
-async function walkTheWeek(page: Page, taps: TapCounter, variant: WeekVariant): Promise<void> {
-  const { sunday, monday } = variant;
+/** One week of §5.3 in the browser; returns how many items "Controlla" had. */
+async function walkTheWeek(page: Page, taps: TapCounter, week: CountedWeek): Promise<number> {
+  const { monday } = week;
+  const sunday = addDays(monday, -1);
 
   // --- Sunday evening: plan the next week ---------------------------------------------
   await setToday(page, sunday, '18:00');
@@ -142,24 +103,26 @@ async function walkTheWeek(page: Page, taps: TapCounter, variant: WeekVariant): 
   await taps.tap(page.getByRole('button', { name: t('plan:proposals.acceptAll') }), 'Accetta tutto');
   await expect(drafts).toHaveCount(0);
   await expect(page.locator('[data-slot][data-kind="recipe"]')).toHaveCount(14);
-  await expect(page.locator('[data-slot][data-kind="recipe"]').filter({ hasText: 'E2E T60' })).toHaveCount(14);
 
-  // --- Monday: "Controlla prima di uscire", then the shop -------------------------------
+  // --- Monday: "Controlla prima di uscire", every item answered, then the shop ------------
   await advanceDays(page, 1);
   taps.moment('Prima della spesa');
   await taps.navigate(navLink(page, 'shopping'), '/shopping');
+  await expect(page.getByRole('button', { name: t('shopping:bulk.open') })).toBeVisible();
   const check = page.getByRole('list', { name: t('shopping:check.label') });
-  const expected = variant.shared.filter((line) => line.check !== null);
-  await expect(check.locator('[data-item]')).toHaveCount(expected.length);
-  for (const line of expected) {
-    const row = check.locator(`[data-item="${line.key}"]`);
-    const answer = line.check === 'have' ? t('shopping:check.have') : t('shopping:check.toBuy');
-    await taps.tap(row.getByRole('button', { name: answer }), `Controlla: ${line.key} → ${line.check}`);
-    await expect(row).toHaveCount(0);
+  const rows = check.locator('[data-item]');
+  const checked = await rows.count();
+  for (let n = checked; n > 0; n -= 1) {
+    const row = rows.first();
+    const key = await row.getAttribute('data-item');
+    const have = (checked - n) % 2 === 0;
+    const answer = have ? t('shopping:check.have') : t('shopping:check.toBuy');
+    await taps.tap(row.getByRole('button', { name: answer }), `Controlla: ${key} → ${have ? 'have' : 'to_buy'}`);
+    await expect(rows).toHaveCount(n - 1);
   }
   await expect(check).toHaveCount(0); // closes by itself when empty (§4.7)
 
-  if (variant.bring) {
+  if (week.bring) {
     taps.moment('Al supermercato con Bring!');
     const sent = page.waitForResponse((response) => response.url().includes('/api/bring/send'));
     await taps.tap(page.getByRole('button', { name: t('bring:send.action') }), 'Invia a Bring!');
@@ -173,7 +136,8 @@ async function walkTheWeek(page: Page, taps: TapCounter, variant: WeekVariant): 
   const sheet = page.getByRole('dialog', { name: t('shopping:bulk.title') });
   const boxes = sheet.getByRole('checkbox');
   const count = await boxes.count();
-  expect(count).toBeGreaterThan(1);
+  // What the warm-up week used up is to buy, not to check (D16, D17).
+  expect(count).toBeGreaterThan(checked);
   const notFound = boxes.first();
   await taps.tap(notFound, 'togli una voce non trovata');
   await expect(notFound).toHaveAttribute('aria-checked', 'false');
@@ -192,38 +156,32 @@ async function walkTheWeek(page: Page, taps: TapCounter, variant: WeekVariant): 
   await taps.navigate(navLink(page, 'plan'), '/plan');
   await taps.navigate(navLink(page, 'today'), '/');
   // Sunday's meals of the planned week, ready to cook: nothing asked first.
-  const meals = page.getByRole('region', { name: t('today:meals.title') });
-  await expect(meals.getByText(/E2E T60/).first()).toBeVisible();
+  await expect(page.getByRole('region', { name: t('today:meals.title') })).toBeVisible();
+  return checked;
 }
 
-test.describe('Settimana tipo (§5.3, passo 12)', () => {
-  test.beforeEach(async ({ request }) => {
-    await request.patch('/api/settings', { data: DEFAULT_SETTINGS });
-  });
-
-  test.afterEach(async ({ request }) => {
-    await request.patch('/api/settings', { data: DEFAULT_SETTINGS });
-  });
-
-  for (const [variant, total] of [
-    [WITHOUT_BRING, EXPECTED.withoutBring],
-    [WITH_BRING, EXPECTED.withBring],
-  ] as const) {
-    test(`@flow settimana tipo ${variant.name}: ${total} tocchi, entro 15`, async ({ page, request, taps, captureScreenshot }) => {
+// The weeks follow each other: the second one shops with the pantry the first one left.
+test.describe.serial('Settimana tipo (§5.3, passo 12)', () => {
+  for (const [index, week] of COUNTED_WEEKS.entries()) {
+    const extra = week.bring ? 1 : 0;
+    test(`@flow settimana tipo ${week.name}: Controlla breve, entro ${WEEK_TAP_BUDGET} tocchi`, async ({
+      page,
+      request,
+      taps,
+      captureScreenshot,
+    }) => {
       test.setTimeout(120_000);
-      await removeOwnRecipes(request, variant.sunday);
-      await resetWeek(request, variant);
-      await createRecipes(request, variant);
-      await startPantry(request, variant);
-      if (variant.bring) {
+      if (index === 0) await warmUp(request);
+      if (week.bring) {
         // Chosen once in the settings menu, not part of a week.
-        expect((await request.patch('/api/settings', { data: { bring_list: 'fake-home' } })).status()).toBe(200);
+        await ok(request.patch('/api/settings', { data: { bring_list: 'fake-home' } }));
       }
 
-      await walkTheWeek(page, taps, variant);
-      await captureScreenshot(variant.bring ? 'typical-week-bring-sunday' : 'typical-week-sunday');
+      const checked = await walkTheWeek(page, taps, week);
+      await captureScreenshot(week.bring ? 'typical-week-bring-sunday' : 'typical-week-sunday');
+      test.info().annotations.push({ type: 'Controlla prima di uscire', description: `${checked} voci` });
 
-      expect(taps.total).toBe(total);
+      expect(taps.total).toBe(FIXED_TAPS + extra + checked);
       await taps.expectWithinBudget();
     });
   }
