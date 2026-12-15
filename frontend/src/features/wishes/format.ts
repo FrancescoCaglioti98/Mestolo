@@ -9,8 +9,12 @@ export const MAX_WORDS = 10;
 export const MAX_WORD_LENGTH = 40;
 export const MAX_INGREDIENTS = 20;
 export const MAX_INGREDIENT_TEXT = 80;
-/** Tags of the recipe book offered as chips (the most used first), plus the selected ones. */
-export const MAX_TAG_CHIPS = 12;
+/**
+ * Tags of the recipe book offered as chips (the most used first), plus the selected ones;
+ * the others are behind "Altri (N)". Few, so the row of chips (one line that scrolls
+ * sideways on the phone) stays short to swipe (FIX-23, docs/DECISIONI.md).
+ */
+export const MAX_TAG_CHIPS = 6;
 
 /** Lowercase, without accents, single spaces: the server's `normalize` for a text key. */
 export function itemKey(text: string): string {

@@ -99,6 +99,36 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
       'zz-fix21-voglia',
     ],
   },
+  // FIX-23: one week of wishes and three side dishes sharing the 20 tags of a rich recipe
+  // book (`wishes-compact.spec.ts`; the recipes are deleted after the test).
+  'wishes-compact.spec.ts': {
+    weeks: ['2028-11-13'],
+    names: [
+      'E2E FIX-23 Contorno ricco uno',
+      'E2E FIX-23 Contorno ricco due',
+      'E2E FIX-23 Contorno ricco tre',
+      'a base di pesce',
+      'al cartoccio',
+      'antispreco',
+      'cena veloce',
+      'comfort',
+      'cucina di casa',
+      'della nonna',
+      'domenica',
+      'estate',
+      'inverno',
+      'leggero',
+      'legumi',
+      'per ospiti',
+      'piatto unico',
+      'senza cottura',
+      'speziato',
+      'street food',
+      'vegetariano',
+      'veloce',
+      'verdure',
+    ],
+  },
   // T41: the weeks of the list (steps 5, 6, 7), the recipes, the manual item and the
   // products the list ticks or answers (the pantry is global: catalog ids and texts).
   'shopping.spec.ts': {
