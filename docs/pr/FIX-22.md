@@ -39,8 +39,8 @@ Nessuno.
   - `frontend/src/lib/quantity.test.ts` "names cups and containers";
   - E2E `frontend/e2e/recipe-import.spec.ts` "una ricetta americana in tazze e lattine mostra unità leggibili (FIX-22)" (mobile + desktop, backend vero, fixture servita dal server delle fixture): anteprima "1 tazza", "425,25 g", "480 ml"; scheda a 3 porzioni "½ tazza shredded cheddar".
 - **Controprova**: con `backend/app`, `quantity.ts` e le traduzioni di `main` (git stash) falliscono 19 test backend nuovi/aggiornati (tutti i casi del parser con tazza/contenitore, i 3 della lista, l'API Budget Bytes) e il test Vitest; passano solo i casi "di guardia" che erano già giusti (brodo e latte in ml, uova a pezzi).
-- `make lint test` dopo `git merge main`: vedi esito riportato sotto.
-- `MESTOLO_E2E_PORT=18300 MESTOLO_E2E_FIXTURE_PORT=18301 make e2e`: vedi esito riportato sotto.
+- `make lint test` dopo `git merge main` (`f7c5b68`): verde — ruff "All checks passed!", mypy strict su `app/domain` senza problemi, eslint/tsc ok, pytest **1662 passed**, Vitest **286 passed** (45 file).
+- `MESTOLO_E2E_PORT=18300 MESTOLO_E2E_FIXTURE_PORT=18301 make e2e` (stesso commit): **65 passed, 2 skipped** (i 2 già saltati con motivo scritto, invariati). Nessuna settimana nuova nel registro dei dati E2E: solo i nomi della ricetta Budget Bytes e dei suoi tag per `recipe-import.spec.ts`.
 
 ## Cosa NON ho verificato
 - Il DB vero del proprietario (`data/`): le righe salvate dal parser si rileggono all'avvio (`recipes.reparse`, `PARSER_VERSION` 3.3); quelle corrette a mano no.
