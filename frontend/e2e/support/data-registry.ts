@@ -76,6 +76,8 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
   },
   // FIX-12 (D11): a recipe edited after its meal does not raise the pantry estimate.
   'pantry-dose.spec.ts': { weeks: ['2027-07-05'], names: ['E2E FIX-12 Insalata di quinoa', 'quinoa'] },
+  // FIX-20: the pantry shows its estimate rounded down (broth 425 ml, 0.3 of a star anise).
+  'pantry-rounding.spec.ts': { weeks: ['2028-10-09'], names: ['vegetable_broth', 'star_anise'] },
   // T23: the wishes of two weeks, the recipes of the tag chip, the tag and the pantry product.
   'wishes.spec.ts': {
     weeks: ['2027-09-06', '2027-09-13'],

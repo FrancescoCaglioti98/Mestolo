@@ -1,4 +1,4 @@
-"""Properties P1-P8 of the pantry estimate (PIANO.md §4.8: "in doubt, estimate less").
+"""Properties P1-P9 of the pantry estimate (PIANO.md §4.8: "in doubt, estimate less").
 
 Random sequences of purchases, uses, answers and days. Deterministic (``derandomize``,
 no example database) so every run and every worktree sees the same examples.
@@ -22,6 +22,7 @@ from app.domain.pantry import (
     calibrate,
     confidence_rank,
     estimate,
+    shown_estimate,
 )
 
 PROPERTY_SETTINGS = settings(max_examples=300, derandomize=True, database=None, deadline=None)
@@ -313,3 +314,38 @@ def test_p7_confidence_never_rises_with_the_days_alone(
     at_earlier = run(story, story.last_day + timedelta(days=earlier))
     at_later = run(story, story.last_day + timedelta(days=later))
     assert confidence_rank(at_later.confidence) <= confidence_rank(at_earlier.confidence)
+
+
+# --- P9 (FIX-20) ----------------------------------------------------------------------------
+
+
+def shown_in_unit(amount: float, unit: str) -> tuple[float, bool]:
+    """What the UI shows of ``amount``, back in ``unit`` (kg/l → g/ml), and "less than"."""
+    shown = shown_estimate(amount, unit)
+    return shown.amount * (1000 if shown.unit in {"kg", "l"} else 1), shown.below
+
+
+def assert_never_more_than(amount: float, unit: str) -> None:
+    shown, below = shown_in_unit(amount, unit)
+    if below:  # "meno di ½": the estimate is positive and less than what is written
+        assert 0 < amount < shown
+    else:
+        assert shown <= amount + EPSILON
+        assert shown > 0 or amount <= EPSILON  # never 0 for a positive estimate
+
+
+@PROPERTY_SETTINGS
+@given(stories(), st.integers(min_value=0, max_value=60))
+def test_p9_the_shown_estimate_is_never_more_than_the_estimate(story: Story, later: int) -> None:
+    state = run(story, story.last_day + timedelta(days=later))
+    if state.amount is not None:
+        assert_never_more_than(state.amount, story.product.unit)
+
+
+@PROPERTY_SETTINGS
+@given(
+    st.floats(min_value=0, max_value=100_000, allow_nan=False, allow_subnormal=False),
+    st.sampled_from(["g", "ml", "piece"]),
+)
+def test_p9_any_estimate_in_any_pantry_unit_is_shown_rounded_down(amount: float, unit: str) -> None:
+    assert_never_more_than(amount, unit)
