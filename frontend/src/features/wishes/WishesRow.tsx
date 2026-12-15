@@ -39,7 +39,9 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
  * Chips of the tags of the recipe book: a tap adds or removes the wish. Only the most used
  * (and the selected ones) at first, on one row that scrolls sideways on the phone, so the
  * open row stays short whatever the tags (FIX-23); "Altri (N)", next to the title, shows
- * every other tag in place, wrapped, and "Meno" hides them again (FIX-21).
+ * every other tag in place, wrapped, and "Meno" hides them again (FIX-21). On the phone the
+ * wrapped list is about two and a half rows high and scrolls inside (the half row says there
+ * is more), so the ingredient field and the plan actions stay on screen (FIX-24).
  */
 function TagChips({ selected, onChange }: { selected: string[]; onChange: (tags: string[]) => void }) {
   const { t } = useTranslation('wishes');
@@ -75,7 +77,9 @@ function TagChips({ selected, onChange }: { selected: string[]; onChange: (tags:
         aria-label={t('tags.label')}
         className={cn(
           'flex gap-2',
-          expanded ? 'flex-wrap' : '-mx-4 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0 md:pb-0',
+          expanded
+            ? 'max-h-[7.75rem] flex-wrap overflow-y-auto overscroll-contain md:max-h-none md:overflow-visible'
+            : '-mx-4 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0 md:pb-0',
         )}
       >
         {chips.tags.map((tag) => (
@@ -196,7 +200,13 @@ function Ingredients({ wishes, onChange }: { wishes: WeekWishes; onChange: (item
               enterKeyHint="done"
               onChange={(event) => setText(event.target.value)}
             />
-            <Button type="submit" variant="secondary" size="icon" aria-label={t('ingredients.addText', { text: typed })} disabled={!typed}>
+            <Button
+              type="submit"
+              variant="secondary"
+              size="icon"
+              aria-label={typed ? t('ingredients.addText', { text: typed }) : t('ingredients.addButton')}
+              disabled={!typed}
+            >
               <Plus aria-hidden />
             </Button>
           </div>

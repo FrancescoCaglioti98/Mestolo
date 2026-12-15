@@ -308,7 +308,7 @@ def patch_product(body: ProductPatch, session: SessionDep, today: Today, key: Ke
         set_expiry="expires_on" in body.model_fields_set,
     )
     try:
-        service.update_product(session, key, changes)
+        service.update_product(session, today, key, changes)
     except PantryError as error:
         raise _http(error) from None
     return _item(session, today, key)

@@ -663,10 +663,17 @@ class ProductChanges:
     set_expiry: bool = False
 
 
-def update_product(session: Session, key: str, changes: ProductChanges) -> PantryProduct:
+def update_product(
+    session: Session, today: dt.date, key: str, changes: ProductChanges
+) -> PantryProduct:
+    """The sheet's settings (kind, stock flag, expiry date): not an answer, so a doubt the
+    product had keeps going until the next alignment (FIX-25): the rule is
+    ``domain.attribute_change_doubt``, here only the estimates before and after it."""
     row = get_product(session, key)
     if row is None:
         raise _not_found(key)
+    reading = _read(session, today, [key])
+    before = _estimate(row, reading, today)
     if changes.is_stock is not None:
         row.is_stock = changes.is_stock
     if changes.kind is not None:
@@ -674,6 +681,20 @@ def update_product(session: Session, key: str, changes: ProductChanges) -> Pantr
     if changes.set_expiry:
         row.expires_on = changes.expires_on
     session.add(row)
+    # Read again: the ignored cards' events depend on the kind (``_ignored_events``).
+    after = _estimate(row, _read(session, today, [key]), today)
+    need = reading.needs.get(key, 0.0)  # 0: no meal needs it
+    kept = domain.attribute_change_doubt(before, after, need, today)
+    if kept is not None:
+        session.add(
+            PantryEvent(
+                item_key=key,
+                type=kept.type,
+                amount=kept.amount,
+                at=event_time(today),
+                source=kept.source,
+            )
+        )
     session.commit()
     session.refresh(row)
     return row

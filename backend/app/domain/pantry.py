@@ -22,7 +22,7 @@ Functions
     ``estimate``, ``calibrate``, ``purchase_rhythm``, ``confidence``, ``needs_check``,
     ``prudent_check``, ``is_counted_shortage``, ``counts_as_to_buy``, ``shows_on_card``,
     ``is_expiring_soon``, ``urgent_questions``, ``rhythm_question_paused``,
-    ``shown_estimate``.
+    ``shown_estimate``, ``is_in_doubt``, ``attribute_change_doubt``.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -140,6 +140,9 @@ class Reason(StrEnum):
     MANUAL_SET = "manual_set"
     RUNNING_LOW = "running_low"
     CARD_IGNORED = "card_ignored"
+    #: A doubt kept without an answer: ``fresh_uncertain`` not from a card (FIX-25: the
+    #: product's kind, stock flag or expiry date changed while it was in doubt).
+    DOUBT_KEPT = "doubt_kept"
     UNKNOWN_USE = "unknown_use"
     ESTIMATE_ZERO = "estimate_zero"
     MANY_USES = "many_uses"
@@ -161,10 +164,19 @@ _ALIGNING: frozenset[EventType] = frozenset(
 _CONFIRMING: frozenset[EventType] = frozenset({"have", "enough"})
 #: Doubts that can only lower an estimate (D17): a fresh product past its typical shelf
 #: life, a card ignored (it may be finished), the expiry date passed, the purchase rhythm
-#: due (it is usually bought again by now).
+#: due (it is usually bought again by now). A doubt kept across a change of the product's
+#: attributes (FIX-25) stands for one of these: the other doubts do not depend on them.
 LOWERING_DOUBTS: frozenset[Reason] = frozenset(
-    {Reason.SHELF_LIFE_PASSED, Reason.CARD_IGNORED, Reason.EXPIRED, Reason.RHYTHM_DUE}
+    {
+        Reason.SHELF_LIFE_PASSED,
+        Reason.CARD_IGNORED,
+        Reason.EXPIRED,
+        Reason.RHYTHM_DUE,
+        Reason.DOUBT_KEPT,
+    }
 )
+#: Statuses that already say "in doubt" (with ``low`` confidence: ``is_in_doubt``).
+_DOUBTFUL_STATUSES: frozenset[Status] = frozenset({"incerto", "basso", "sconosciuto"})
 
 
 # --- inputs and outputs ------------------------------------------------------------
@@ -526,9 +538,9 @@ def _apply_event(product: Product, fold: _Fold, event: Event, purchases: list[da
         fold.running_low = True
         fold.bound_only = True
         fold.reasons.append(Reason.RUNNING_LOW)
-    else:  # fresh_uncertain: a card ignored (or the user is unsure)
+    else:  # fresh_uncertain: a card ignored, or a doubt kept (FIX-25)
         fold.uncertain = True
-        fold.reasons.append(Reason.CARD_IGNORED)
+        fold.reasons.append(Reason.CARD_IGNORED if event.source == "card" else Reason.DOUBT_KEPT)
 
 
 def _apply_use(fold: _Fold, use: Use, margin: float) -> None:
@@ -758,6 +770,46 @@ def prudent_check(state: PantryState, need: float | None) -> CheckDecision:
 def counts_as_to_buy(decision: CheckDecision) -> bool:
     """A ``check`` item without an answer is bought: in doubt, buy (PIANO.md §4.7)."""
     return decision != "none"
+
+
+def is_in_doubt(state: PantryState) -> bool:
+    """The state says "check it" by itself: ``low`` confidence, or a status ``incerto``,
+    ``basso`` or ``sconosciuto`` (the page's "Da controllare", "Quasi finito", "Non so")."""
+    return state.confidence == "low" or state.status in _DOUBTFUL_STATUSES
+
+
+def attribute_change_doubt(
+    before: PantryState, after: PantryState, need: float | None, on: date
+) -> Event | None:
+    """FIX-25: the doubt to keep when the product's sheet changes its attributes.
+
+    "Fresco / lunga conservazione", "Scorta sì/no" and the expiry date are not answers:
+    they say nothing about how much is left (§4.8, "nel dubbio stimare meno, mai di più").
+    But the estimate reads them: a card ignored and the typical shelf life count only for
+    a fresh product (rule 8), a fresh product bought without a quantity is "in casa" with
+    ``high`` confidence while a long-life one is ``medium`` (rule 1), an expired product is
+    ``low``, a stock with the purchase rhythm due is checked (§4.7). So a change could
+    clear a doubt that only an answer or a new alignment may clear.
+
+    ``before`` and ``after`` are the estimates of ``on`` with the old and the new
+    attributes (same events and uses; ``need`` is the need until Sunday, ``0`` if no
+    meal needs it). If ``after`` claims more than ``before`` (a higher confidence or
+    amount, an amount that became unknown, no longer in doubt, out of the list), the
+    answer is a ``fresh_uncertain`` event on ``on`` to store (source ``manual``, reason
+    ``doubt_kept``): ``low`` confidence ("Da controllare", "incerto" if fresh) until the
+    next alignment (a purchase, "ce l'ho", "Abbastanza", "finito", ...). Otherwise
+    ``None``: the change only lowers (or keeps) the estimate, nothing to keep.
+    """
+    raised = (
+        confidence_rank(after.confidence) > confidence_rank(before.confidence)
+        or (is_in_doubt(before) and not is_in_doubt(after))
+        or (before.amount is not None and (after.amount is None or after.amount > before.amount))
+        or (
+            counts_as_to_buy(needs_check(before, need))
+            and not counts_as_to_buy(needs_check(after, need))
+        )
+    )
+    return Event("fresh_uncertain", on, None, "manual") if raised else None
 
 
 def shows_on_card(state: PantryState) -> bool:
