@@ -1,6 +1,6 @@
 # Stato dei lavori — Mestolo v3
 
-Ultimo aggiornamento: 2026-12-14 · FIX-16 mergiato; ondata 10 in corso (T60)
+Ultimo aggiornamento: 2026-12-15 · T60 mergiato (tutti i task di §8 mergiati); verifica dell'ondata 10 in corso
 
 Fonte di verità per l'orchestratore (`CLAUDE.md`, "Ripresa e parallelismo"), insieme ai branch `task/*`. Si modifica **con sostituzioni mirate** (una riga per volta) e si controlla il diff prima del commit.
 
@@ -38,7 +38,7 @@ Una riga per ogni task di `PIANO.md` §8, in ordine di ondata.
 | T52 | Modalità cottura | 8 | T11, T08, T50 | mergiato | `task/T52-cottura` | merge `99ed91d`: `make lint test e2e` verdi sul branch e su `main` (pytest 1517, Vitest 272, E2E 50 + 2 saltati motivati); migrazione 0005 `cooking_session`; E2E e flow_check passo 10; D13 aggiunta in §0 (da confermare). Vedi `docs/pr/T52.md` |
 | T51 | Home "Oggi" | 9 | T50, T41, T31 | mergiato | `task/T51-home-oggi` | merge `3d64852`: `make lint test e2e` verdi sul branch e su `main` (pytest 1545, Vitest 277, E2E 54 + 2 saltati motivati); E2E home con orologio controllato, mai più di 2 domande urgenti; flow_check passo 11 (home). Vedi `docs/pr/T51.md` |
 | T53 | Dati di esempio | 9 | T25, T41, T50 | mergiato | `task/T53-dati-esempio` | merge `a4151f7`: `make lint test e2e` verdi sul branch e su `main` (pytest 1571, Vitest 279, E2E 55 + 2 saltati motivati); seed via API pubbliche, idempotente, 409 su un ricettario vero; terzo backend E2E a database vuoto. Vedi `docs/pr/T53.md` |
-| T60 | Settimana tipo e rifinitura | 10 | tutti gli altri task | consegnato | `task/T60-settimana-tipo` | settimana tipo 12 tocchi (13 con Bring!), Lighthouse a11y 100 e installabile, `make perf` lista/home < 500 ms con 500 ricette e un anno; report `docs/T60-report.md` |
+| T60 | Settimana tipo e rifinitura | 10 | tutti gli altri task | mergiato | `task/T60-settimana-tipo` | merge `864bf2a`: `make lint test e2e` verdi sul branch e su `main` (pytest 1597, Vitest 279, E2E 59 + 2 saltati motivati); `make ci` dell'agente verde, flow_check 14 ok / 0 saltati; tocchi 12 (13 con Bring!); Lighthouse accessibilità 100; lista 173 ms, home 345 ms (mediana, 500 ricette + un anno). Vedi `docs/pr/T60.md`, `docs/T60-report.md` |
 
 ## FIX
 
