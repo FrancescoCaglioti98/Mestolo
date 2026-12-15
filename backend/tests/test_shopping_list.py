@@ -391,12 +391,12 @@ def test_long_life_enough_with_medium_confidence_is_not_in_the_list() -> None:
     assert sections(rice_need(medium)) == {}
 
 
-def test_long_life_insufficient_goes_to_check_and_buys_the_difference() -> None:
+def test_long_life_made_insufficient_by_counted_meals_is_to_buy_with_the_difference() -> None:
     uses = [Use(MON, 400.0), Use(TUE, 400.0)]
     short = state("rice", ev("purchase", MON - timedelta(days=1), 1000), uses=uses)
     assert short.amount == pytest.approx(80.0)
     item = get(rice_need(short), "rice")
-    assert item.section == "check"
+    assert item.section == "buy"  # D16 (a): the counted meals alone made it short
     assert shown(item.needed) == [("about", 300.0, "g")]
     assert shown(item.quantity) == [("about", 220.0, "g")]
     assert item.need_amount == 300.0  # exact, for the "ce l'ho" event
@@ -419,10 +419,10 @@ def test_long_life_finished_by_the_user_is_to_buy() -> None:
     assert shown(item.quantity) == [("about", 300.0, "g")]
 
 
-def test_long_life_estimated_zero_is_check_not_finished() -> None:
+def test_long_life_estimated_zero_by_counted_meals_is_to_buy_not_finished() -> None:
     zero = state("rice", ev("purchase", MON, 300), uses=[Use(TUE, 300.0)])
     assert (zero.status, zero.amount) == ("basso", 0.0)
-    assert sections(rice_need(zero)) == {"rice": "check"}
+    assert sections(rice_need(zero)) == {"rice": "buy"}  # D16 (a), never "finito"
 
 
 def test_check_answers_have_removes_the_item_to_buy_moves_it_to_buy() -> None:

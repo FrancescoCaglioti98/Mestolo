@@ -35,6 +35,7 @@ from app.domain.pantry import (
     Unit,
     Use,
     estimate,
+    is_counted_shortage,
 )
 from app.domain.shopping import (
     UNRECOGNIZED_RULE,
@@ -232,7 +233,8 @@ def test_property_fix6_a_doubtful_stock_is_in_the_list_without_meals(
 ) -> None:
     """§4.7 and rule 10 of §4.8 (FIX-6): a stock whose estimate reached zero, with low
     confidence, or in a doubtful state, enters "Controlla" even if no meal of the week
-    needs it; with only purchases (no answer) it is never "to buy" nor "finito"."""
+    needs it; with only purchases (no answer) it is never "to buy" nor "finito", except a
+    shortage made by the counted meals alone, which is to buy (D16 (a))."""
     state, _ = story
     assert state.status != "finito"
     item = _item(_build([], [state]), state.item_key)
@@ -244,4 +246,5 @@ def test_property_fix6_a_doubtful_stock_is_in_the_list_without_meals(
     )
     if doubtful:
         assert item is not None, state
-    assert item is None or item.section == "check", (state, item)
+    counted = is_counted_shortage(state, 0.0)
+    assert item is None or item.section == ("buy" if counted else "check"), (state, item)

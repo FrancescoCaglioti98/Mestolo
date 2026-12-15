@@ -107,7 +107,8 @@ def test_skipped_meal_restores_estimate() -> None:
     assert both_done.amount == pytest.approx(1000 - 600 * INITIAL_MARGIN)
     assert second_skipped.amount == pytest.approx(1000 - 300 * INITIAL_MARGIN)
     assert never_planned.amount == 1000
-    assert needs_check(both_done, 500) == "check"
+    # D16 (a): the counted meals alone made it short of the need: to buy.
+    assert needs_check(both_done, 500) == "buy"
     assert needs_check(second_skipped, 500) == "none"
 
 
@@ -346,16 +347,20 @@ def test_have_on_a_zero_estimate_without_quantity_means_present_until_a_use() ->
     assert needs_check(state, None) == "none"  # "q.b.": it is there
     assert needs_check(state, 100) == "check"  # but no quantity can be promised
     used_again = estimate(rice(), events, [meal(1, 200), meal(4, 10)], day(5))
-    assert (used_again.status, used_again.confidence) == ("basso", "low")
+    # D16 (a): the use after "ce l'ho" brought it to zero: "basso", the confidence of the
+    # answer (not "low" for the zero alone), and to buy.
+    assert (used_again.status, used_again.confidence) == ("basso", "medium")
+    assert needs_check(used_again, 100) == "buy"
 
 
 def test_zero_estimate_is_low_never_finished() -> None:
     state = estimate(rice(), [buy(0, 300)], [meal(1, 400)], day(2))
     assert state.amount == 0
-    assert (state.status, state.confidence) == ("basso", "low")
+    # D16 (a): reached by a counted meal, the zero is "basso" but keeps its confidence.
+    assert (state.status, state.confidence) == ("basso", "high")
     assert Reason.ESTIMATE_ZERO in state.reasons
     fresh = estimate(zucchini(), [buy(0, 300)], [meal(1, 400)], day(2))
-    assert (fresh.status, fresh.confidence) == ("incerto", "low")
+    assert (fresh.status, fresh.confidence) == ("incerto", "high")
 
 
 def test_finished_only_from_an_explicit_answer() -> None:

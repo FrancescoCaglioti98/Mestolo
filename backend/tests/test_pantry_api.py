@@ -297,7 +297,9 @@ def test_meals_that_use_up_the_estimate_never_make_it_finished(client: TestClien
     plan(client, recipe_id, TUE)
     item = rice(client, THU)
     assert item["amount"] == 0
-    assert (item["status"], item["confidence"], item["answer"]) == ("basso", "low", None)
+    # D16 (a): the counted meals alone emptied it: "basso", confidence not lowered for the
+    # zero alone, never "finito".
+    assert (item["status"], item["confidence"], item["answer"]) == ("basso", "high", None)
     assert "estimate_zero" in item["reasons"]
 
 

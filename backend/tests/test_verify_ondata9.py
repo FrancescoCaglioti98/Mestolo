@@ -195,10 +195,11 @@ def test_enough_from_the_home_covers_at_most_the_need_until_sunday(client: TestC
     assert after["amount"] is not None and after["amount"] <= 1000 + 1e-9, after
     assert "rice" not in list_sections(client, WED)
     # Thursday: Wednesday's risotto was eaten with the margin (≥ 1): what is left is less
-    # than Saturday's 500 g, so the rice is checked again before shopping.
+    # than Saturday's 500 g, so the rice is in the list again before shopping: to buy, as
+    # the counted meal alone made it short (D16 (a)).
     thursday = pantry_items(client, THU)["rice"]
     assert thursday["amount"] is not None and thursday["amount"] < 500, thursday
-    assert list_sections(client, THU).get("rice") == "check"
+    assert list_sections(client, THU).get("rice") == "buy"
 
 
 # --- 4. a question answered keeps coming back -------------------------------------------------

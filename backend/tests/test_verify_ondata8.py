@@ -143,10 +143,13 @@ def _finish(
     return data
 
 
-def _check_keys(client: TestClient, today: dt.date) -> set[str]:
+def _list_keys(client: TestClient, today: dt.date) -> set[str]:
+    """The keys of "Controlla prima di uscire" and of the items to buy."""
     response = client.get(f"/api/shopping?today={today}")
     assert response.status_code == 200, response.text
-    return {item["key"] for item in response.json()["check"]}
+    data = response.json()
+    buy = {item["key"] for aisle in data["aisles"] for item in aisle["items"]}
+    return {item["key"] for item in data["check"]} | buy
 
 
 def _lookup(client: TestClient, code: str) -> dict[str, Any]:
@@ -259,7 +262,9 @@ def test_a_finished_tap_undone_on_an_off_plan_card_keeps_the_barcode_expiry(
     _not_finished(thursday)
     assert thursday["expires_on"] == WED.isoformat()
     assert thursday["status"] not in ("in_casa", "ok"), thursday
-    assert "mozzarella" in _check_keys(api, THU)
+    # In the list before Friday's pizza: emptied by the counted caprese (and past its
+    # expiry date) it is to buy (D16 and D17 (a)); without D16 it is in "Controlla".
+    assert "mozzarella" in _list_keys(api, THU)
 
 
 # --- 4. a code on the wrong catalog entry, corrected once; the same code twice -----------

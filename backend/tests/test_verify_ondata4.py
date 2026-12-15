@@ -33,6 +33,7 @@ from app.domain.pantry import (
     Unit,
     Use,
     estimate,
+    is_counted_shortage,
 )
 from app.domain.recipes import search_prefixes
 from app.domain.shopping import (
@@ -179,7 +180,10 @@ def test_property_the_list_never_counts_on_more_than_what_is_surely_left(
     assert first.quantity >= need - surely_left - 1e-6, (state, surely_left, first)
 
 
-_RANK = {None: 0, "check": 1, "buy": 2}
+# D16 (a): "buy" without an answer is a counted shortage, and like a "Controlla" without an
+# answer it is bought (§4.7): a doubt may move it to "Controlla", never out of the list.
+# (These stories have no explicit answer, so before D16 "buy" never happened here.)
+_RANK = {None: 0, "check": 1, "buy": 1}
 
 
 def _decision_and_quantity(key: str, state: PantryState, need: float) -> tuple[int, float]:
@@ -275,7 +279,8 @@ def test_property_without_an_explicit_answer_the_list_never_buys_by_itself(
     """Rule 10 and 11 (§4.8): "finito" only from an explicit answer; between "check" and
     "buy" the list picks "buy" only with an explicit answer. A product the pantry has seen
     (bought) and that got no "to buy" / "finished" / "sta finendo" can be at most in
-    "Controlla", with or without a meal that needs it."""
+    "Controlla", with or without a meal that needs it, except for D16 (a): a shortage made
+    by the counted meals alone (``is_counted_shortage``) is to buy."""
     product, events, uses, meal = story
     state = estimate(product, events, uses, WED)
     assert state.status != "finito"
@@ -283,27 +288,32 @@ def test_property_without_an_explicit_answer_the_list_never_buys_by_itself(
     assert state.answer is None
     for meals in ((meal,), ()):
         item = _item(_build(meals, (state,)), product.item_key)
-        assert item is None or item.section == "check", (state, item)
+        need = meal.lines[0].quantity if meals else 0.0
+        counted = is_counted_shortage(state, need)
+        assert item is None or item.section == ("buy" if counted else "check"), (state, item)
 
 
-# --- 3. rule 10: a stock estimated at zero goes to "Controlla", not out of the list ----------
+# --- 3. rule 10: a stock estimated at zero is in the list, not out of it -------------------
 
 
-def test_a_stock_estimated_at_zero_goes_to_check_even_without_a_meal() -> None:
+def test_a_stock_estimated_at_zero_is_in_the_list_even_without_a_meal() -> None:
     """Olive oil is a stock: 1 l bought, then used by recipes until the estimate is zero.
     This week no meal uses oil. Rule 10 (§4.8): "Una stima arrivata a zero rende il prodotto
     basso con fiducia low (→ Controlla prima di uscire), non finito"; §4.7 lists "lunga
     conservazione con stima bassa". Without a "Controlla" the user is never asked and the
-    oil is not bought: the list behaves as if the estimate said there is oil."""
+    oil is not bought: the list behaves as if the estimate said there is oil. D16 (a): the
+    counted recipes alone emptied it, so it is to buy (confidence not lowered for the zero
+    alone, never "finito")."""
     oil = _product("olive_oil", is_stock=True)
     first = MON - timedelta(days=10)
     uses = [Use(first + timedelta(days=d), 150.0) for d in range(1, 8)]  # 7 x 150 x 1.15 > 1 l
     state = estimate(oil, [Event("purchase", first, 1000.0, "list")], uses, WED)
-    assert (state.amount, state.status, state.confidence) == (0.0, "basso", "low")
+    # 7 uses since the purchase: "medium" (rule 7), not "low" for the zero alone (D16).
+    assert (state.amount, state.status, state.confidence) == (0.0, "basso", "medium")
     assert not state.rhythm_due  # one purchase: no rhythm yet
 
     item = _item(_build((), (state,)), "olive_oil")
-    assert item is not None and item.section == "check"
+    assert item is not None and item.section == "buy"
 
 
 # --- 4. an unrecognized item bought once is not "at home" for weeks -------------------------
