@@ -24,6 +24,8 @@ services:
       # Import from a URL (T12): the fixture pages of flow_check are on the host, which
       # has a private address; only that name is allowed.
       MESTOLO_IMPORT_ALLOWED_HOSTS: host.docker.internal
+      # ...and no other host: the fetcher of the import ignores the proxies below (FIX-26).
+      MESTOLO_IMPORT_ONLY_ALLOWED_HOSTS: "true"
       HTTP_PROXY: http://127.0.0.1:9
       HTTPS_PROXY: http://127.0.0.1:9
       http_proxy: http://127.0.0.1:9

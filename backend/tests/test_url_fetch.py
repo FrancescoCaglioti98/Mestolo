@@ -22,6 +22,7 @@ from app.services.url_fetch import (
     allowed_hosts_from_settings,
     fetch,
     is_public_address,
+    only_allowed_hosts_from_settings,
 )
 
 
@@ -109,6 +110,32 @@ def test_the_tests_never_resolve_real_names() -> None:
     with pytest.raises(FetchError) as caught:
         fetch("https://www.giallozafferano.it/", FetchLimits())
     assert caught.value.problem is FetchProblem.dns
+
+
+def test_only_allowed_hosts_refuses_every_other_host_without_resolving_it() -> None:
+    """FIX-26: the E2E backend must never reach the real site of a fixture page."""
+    looked_up: list[str] = []
+
+    def resolver(host: str, port: int) -> list[str]:
+        looked_up.append(host)
+        return ["93.184.216.34"]
+
+    limits = FetchLimits(allowed_hosts=frozenset({"127.0.0.1:18303"}), only_allowed_hosts=True)
+    image = "https://www.budgetbytes.com/wp-content/uploads/2026/01/chili-mac.jpg"
+    with pytest.raises(FetchError) as caught:
+        fetch(image, limits, resolver=resolver)
+    assert caught.value.problem is FetchProblem.blocked_address
+    assert looked_up == []
+
+
+def test_only_allowed_hosts_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    get_settings.cache_clear()
+    assert only_allowed_hosts_from_settings() is False  # production
+    monkeypatch.setenv("MESTOLO_IMPORT_ONLY_ALLOWED_HOSTS", "true")
+    get_settings.cache_clear()
+    assert only_allowed_hosts_from_settings() is True
+    monkeypatch.delenv("MESTOLO_IMPORT_ONLY_ALLOWED_HOSTS")
+    get_settings.cache_clear()
 
 
 def test_allowed_hosts_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -216,6 +243,11 @@ def test_fetch_page_without_using_the_proxy(server: _Server) -> None:
     assert fetched.content_type == "text/html"
     assert fetched.charset == "UTF-8"
     assert fetched.url == server.url("/page")
+
+
+def test_only_allowed_hosts_still_fetches_the_allowed_host(server: _Server) -> None:
+    server.routes["/page"] = _send(b"<p>ok</p>")
+    assert fetch(server.url("/page"), _limits(server, only_allowed_hosts=True)).body == b"<p>ok</p>"
 
 
 def test_redirects_are_followed_and_checked_again(server: _Server) -> None:

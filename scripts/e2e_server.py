@@ -46,7 +46,8 @@ DEFAULT_DATA_DIR = ROOT / ".cache" / "e2e" / "data"
 DEFAULT_E2E_PORT = "8765"  # PIANO.md §7; always overridable with MESTOLO_E2E_PORT
 DEFAULT_FIXTURE_PORT = "8766"  # PIANO.md §7; MESTOLO_E2E_FIXTURE_PORT
 # Outgoing HTTP(S) from the backend goes to this proxy, where nothing listens: a test can
-# never reach a real external host by mistake. Loopback addresses bypass it (NO_PROXY), so
+# never reach a real external host by mistake (the import fetcher ignores proxies: it is
+# limited by MESTOLO_IMPORT_ONLY_ALLOWED_HOSTS instead). Loopback addresses bypass it (NO_PROXY), so
 # the backend can still fetch the fixture pages served on 127.0.0.1.
 DEAD_PROXY = "http://127.0.0.1:9"
 # Secrets that may be set in the developer's shell (PIANO.md §7): never passed to the E2E
@@ -88,6 +89,10 @@ def backend_env(
             # Import from a link (T12): the backend refuses loopback/private addresses
             # except the fixture server of the E2E tests (that exact host:port).
             "MESTOLO_IMPORT_ALLOWED_HOSTS": f"127.0.0.1:{fixture_port}",
+            # ...and nothing else: the import fetcher (app/services/url_fetch.py) resolves
+            # hosts itself and ignores the dead proxy below, so a fixture page that links
+            # an image on the real site (Budget Bytes) went to the Internet (FIX-26).
+            "MESTOLO_IMPORT_ONLY_ALLOWED_HOSTS": "true",
             # Barcode (T32): Open Food Facts is the fixture server, which serves the
             # hand-written answers of backend/tests/fixtures/pages/off/.
             "MESTOLO_OFF_BASE_URL": f"http://127.0.0.1:{fixture_port}/off",

@@ -77,6 +77,7 @@ from app.services.url_fetch import (
     FetchProblem,
     allowed_hosts_from_settings,
     fetch,
+    only_allowed_hosts_from_settings,
 )
 
 logger = logging.getLogger(__name__)
@@ -578,6 +579,7 @@ def download_image(url: str, fetcher: Fetcher) -> str | None:
         max_bytes=MAX_PHOTO_BYTES,
         accept="image/webp,image/png,image/jpeg,image/gif;q=0.9,*/*;q=0.1",
         allowed_hosts=allowed_hosts_from_settings(),
+        only_allowed_hosts=only_allowed_hosts_from_settings(),
     )
     try:
         fetched = fetcher(url, limits)
@@ -616,7 +618,10 @@ def find_duplicates(session: Session, source_url: str) -> tuple[Duplicate, ...]:
 
 def import_from_url(session: Session, url: str, fetcher: Fetcher) -> ImportDraft:
     """Fetch and read the page of ``url`` (already checked); raises ``ImportFailedError``."""
-    limits = FetchLimits(allowed_hosts=allowed_hosts_from_settings())
+    limits = FetchLimits(
+        allowed_hosts=allowed_hosts_from_settings(),
+        only_allowed_hosts=only_allowed_hosts_from_settings(),
+    )
     try:
         fetched = fetcher(url, limits)
     except FetchError as error:
