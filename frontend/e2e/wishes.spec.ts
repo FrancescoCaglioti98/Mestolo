@@ -83,6 +83,8 @@ async function chooseTag(row: Locator, tag: string): Promise<Locator> {
   const tags = row.getByRole('list', { name: t('wishes:tags.label') });
   const chip = tags.getByRole('button', { name: tag, exact: true });
   const more = row.getByRole('button', { name: MORE_TAGS });
+  // The tags load with their own query: wait for them before looking for the chip.
+  await expect(chip.or(more).first()).toBeVisible();
   const hidden = (await chip.count()) === 0;
   if (hidden) await more.click();
   await chip.click();
