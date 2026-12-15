@@ -27,8 +27,7 @@
     "label": "To buy: {{aisle}}"
   },
   "tick": {
-    "action": "Bought: {{name}}",
-    "done": "In the cart: {{name}}"
+    "action": "Bought: {{name}}"
   },
   "item": {
     "details": "{{name}}: what it's for"
@@ -61,8 +60,7 @@
     "save": "Save",
     "clear": "No quantity",
     "invalid": "Type a number greater than zero.",
-    "hint": "The pantry starts from this quantity: it is only an indication.",
-    "done": "{{name}}: quantity updated"
+    "hint": "The pantry starts from this quantity: it is only an indication."
   },
   "move": {
     "action": "Move to another aisle",

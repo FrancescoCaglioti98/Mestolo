@@ -117,6 +117,17 @@ export const DATA_REGISTRY: Readonly<Record<string, SpecData>> = {
       'carrot',
     ],
   },
+  // FIX-19: a tap right after a tick reaches the cart row (the recipe, the two ticked
+  // products and the unrecognized lines that make the list longer than the screen).
+  'shopping-cart.spec.ts': {
+    weeks: ['2028-08-07'],
+    names: [
+      'E2E FIX19 Insalata del carrello',
+      'artichoke',
+      'cucumber',
+      ...Array.from('abcdefghijkl', (letter) => `E2E FIX19 voce ${letter}`),
+    ],
+  },
   // T50: the meal cards of Monday 2027-11-01 (dinner 👍 + marjoram finished, lunch ignored).
   'cards.spec.ts': {
     weeks: ['2027-11-01'],
