@@ -29,6 +29,16 @@ describe('Toast', () => {
     expect(screen.queryByText('Ricetta eliminata')).not.toBeInTheDocument();
   });
 
+  it('takes taps only on the toast, not on the rest of the notifications area (FIX-19)', async () => {
+    const { user } = renderUi(<Trigger title="Salvato" />);
+    await user.click(screen.getByRole('button', { name: 'Mostra' }));
+    const item = (await screen.findByText('Salvato')).closest('li')!;
+    // Tailwind is not loaded in jsdom: the classes are the contract, the E2E (shell.spec.ts,
+    // shopping-cart.spec.ts) proves the taps in a real browser.
+    expect(item).toHaveClass('pointer-events-auto');
+    expect(item.closest('ol')).toHaveClass('pointer-events-none');
+  });
+
   it('disappears by itself after its duration', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

@@ -27,8 +27,7 @@
     "label": "Da comprare: {{aisle}}"
   },
   "tick": {
-    "action": "Comprato: {{name}}",
-    "done": "Nel carrello: {{name}}"
+    "action": "Comprato: {{name}}"
   },
   "item": {
     "details": "{{name}}: a cosa serve"
@@ -61,8 +60,7 @@
     "save": "Salva",
     "clear": "Senza quantità",
     "invalid": "Scrivi un numero maggiore di zero.",
-    "hint": "La dispensa parte da questa quantità: è solo un'indicazione.",
-    "done": "{{name}}: quantità aggiornata"
+    "hint": "La dispensa parte da questa quantità: è solo un'indicazione."
   },
   "move": {
     "action": "Sposta in un altro reparto",
